@@ -131,6 +131,7 @@ struct SettingsRowAnchorResolutionTests {
         "sidebar.openPullRequestLinksInCmuxBrowser",
         "sidebar.pathLastSegmentOnly",
         "sidebar.rightMaxWidth",
+        "sidebar.rightPosition",
         "sidebar.showBranchDirectory",
         "sidebar.showCloudDeviceIcons",
         "sidebar.showCustomMetadata",
