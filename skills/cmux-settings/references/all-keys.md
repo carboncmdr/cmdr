@@ -159,6 +159,7 @@ Sidebar content and metadata visibility from Settings > Sidebar.
 | `sidebar.loadingSpinnerPosition` | `"leading"` or `"trailing"` | `"leading"` | Which side of the workspace row the loading spinner appears on: leading (left, sharing the unread-badge slot) or trailing (right). |
 | `sidebar.notificationBadgePosition` | `"leading"` or `"trailing"` | `"leading"` | Which side of the workspace row the unread notification badge appears on: leading (left) or trailing (right). |
 | `sidebar.rightMaxWidth` | number | — | Maximum width in points for the right sidebar. When omitted, the built-in dynamic cap applies. |
+| `sidebar.rightPosition` | `"right"` or `"left"` | `"right"` | Which side of the window the tool sidebar (Files, Find, Vault, Dock, Cloud) sits on. The panel keeps its name and shortcuts either way. |
 
 ## workspaceColors
 

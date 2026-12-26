@@ -37,6 +37,7 @@ public struct SidebarSection: View {
     @State var notificationBadgePosition: DefaultsValueModel<SidebarIndicatorPosition>
     @State var showMetadata: DefaultsValueModel<Bool>
     @State private var compactAgentStatus: DefaultsValueModel<Bool>
+    @State private var rightPosition: DefaultsValueModel<RightSidebarPosition>
     @State private var rightMaxWidth: DefaultsValueModel<Double>
     @State private var rememberedRightMaxWidth: DefaultsValueModel<Double>
     public init(defaultsStore: UserDefaultsSettingsStore, catalog: SettingCatalog, hostActions: SettingsHostActions) {
@@ -71,6 +72,7 @@ public struct SidebarSection: View {
         _notificationBadgePosition = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.notificationBadgePosition))
         _showMetadata = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.showCustomMetadata))
         _compactAgentStatus = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.compactAgentStatus))
+        _rightPosition = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.rightPosition))
         _rightMaxWidth = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.rightMaxWidth))
         _rememberedRightMaxWidth = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.rememberedRightMaxWidth))
     }
@@ -111,6 +113,7 @@ public struct SidebarSection: View {
             notificationBadgePosition,
             showMetadata,
             compactAgentStatus,
+            rightPosition,
             rightMaxWidth,
             rememberedRightMaxWidth,
         ]
@@ -173,6 +176,19 @@ public struct SidebarSection: View {
         String(localized: "settings.sidebar.rightMaxWidth.subtitle", defaultValue: "Lets the Dock in the right sidebar grow up to this width while leaving room for terminals.")
     }
 
+    private var rightPositionSubtitle: String {
+        String(localized: "settings.sidebar.rightPosition.subtitle", defaultValue: "Show the right sidebar (Files, Find, Vault, Dock, Cloud) on the right or the left of the window. Its name and shortcuts stay the same.")
+    }
+
+    private func rightPositionLabel(_ position: RightSidebarPosition) -> String {
+        switch position {
+        case .left:
+            String(localized: "settings.sidebar.rightPosition.left", defaultValue: "Left")
+        case .right:
+            String(localized: "settings.sidebar.rightPosition.right", defaultValue: "Right")
+        }
+    }
+
     private func clampedRightMaxWidth(_ value: Double) -> Double {
         rightSidebarWidthSettings.clampedSettingsEditorMaximumWidth(value)
     }
@@ -232,6 +248,25 @@ public struct SidebarSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+            }
+            SettingsCardDivider()
+
+            SettingsCardRow(
+                configurationReview: .json("sidebar.rightPosition"),
+                String(localized: "settings.sidebar.rightPosition", defaultValue: "Right Sidebar Position"),
+                subtitle: rightPositionSubtitle
+            ) {
+                Picker("", selection: Binding(
+                    get: { rightPosition.current },
+                    set: { rightPosition.set($0) }
+                )) {
+                    ForEach(RightSidebarPosition.allCases, id: \.self) { position in
+                        Text(rightPositionLabel(position)).tag(position)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
             }
             SettingsCardDivider()
 

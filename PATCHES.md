@@ -1083,3 +1083,46 @@ P21 的 `lockScreen` 动作与 Sleepy Mode 的「Lock Mac」在 macOS 26 上**�
 - `swiftc -typecheck` 过 `SystemLoginLock` 独立片段；`swiftc -parse -enable-bare-slash-regex` 过全部改动 Swift 文件（与 PR `checks` 同口径）。
 - 本机 macOS 26.5.2：`login.framework` 导出 `SACLockScreenImmediate`（`ctypes.CDLL` 取符为真），`CGSession` 路径不存在。
 - 功能验证待装 r38：⌘L、菜单「cmux → Lock Screen」、命令面板同名项都应立刻进登录锁屏；Sleepy Mode 的「Lock Mac」同样恢复。真编译与单测由 CI 的 `build-macos` / `unit-tests` 负责。
+
+## P23 — 右侧边栏可切到窗口左侧（`sidebar.rightPosition`）
+
+**状态**：已实现（未发版）
+
+### 要解决的问题
+
+用户希望把右边那块工具栏（Files / Find / Vault / Dock / Cloud）放到窗口左侧。选定的方案是**只加位置开关**：面板概念名（right sidebar）、快捷键、宽度设置都不动，默认仍是右侧，老用户行为完全不变。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `Packages/macOS/CmuxSettings/.../Values/RightSidebarPosition.swift`（新增） | `enum RightSidebarPosition: String`（`right` / `left`），靠 `RawRepresentable` 的 `SettingCodable` 默认实现存取。 |
+| `Packages/macOS/CmuxSettings/.../Keys/SidebarCatalogSection.swift` | 新增 `rightPosition`：`DefaultsKey<RightSidebarPosition>(id: "sidebar.rightPosition", defaultValue: .right, userDefaultsKey: "sidebarRightPosition")`。 |
+| `Packages/macOS/CmuxSettings/.../Policies/RightSidebarPlacement.swift`（新增） | 纯策略：`edge` / `isLeading`、`dividerX(totalWidth:sidebarWidth:)`（右侧 `total - width`、左侧 `width`，夹到 `0...totalWidth`）、`resizedWidth(startWidth:translation:)`（右侧 `-translation`、左侧 `+translation`）、`panelOrder(position:showsWorkspacesSidebar:showsToolSidebar:)`（工作区栏恒在最外侧）。 |
+| `Sources/ContentView.swift` | `@AppStorage("sidebarRightPosition")` → `RightSidebarPlacement`；终端 + 工具栏的 HStack 按位置决定先后；面板 `alignment` 与 `WindowChromeBorder` 翻到朝终端那一侧；右侧分界线 overlay 用策略的 `edge` / `dividerX`；`explorerDivider` 拖拽改用 `resizedWidth`；overlay 模式（`useWithinWindow`）在工具栏左置时先给工作区栏让位；标题栏拖拽热区左置时避让「工作区栏宽 + 工具栏宽」；位置变更时重排并同步 portal 几何。 |
+| `Sources/Sidebar/SidebarResizerOcclusionResolver.swift` | `dividerBandContains` 增加 `rightEdge: SidebarResizeInteraction.Edge = .trailing`（默认值保持旧调用与既有测试不变），左侧工具栏的可拖区落在分界线左侧。 |
+| `schemas/config/cmux.schema.json` + `CmuxConfigSchema.generated.swift` | `sidebar.rightPosition`：`enum ["right", "left"]`、默认 `"right"`。 |
+| `Sources/KeyboardShortcutSettingsFileStore.swift`、`Sources/CmuxSettingsFileStore+SupportedPaths.swift` | `cmux.json` 的 `sidebar.rightPosition` 解析进 `sidebarRightPosition`，并登记支持路径。 |
+| `Packages/macOS/CmuxSettingsUI/.../Sections/SidebarSection.swift` | Sidebar 区新增一行 segmented 控件（Left / Right），`configurationReview: .json("sidebar.rightPosition")`。 |
+| `Packages/macOS/CmuxSettingsUI/.../CuratedSettingEntry+Default.swift`、`Sources/SettingsSearchIndex.swift`、`Sources/SettingsSearchAliases.swift` | 搜索条目 `right-position`、路径锚点、`sidebarAppearance:right-position` 别名。 |
+| `Resources/Localizable.xcstrings` | `settings.sidebar.rightPosition` / `.left` / `.right` / `.subtitle` 与搜索别名键（en / zh-Hans）。 |
+| `skills/cmux-settings/references/all-keys.md` | 键参考表加 `sidebar.rightPosition`。 |
+| `Packages/macOS/CmuxSettingsUI/Tests/.../SettingsRowAnchorResolutionTests.swift` | 手维护的 `rowConfigPaths` 需补一行 `"sidebar.rightPosition"`（新增设置行的固定动作，否则该搜索结果被判 unreachable）。该文件归 Leader 维护，实现提交不含此改动。 |
+
+### 逻辑边界（刻意这么做）
+
+- **默认 `right`**：缺键、非法值都回落到右侧，升级后行为与改动前一致。
+- **宽度语义不变**：`rightSidebarWidth`、夹紧、`SidePanelWidthFit` 的自适应收起都按「右侧边栏」这一逻辑面板计算，不随物理位置改变。
+- **材质不变**：`WindowBackdropRole.rightSidebar` 只决定材质，位置开关不碰它。
+- **名称与快捷键不变**：面板仍叫 right sidebar，`⌃1–⌃9` 等绑定指向同一个可见顺序。
+- **overlay 模式（`withinWindow`）**：工作区栏画在 HStack 之上，所以工具栏左置时先在 HStack 里留出工作区栏宽度，避免被 overlay 压住。
+
+### 上游 rebase 冲突点
+
+`Sources/ContentView.swift` 的 `terminalContentWithRightSidebarPanel` / `rightSidebarPanelWithBackdrop` / `rightSidebarResizerOverlay` / `customTitlebar` 的 trailing padding / `contentAndSidebarLayout` 三条分支、`SidebarResizerOcclusionResolver.swift` 的 `dividerBandContains`、`SidebarSection.swift` 的 Dock Max Width 行附近、schema 的 `sidebar.properties`。rebase 后必须保留：① 顺序与分界线一律走 `RightSidebarPlacement`；② 标题栏拖拽热区只避让工具栏那一侧。
+
+### 验证
+
+- `RightSidebarPlacementTests`（11 项：默认值、JSON / UserDefaults 往返、分界线与夹紧、拖拽方向、四种区域顺序组合）在 macmini（Swift 6.1.2）上 `swift test` 全绿。
+- `swiftc -parse -enable-bare-slash-regex` 逐个过改动的 Swift 文件；`python3 scripts/generate-cmux-config-schema.py --check`、`./scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/check-latency-guardrails.py`、`python3 scripts/lint-xcstrings.py`、`python3 scripts/localization_defaults.py` 全绿。
+- 真编译与 app 层单元测试由 CI 的 `checks`（`check-swift-packages.py`）与 `build-macos` 执行；真机验收走设置 → Sidebar → Right Sidebar Position。

@@ -1847,6 +1847,12 @@ enum CmuxEmbeddedConfigSchema {
           "exclusiveMinimum": 0,
           "descriptionKey": "schemaDescriptions.sidebar.rightMaxWidth",
           "description": "Maximum width in points for the right sidebar. When omitted, the built-in dynamic cap applies."
+        },
+        "rightPosition": {
+          "type": "string",
+          "enum": ["right", "left"],
+          "default": "right",
+          "description": "Which side of the window the tool sidebar (Files, Find, Vault, Dock, Cloud) sits on. The panel keeps its name and shortcuts either way."
         }
       }
     },
