@@ -10,7 +10,7 @@
 
 用户可以砍掉上游大部分功能，本项目只留**少数必需能力**，并更名为 **LightCMUX**。
 
-- **命名**：仓库名 / README 标题 / 发布 App 名用 **LightCMUX / light-cmux**；**内部标识一律不改**（代码与目录里的 `cmux`、`/Applications/cmux.app`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
+- **命名**：仓库名 / README 标题 / 发布 App 名用 **LightCMUX / light-cmux**（安装路径 `/Applications/LightCMUX.app`，产物 `LightCMUX-*.zip`）；**内部标识一律不改**（代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
 - **内核边界（默认只允许这些进内核）**：Ghostty 终端渲染、pane / split、tabs（= 工作区容器）、会话恢复、agent 集成接缝（hooks / 恢复 / 通知）、设置与命令行入口、**插件宿主与其 API**。
 - **新功能优先做 Plugin / Extension**：凡能用插件或扩展表达的（侧栏、面板、命令、主题、自动化、状态采集等），一律进插件层；确实需要内核改动时，先在 Issue 里说明为什么插件层做不到，再动源码。
 - **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 extension 层**（如现有 `CmuxExtensionKit` 侧栏扩展、custom sidebar、Dock 面板、cmux.json actions / snippets），而不是留在内核或直接砍掉；清单与迁移路径见 `docs/extensions.md`。
