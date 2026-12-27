@@ -9,12 +9,16 @@ name: attach-release-asset
 #     而挂资产这段逻辑永远取 main 上的最新版本。
 #
 # 触发方式：
-#   1) build-macos 成功结束且是 tag 构建 → 自动挂包（Release 不存在时顺手创建）；
-#   2) 手动 dispatch，填 run_id → 给历史构建补挂（归档里没有产物时会明确报错）。
+#   1) build-macos 或 unit-tests 成功结束（都是 tag 构建）→ 等**同一 tag 的 build-macos 与
+#      unit-tests 都 success** 之后才挂包 / 建 Release；任一失败或未完成都不挂（跳过原因写进
+#      workflow 摘要）；两条 workflow 相继结束时靠 tag 级 concurrency 串行 + 幂等检查，
+#      只挂一次；
+#   2) 手动 dispatch，填 run_id → 给历史构建补挂（归档里没有产物时会明确报错），
+#      不检查 unit-tests（只用于补挂 / 排障）。
 
 on:
   workflow_run:
-    workflows: ["build-macos"]
+    workflows: ["build-macos", "unit-tests"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -27,16 +31,15 @@ permissions:
   actions: read
 
 concurrency:
-  group: attach-release-${{ github.event.workflow_run.id || inputs.run_id || 'latest' }}
+  group: attach-release-${{ github.event.workflow_run.head_branch || inputs.run_id || 'latest' }}
   cancel-in-progress: false
 
 jobs:
   attach:
     name: attach
-    # 判定看「上传产物」这一步是否成功，而不是整个 run 的结论（carboncmdr/cmux#93）：
-    # build-macos 只负责构建与出包，cmuxTests 在独立的 unit-tests workflow 里并行跑，
-    # 所以构建结束（约 86 分钟）就能挂资产、不用等测试。判据仍留在 step 级——
-    # 构建或打包失败时该 step 不存在或 skipped，解析步骤会明确拒绝。
+    # 判据：tag 构建（event == push）且同一 tag 的 build-macos 与 unit-tests 都 success
+    # （2026-12-27 用户立规：先 build + unit-test 通过再建 Release，测试是 Release 的前置门禁；
+    # 细节由下面的「解析」步骤判定，未满足就跳过并写摘要）。
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -47,12 +50,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           RUN_ID_INPUT: ${{ github.event.workflow_run.id || inputs.run_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TRIGGER_REF: ${{ github.event.workflow_run.head_branch }}
+          TRIGGER_WORKFLOW: ${{ github.event.workflow_run.name }}
         run: |
           set -euo pipefail
 
           # 「产物可用」的唯一判据：build job 里「上传产物」step 的结论是 success。
-          # 它排在 Release 构建、产物校验与打包之后；cmuxTests 已拆到独立的 unit-tests
-          # workflow，不再占据本 workflow 的时间线（carboncmdr/cmux#93）。
           artifact_uploaded() {
             gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1/jobs" \
               --jq '[.jobs[] | select(.name == "Release build (macos-26)") | .steps[]
@@ -60,43 +64,103 @@ jobs:
                     | any(. == "success")'
           }
 
-          run_id="${RUN_ID_INPUT:-}"
-          if [ -z "${run_id}" ]; then
-            # 手动补挂：取最近的 tag 构建里第一个真正上传了产物的 run。
-            # 不用 `gh run list --status success`——测试失败被标红的 run 结论是
-            # failure，但产物完整，选得出来才能补挂。
-            mapfile -t candidates < <(gh run list -R "${GITHUB_REPOSITORY}" --workflow build-macos \
-              --limit 30 --json databaseId,headBranch \
-              --jq '.[] | select(.headBranch | test("^v.*-r[0-9]+$")) | .databaseId')
-            for candidate in "${candidates[@]}"; do
-              if [ "$(artifact_uploaded "${candidate}")" = "true" ]; then
-                run_id="${candidate}"
-                break
-              fi
-            done
-          fi
-          if [ -z "${run_id}" ]; then
-            echo "::error::找不到已上传产物的 build-macos 运行记录（需要填 run_id）。"
-            exit 1
-          fi
+          # 同一 tag / head_sha 上某个 workflow 的最新一次 run（取 databaseId 最大的一轮），
+          # 输出 "run_id|status|conclusion"；找不到输出 "-|missing|missing"。
+          latest_run() {
+            local info
+            info="$(gh run list -R "${GITHUB_REPOSITORY}" --workflow "$1" --commit "${HEAD_SHA}" \
+              --event push --limit 30 --json databaseId,status,conclusion,headBranch \
+              --jq "[.[] | select(.headBranch == \"${TRIGGER_REF}\")] | sort_by(.databaseId) | last // empty
+                    | \"\(.databaseId)|\(.status)|\(.conclusion)\"" 2>/dev/null || true)"
+            if [ -z "${info}" ]; then
+              echo "-|missing|missing"
+            else
+              echo "${info}"
+            fi
+          }
 
-          info="$(gh run view "${run_id}" -R "${GITHUB_REPOSITORY}" --json headBranch,event,conclusion)"
-          tag="$(jq -r '.headBranch' <<<"${info}")"
-          conclusion="$(jq -r '.conclusion' <<<"${info}")"
-          event="$(jq -r '.event' <<<"${info}")"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            # 手动补挂 / 排障：不检查 unit-tests，取最近的 tag 构建里第一个真正上传了产物的 run。
+            run_id="${RUN_ID_INPUT:-}"
+            if [ -z "${run_id}" ]; then
+              mapfile -t candidates < <(gh run list -R "${GITHUB_REPOSITORY}" --workflow build-macos \
+                --limit 30 --json databaseId,headBranch \
+                --jq '.[] | select(.headBranch | test("^v.*-r[0-9]+$")) | .databaseId')
+              for candidate in "${candidates[@]}"; do
+                if [ "$(artifact_uploaded "${candidate}")" = "true" ]; then
+                  run_id="${candidate}"
+                  break
+                fi
+              done
+            fi
+            if [ -z "${run_id}" ]; then
+              echo "::error::找不到已上传产物的 build-macos 运行记录（需要填 run_id）。"
+              exit 1
+            fi
 
-          echo "run=${run_id} event=${event} conclusion=${conclusion} ref=${tag}"
+            info="$(gh run view "${run_id}" -R "${GITHUB_REPOSITORY}" --json headBranch,event,conclusion)"
+            tag="$(jq -r '.headBranch' <<<"${info}")"
+            conclusion="$(jq -r '.conclusion' <<<"${info}")"
+            event="$(jq -r '.event' <<<"${info}")"
 
-          if ! [[ "${tag}" =~ ^v.*-r[0-9]+$ ]]; then
-            echo "::notice::run ${run_id} 不是 tag 构建（ref=${tag}），跳过。"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+            echo "mode=dispatch run=${run_id} event=${event} conclusion=${conclusion} ref=${tag}"
 
-          if [ "$(artifact_uploaded "${run_id}")" != "true" ]; then
-            echo "::notice::run ${run_id} 没有上传产物（构建 / 打包失败），不挂资产。"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            if ! [[ "${tag}" =~ ^v.*-r[0-9]+$ ]]; then
+              echo "::notice::run ${run_id} 不是 tag 构建（ref=${tag}），跳过。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            if [ "$(artifact_uploaded "${run_id}")" != "true" ]; then
+              echo "::notice::run ${run_id} 没有上传产物（构建 / 打包失败），不挂资产。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            # tag 构建的自动路径：同一 tag 的 build-macos 与 unit-tests 必须都 success。
+            tag="${TRIGGER_REF}"
+            if ! [[ "${tag}" =~ ^v.*-r[0-9]+$ ]]; then
+              echo "::notice::ref=${tag} 不是 tag 构建，跳过。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            build_info="$(latest_run build-macos.yml)"
+            tests_info="$(latest_run unit-tests.yml)"
+            build_id="${build_info%%|*}"
+            build_status="$(cut -d'|' -f2 <<<"${build_info}")"
+            build_conclusion="$(cut -d'|' -f3 <<<"${build_info}")"
+            tests_status="$(cut -d'|' -f2 <<<"${tests_info}")"
+            tests_conclusion="$(cut -d'|' -f3 <<<"${tests_info}")"
+
+            echo "mode=workflow_run trigger=${TRIGGER_WORKFLOW} tag=${tag} sha=${HEAD_SHA}"
+            echo "build-macos=${build_id} ${build_status}/${build_conclusion} unit-tests=${tests_status}/${tests_conclusion}"
+
+            {
+              echo "### Release 门禁（tag ${tag}）"
+              echo ""
+              echo "- 触发：${TRIGGER_WORKFLOW} 完成"
+              echo "- build-macos：${build_status}/${build_conclusion}（run ${build_id}）"
+              echo "- unit-tests：${tests_status}/${tests_conclusion}"
+            } >> "$GITHUB_STEP_SUMMARY"
+
+            if [ "${build_conclusion}" != "success" ] || [ "${tests_conclusion}" != "success" ]; then
+              reason="build-macos=${build_conclusion}, unit-tests=${tests_conclusion}（两者都 success 才建 Release / 挂资产）"
+              echo "::notice::${reason}，本次跳过。"
+              echo "- 结论：跳过（${reason}）" >> "$GITHUB_STEP_SUMMARY"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            run_id="${build_id}"
+            if [ "$(artifact_uploaded "${run_id}")" != "true" ]; then
+              reason="build-macos run ${run_id} 没有上传产物"
+              echo "::notice::${reason}，不挂资产。"
+              echo "- 结论：跳过（${reason}）" >> "$GITHUB_STEP_SUMMARY"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "- 结论：两个 workflow 都 success，继续挂资产" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -152,8 +216,8 @@ jobs:
             echo "::warning::构建产物里没有 appcast.xml（这条更新通道引入前的历史构建属正常），本次只挂安装包。"
           fi
 
-          # Release 一般由发版流程先建好（带 CHANGELOG 说明），这里只补资产；
-          # 万一只推了 tag 没有 Release，就按 tag 注释自动创建一条。
+          # Release 由发版流程在 build-macos 与 unit-tests 都 success 之后建好（带 CHANGELOG 说明），
+          # 这里只补资产；万一只推了 tag 没有 Release，就按 tag 注释自动创建一条。
           if gh release view "${TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${files[@]}" -R "${GITHUB_REPOSITORY}" --clobber
             echo "::notice::已把 $(basename "${zips[0]}") 挂到 ${TAG}。"

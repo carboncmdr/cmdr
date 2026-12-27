@@ -542,10 +542,10 @@ jobs:
 
       # cmuxTests 不在这里跑：它已拆到 .github/workflows/unit-tests.yml 独立执行
       # （carboncmdr/cmux#93）。测试的 TestAction 是 Debug 配置，与这里 Release 构建不共用
-      # 产物，整套重编（90 分钟量级）再叠加 XCTest 与 Swift Testing，实测 200 分钟以上；
-      # 留在本 workflow 里会让 `workflow_run: completed` 迟迟不触发，
-      # `attach-release-asset` 也就挂不上资产。现在本 workflow 只负责构建与出包（约 86 分钟），
-      # 结束后资产立即挂上；测试并行跑、失败独立标红，不再拖住安装包。
+      # 产物，整套重编（90 分钟量级）再叠加 XCTest 与 Swift Testing，实测 200 分钟以上。
+      # 拆出后两条 workflow 并行跑，但 `attach-release-asset` 要等**同一 tag 的
+      # build-macos 与本 workflow 都 success** 才建 Release / 挂资产（测试是 Release 的
+      # 前置门禁，2026-12-27 用户立规）；任一失败或未完成都不发。
 
       - name: 上传完整构建日志（仅失败时）
         if: failure()
