@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r39] - 2026-12-27
 
 ### 新增（右侧边栏可切到窗口左侧：`sidebar.rightPosition`，2026-12-26）
 
