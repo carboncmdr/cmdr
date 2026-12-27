@@ -4,6 +4,12 @@ All notable changes to cmux are documented here.
 
 ## [Unreleased]
 
+### 文档（改功能前先查上游，2026-12-27）
+
+- **为什么改**：用户 2026-12-27 立规：以后提 cmux 改动需求，先去上游 `manaflow-ai/cmux` 的 Issues / PR / 分支 / 提交里找现成或类似方案，有就参考 / 移植。本次「工具栏可放到左侧」上线后才发现上游早有三个相关 Open issue（`#2919` configurable sidebar position、`#17304` 左右两栏变通用容器、`#27270` 面板可停靠任意边），教训是没先查。
+- **改了什么**：`.pi/APPEND_SYSTEM.md` 新增「改功能前先查上游」节（查法命令、有 / 无现成方案的处理、`gh` 必须带 `-R manaflow-ai/cmux` 的坑）；`DEVELOPMENT.md` 九.1 加「先查上游」一条并写上本次实例。
+- **回归检查**：纯文档改动，版本号不动、不触发 bump / 发版。
+
 ### 新增（原生 CLI 子命令 `cmux split-move`：把已有 tab 搬到指定方向的新分屏，2026-12-27）
 
 - **为什么改**：用户 2026-12-27 决定弃用 Orca、回到 Ghostty + cmux，并要求工作流与 cmux 完全解耦——cmux 专属的分屏 / 布局操作做成 cmux 自己的 CLI 子命令。原先是 `~/.pi/agent/extensions/split-move.ts`（pi 斜杠命令）+ `~/.pi/agent/patch/split-move/move.sh`（bash 封装 `cmux split-off`），逻辑依赖外部脚本与 jq；现在把这层逻辑原样搬进 CLI，成为 `cmux split-move`。

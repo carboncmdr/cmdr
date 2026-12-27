@@ -204,6 +204,7 @@ r17 及更早的 app 里装的是**上游的** `SUPublicEDKey`，我们手里没
 
 本仓库是 Atlas 的子项目，按团队标准算**复杂开发项目**：`main` 锁定、一切改动经 PR、CI 绿才合并。
 
+- **先查上游（2026-12-27 用户立）**：上游 `manaflow-ai/cmux` 的 Issues / PR / 分支 / 提交里先搜一遗有没有现成或类似方案（命令与口径见 `.pi/APPEND_SYSTEM.md`，关键词用英文多试几种说法）。有 → 参考 / 移植，并在 Issue / PR 与 `PATCHES.md` 写出处与差异；没有 → 在 Issue / PR 里写「已查，无现成方案」。参考实例：2026-12-27 「工具栏可放到左侧」这个需求，上游早就有 `#2919 feat: configurable sidebar position (top/bottom/left/right)`、`#17304`（左右两栏变通用容器）、`#27270`（面板可停靠任意边）三个 Open issue——当时没先查就自己设计了，事后才补了本次规则。
 - **Issue 先行**：需求 / 缺陷先开 GitHub Issue（Issues 已开启），写清复现步骤或预期行为。复数小改动可以合并成一个 Issue。
 - **分支**：`feat/<功能>` / `fix/<缺陷>` / `chore/<事项>`，小写短横线，从最新 `main` 开出，一个分支只做一件事。
 - **PR 目标 `main`**，`gh pr merge --squash --auto --delete-branch`——CI 绿自动合并，不等人工点。
