@@ -60,10 +60,15 @@ public struct ToolSidebarPanelDescriptor: Sendable, Equatable, Identifiable {
 /// wins, and empty ids are dropped. Registration is open at runtime so panels
 /// can arrive from extensions; a descriptor registered later appends after the
 /// existing ones.
+///
+/// `register` and `unregister` are deliberately non-`mutating` methods backed
+/// by a reference box: Swift Testing's `#expect(registry.register(descriptor))`
+/// expands to a call on an immutable copy of the receiver, which rejects
+/// `mutating` members while still sharing the box — so mutating through the
+/// box both compiles in tests and is observed by the caller. Copies of a
+/// registry share one list of panels.
 public struct ToolSidebarPanelRegistry: Sendable, Equatable {
-    private var orderedDescriptors: [ToolSidebarPanelDescriptor]
-    private var positionsById: [String: Int]
-    private var rejectedIdentifiers: [String]
+    private let storage: Storage
 
     /// Builds a registry from `descriptors`, keeping order and the first
     /// descriptor per id. Empty and duplicate ids are dropped and reported by
@@ -84,30 +89,32 @@ public struct ToolSidebarPanelRegistry: Sendable, Equatable {
             positionsById[descriptor.id] = orderedDescriptors.count
             orderedDescriptors.append(descriptor)
         }
-        self.orderedDescriptors = orderedDescriptors
-        self.positionsById = positionsById
-        self.rejectedIdentifiers = rejectedIdentifiers
+        storage = Storage(
+            orderedDescriptors: orderedDescriptors,
+            positionsById: positionsById,
+            rejectedIdentifiers: rejectedIdentifiers
+        )
     }
 
     /// The live panels in declaration order.
     public var descriptors: [ToolSidebarPanelDescriptor] {
-        orderedDescriptors
+        storage.orderedDescriptors
     }
 
     /// The ids of the panels that can open as a pane, in declaration order.
     public var paneCapableIDs: [String] {
-        orderedDescriptors.filter(\.canOpenAsPane).map(\.id)
+        storage.orderedDescriptors.filter(\.canOpenAsPane).map(\.id)
     }
 
     /// The ids that were dropped because they were empty or already taken.
     public var duplicateIDs: [String] {
-        rejectedIdentifiers
+        storage.rejectedIdentifiers
     }
 
     /// The panel with `id`, or `nil` when no such panel is registered.
     public func descriptor(id: String) -> ToolSidebarPanelDescriptor? {
-        guard let position = positionsById[id] else { return nil }
-        return orderedDescriptors[position]
+        guard let position = storage.positionsById[id] else { return nil }
+        return storage.orderedDescriptors[position]
     }
 
     /// Whether the panel with `id` can open as a pane. Unknown ids cannot.
@@ -120,13 +127,13 @@ public struct ToolSidebarPanelRegistry: Sendable, Equatable {
     /// - Returns: `true` when the descriptor was appended, `false` when it was
     ///   dropped (the dropped id joins ``duplicateIDs``).
     @discardableResult
-    public mutating func register(_ descriptor: ToolSidebarPanelDescriptor) -> Bool {
-        guard !descriptor.id.isEmpty, positionsById[descriptor.id] == nil else {
-            rejectedIdentifiers.append(descriptor.id)
+    public func register(_ descriptor: ToolSidebarPanelDescriptor) -> Bool {
+        guard !descriptor.id.isEmpty, storage.positionsById[descriptor.id] == nil else {
+            storage.rejectedIdentifiers.append(descriptor.id)
             return false
         }
-        positionsById[descriptor.id] = orderedDescriptors.count
-        orderedDescriptors.append(descriptor)
+        storage.positionsById[descriptor.id] = storage.orderedDescriptors.count
+        storage.orderedDescriptors.append(descriptor)
         return true
     }
 
@@ -135,12 +142,35 @@ public struct ToolSidebarPanelRegistry: Sendable, Equatable {
     /// - Returns: `true` when a panel was removed, `false` when `id` was not
     ///   registered.
     @discardableResult
-    public mutating func unregister(id: String) -> Bool {
-        guard let position = positionsById.removeValue(forKey: id) else { return false }
-        orderedDescriptors.remove(at: position)
-        for offset in orderedDescriptors.indices[position...] {
-            positionsById[orderedDescriptors[offset].id] = offset
+    public func unregister(id: String) -> Bool {
+        guard let position = storage.positionsById.removeValue(forKey: id) else { return false }
+        storage.orderedDescriptors.remove(at: position)
+        for offset in storage.orderedDescriptors.indices[position...] {
+            storage.positionsById[storage.orderedDescriptors[offset].id] = offset
         }
         return true
+    }
+
+    /// Two registries are equal when they hold the same panels and rejected
+    /// ids, whether or not they share a box.
+    public static func == (lhs: ToolSidebarPanelRegistry, rhs: ToolSidebarPanelRegistry) -> Bool {
+        lhs.storage === rhs.storage
+            || (lhs.descriptors == rhs.descriptors && lhs.duplicateIDs == rhs.duplicateIDs)
+    }
+
+    private final class Storage: @unchecked Sendable {
+        var orderedDescriptors: [ToolSidebarPanelDescriptor]
+        var positionsById: [String: Int]
+        var rejectedIdentifiers: [String]
+
+        init(
+            orderedDescriptors: [ToolSidebarPanelDescriptor],
+            positionsById: [String: Int],
+            rejectedIdentifiers: [String]
+        ) {
+            self.orderedDescriptors = orderedDescriptors
+            self.positionsById = positionsById
+            self.rejectedIdentifiers = rejectedIdentifiers
+        }
     }
 }
