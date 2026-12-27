@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [Unreleased]
+
+### 修复（Release 门禁把 build-macos 认成 missing：`--workflow` 传了界面名而不是文件名，r42 被误跳过，2026-12-27）
+
+- **为什么改**：r42 的 tag 两条 run（`build-macos` success、`unit-tests` success）都绿了，但 `attach-release-asset` 的门禁在查 `build-macos` 时输出 `build-macos=- missing/missing`，于是按「两者都 success 才建 Release」直接跳过，r42 的 Release / 资产都没建。根因：`latest_run` 调 `gh run list --workflow build-macos.yml`，而该 workflow 的**文件名**是 `build.yml`（`build-macos` 只是界面名），GH API 返回 404 workflow not found，被 `|| true` 吃成了 missing。
+- **改了什么**：`.github/workflows/attach-release-asset.yml` 的 `latest_run` 调用改为 workflow 文件名：`build.yml` 与 `unit-tests.yml`（并加注释提醒文件名 ≠ 界面名）。门禁逻辑、并发组、手动 dispatch 路径都不变。
+- **怎么验证**：用 r42 的 tag sha 跑同样的 `gh run list --workflow build.yml / unit-tests.yml --commit <sha> --event push` 过滤，两条都正确解析到 `52160403177|completed|success` 与 `52160402451|completed|success`（修复前 `build-macos.yml` 直接 HTTP 404）。
+- **边界**：只修门禁的 workflow 查询名；不改 attach / 创建 Release 的行为，也不改两条 workflow 自身。
+
 ## [0.65.2.2-r42] - 2026-12-27
 
 ### 变更（r41 重发：r41 tag 的 unit-tests 卡在 Dock 分界线回归，按递进规则发 r42）

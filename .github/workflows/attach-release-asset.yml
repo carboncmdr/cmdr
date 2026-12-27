@@ -125,7 +125,9 @@ jobs:
               exit 0
             fi
 
-            build_info="$(latest_run build-macos.yml)"
+            # 用 workflow 文件名（与界面名不同：build-macos 的界面名跑在 build.yml 里），
+            # 传界面名会 404 导致门禁误判成 missing（v0.65.2.2-r42 就是这么被跳过的）。
+            build_info="$(latest_run build.yml)"
             tests_info="$(latest_run unit-tests.yml)"
             build_id="${build_info%%|*}"
             build_status="$(cut -d'|' -f2 <<<"${build_info}")"
