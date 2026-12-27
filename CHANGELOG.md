@@ -2,7 +2,13 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r41] - 2026-12-27
+
+### 修复（r40 的 Release 无资产导致应用内更新报 2001：tag 构建未拿到 runner 被取消，重新发版）
+
+- **为什么改**：r40 的 tag 在 2026-12-27 13:27:30Z 建了 Release 后，`build-macos` 与 `unit-tests` 在排队阶段因未分配到 macOS runner 于 15 分钟后被系统取消（13:42:37Z，steps 为空），`attach-release-asset` 两次空跑都没有资产可挂。结果 r40 Release 一直是空资产且已是最新 Release，`releases/latest/download/appcast.xml` 返回 404，应用内更新报 `SUSparkleErrorDomain 2001`。按「发版失败不删 / 不改 / 不移动已发布 tag 与 Release，递进一个修订号重发」处理：r40 原样保留，发 r41。
+- **改了什么**：版本号递进到 `0.65.2.2-r41`，代码内容在 r40 基础上多了两条修复——#181（`RightSidebarPanelView` 测试构造点补 `leadingChromeInset`，修 r39 起 `unit-tests` 编译失败）与 #182（Release 前置门禁）；r41 不再手动提前建 Release，等 tag 的 `build-macos` 与 `unit-tests` **都 success** 后由新版 `attach-release-asset` 自动创建 Release 并挂 zip / sha256 / appcast.xml，避免「Release 已是最新但没有资产」的窗口再次出现。
+- **边界**：① r40 的 tag 与 Release 保持原样，不删除、不改写；② r40 两条 tag run 是在排队阶段因未分配到 GitHub 托管 macOS runner 被系统取消（steps 为空，未编译、未跑测试，与 r39 的 `unit-tests` 编译失败是两回事）；r41 若同样被取消需重跑 tag run 直到拿到 runner；③ 安装到本机 /Applications 仍由用户单独决定。
 
 ### 变更（项目更名 LightCMUX + 内核/插件方向，2026-12-27）
 
@@ -25,6 +31,7 @@ All notable changes to cmux are documented here.
 - **改了什么**：① `.github/workflows/attach-release-asset.yml` 的 `workflow_run` 触发改成 `["build-macos", "unit-tests"]`，解析步骤新增门禁——按同一 tag / `head_sha` 查两个 workflow 各自最新一轮 run，**两边 conclusion 都是 success** 才下载产物并挂 Release；任一 `failure` / `in_progress` / 缺失则跳过并在 workflow 摘要里写明两边的状态与跳过原因。并发组改为按 tag（`attach-release-<tag>`），两条回调串行执行；挂资产本身用 `--clobber` 幂等，先到的回调若发现门禁未满足就跳过，后到的回调完成挂载，不会重复创建。② `workflow_dispatch` 手动路径保留且不检查 `unit-tests`（只用于补挂历史版本 / 排障）。③ `unit-tests.yml` 顶部口径与 `build.yml` 的说明同步改为「测试是 Release 的前置门禁」。
 - **怎么验证**：`python3 -c "import yaml…"` 解析三份 workflow 通过；`bash -n` 过解析步骤的脚本；`jq` 过滤表达式用构造数据单测（同一 tag 多轮取 `databaseId` 最大者、过滤掉其它分支）。真实路径验证：下一个 tag 构建时 build-macos 先结束时该 workflow 应跳过并写明「unit-tests=in_progress」，unit-tests 跑完再触发时两边都 success 才挂资产。
 - **边界**：① 门禁只约束「自动为 tag 建 Release / 挂资产」这条路，手动 `gh release create` 由发版流程自己把关（发版 skill 已加第 6.5 步等两个 workflow 全绿）；② 手动 dispatch 仍可绕过测试补挂历史版本，属有意的排障通道；③ 不改变两条 workflow 各自的构建 / 测试内容与超时。
+
 ## [0.65.2.2-r40] - 2026-12-27
 
 ### 文档（改功能前先查上游，2026-12-27）
