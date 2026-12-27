@@ -4,6 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 APP_NAME="cmux"
+# User-facing bundle name/display name (internal executable/product name stays cmux).
+APP_DISPLAY_NAME=""
 BUNDLE_ID="com.xhqing.cmux"
 BASE_APP_NAME="cmux"
 DERIVED_DATA=""
@@ -91,6 +93,7 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       NAME_SET=1
+      APP_DISPLAY_NAME="$APP_NAME"
       shift 2
       ;;
     --bundle-id)
@@ -132,6 +135,7 @@ if [[ -n "$TAG" ]]; then
   fi
   if [[ "$NAME_SET" -eq 0 ]]; then
     APP_NAME="cmux ${TAG}"
+    APP_DISPLAY_NAME="LightCMUX ${TAG}"
   fi
   if [[ "$BUNDLE_SET" -eq 0 ]]; then
     BUNDLE_ID="com.xhqing.cmux.${TAG_ID}"
@@ -140,6 +144,10 @@ if [[ -n "$TAG" ]]; then
     DERIVED_DATA="/tmp/cmux-build-${TAG_SLUG}"
   fi
 fi
+
+  if [[ -z "$APP_DISPLAY_NAME" ]]; then
+    APP_DISPLAY_NAME="LightCMUX"
+  fi
 
 # 证书签名的一次性前置 + 看门狗（Issue #121，2026-11-20 CI 挂死教训）：
 #   * 解锁：CI 的临时钥匙串由 build.yml 创建，1 小时空闲自动锁定曾经让长构建末尾那次
@@ -256,10 +264,10 @@ if [[ "$IDENTITY_APP_PATH" != "$APP_PATH" ]]; then
 fi
 INFO_PLIST="$IDENTITY_APP_PATH/Contents/Info.plist"
 if [[ -f "$INFO_PLIST" ]]; then
-  /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$INFO_PLIST" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :CFBundleName string $APP_NAME" "$INFO_PLIST"
-  /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$INFO_PLIST" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $APP_NAME" "$INFO_PLIST"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_DISPLAY_NAME" "$INFO_PLIST" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :CFBundleName string $APP_DISPLAY_NAME" "$INFO_PLIST"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_DISPLAY_NAME" "$INFO_PLIST" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $APP_DISPLAY_NAME" "$INFO_PLIST"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$INFO_PLIST" 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $BUNDLE_ID" "$INFO_PLIST"
 
