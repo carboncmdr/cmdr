@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [Unreleased]
+
+### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）
+
+- **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmuxTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmuxTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。
+- **改了什么**：`cmuxTests/HiddenRightSidebarContentMountingTests.swift` 与 `cmuxTests/WindowAndDragTests.swift` 两处 `RightSidebarPanelView(...)` 构造补 `leadingChromeInset: 0`（测试不涉及左置工具栏，0 即默认布局）；生产代码一行未改。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过两个改动的测试文件；两处构造点已与 `Sources/RightSidebarPanelView.swift` 的属性清单逐项对齐。真实编译与测试由 CI 的 `unit-tests` 执行（下一次 tag 构建即可确认红点消失）。
+- **边界**：只修测试构造参数，不动 `leadingChromeInset` 的计算逻辑（左置时 `leadingInset` 的取值仍由 `ContentView` 决定），也不改 `build-macos` 是否编译测试的取舍。
+
 ## [0.65.2.2-r40] - 2026-12-27
 
 ### 文档（改功能前先查上游，2026-12-27）
