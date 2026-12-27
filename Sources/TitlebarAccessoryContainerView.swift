@@ -8,6 +8,11 @@ final class TitlebarAccessoryContainerView: NSView {
     /// Called with the new window (or nil) whenever AppKit moves this view.
     var onWindowChange: ((NSWindow?) -> Void)?
 
+    /// Leading strip that belongs to the content underneath (a leading tool
+    /// sidebar): clicks there must fall through to its mode bar instead of
+    /// being captured by the titlebar accessory container.
+    var passthroughLeadingWidth: CGFloat = 0
+
     override var mouseDownCanMoveWindow: Bool { false }
 
     override func viewDidMoveToWindow() {
@@ -16,6 +21,12 @@ final class TitlebarAccessoryContainerView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        if passthroughLeadingWidth > 0 {
+            let localPoint = superview.map { convert(point, from: $0) } ?? point
+            if localPoint.x < passthroughLeadingWidth {
+                return nil
+            }
+        }
         guard bounds.contains(point) else { return nil }
         guard Self.shouldResolveWindowDragHit(eventType: NSApp.currentEvent?.type) else {
             return super.hitTest(point)

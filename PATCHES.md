@@ -1208,3 +1208,10 @@ P21 的 `lockScreen` 动作与 Sleepy Mode 的「Lock Mac」在 macOS 26 上**�
 - 窄窗自适应收起（`SidePanelWidthFit`）在左置时不再为工作区栏折让；切回右置后恢复。
 - Cmd+1..9 切工作区快捷键、Cmd+E Focus Sidebar、minimal 模式标题栏控件与交通灯避让、全屏模式。
 - 菜单 / 命令面板标题随 `sidebar.rightPosition` 即时切换。
+
+### 补充修复 — 左置时顶部条重叠 / 标题残留 / 边界不清（2026-12-27）
+
+- `Sources/Update/UpdateTitlebarAccessory.swift`：新增 `pinnedToolSidebarLeadingInset(contentWidth:)`，左置且工具栏可见时把原生标题栏 accessory 内容右移到工具栏右缘（起点 = 工具栏宽度），并按窗口剩余宽度夹紧上限防止控件被挤成零宽；偏好变化指纹（`sidebarRightPosition` / `fileExplorer.isVisible` / `fileExplorer.width`）触发重排；右置与工作区栏占位时 inset 恒 0，右置几何不变。
+- `Sources/TitlebarAccessoryContainerView.swift`：新增 `passthroughLeadingWidth`，让右移后空出的左侧条带点击穿透到工具栏模式栏。
+- `Sources/ContentView.swift`：左置且工具栏可见时，全屏标题栏控件左边界钉到工具栏右缘（与 bonsplit 标签栏左缘对齐）；标题文本前导留白额外避让控件宽度，避免被浮层覆盖截断；标题栏带内画一条竖向分隔线，明确左列与标题栏/标签栏的边界。
+- 待实机确认：原生标题栏 accessory 右移后的实际窗口坐标与点击穿透；全屏 / minimal 模式；极窄窗口下控件钳位后的视觉。

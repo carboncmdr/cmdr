@@ -2241,7 +2241,7 @@ struct ContentView: View {
                 }
                 .frame(height: titlebarContentHeight)
                 .padding(.top, 2)
-                .padding(.leading, Self.customTitlebarLeadingPadding(
+                .padding(.leading, customTitlebarLeadingPadding(
                     isFullScreen: isFullScreen,
                     isSidebarVisible: workspacesSidebarVisible,
                     sidebarWidth: width,
@@ -2264,6 +2264,33 @@ struct ContentView: View {
                     .padding(.leading, workspacesSidebarVisible ? width : 0)
             }
         }
+    }
+
+    /// Leading padding for the workspace title inside the titlebar row.
+    ///
+    /// A leading tool sidebar moves the whole titlebar row past its strip, and
+    /// the title must also clear the titlebar controls that now start there —
+    /// otherwise the controls' overlay clips the title's leading half.
+    private func customTitlebarLeadingPadding(
+        isFullScreen: Bool,
+        isSidebarVisible: Bool,
+        sidebarWidth: CGFloat,
+        minimumSidebarWidth: CGFloat,
+        titlebarLeadingInset: CGFloat
+    ) -> CGFloat {
+        let base = Self.customTitlebarLeadingPadding(
+            isFullScreen: isFullScreen,
+            isSidebarVisible: isSidebarVisible,
+            sidebarWidth: sidebarWidth,
+            minimumSidebarWidth: minimumSidebarWidth,
+            titlebarLeadingInset: titlebarLeadingInset
+        )
+        guard !isFullScreen,
+              rightSidebarPlacement.isLeading,
+              rightSidebarVisible else {
+            return base
+        }
+        return max(base, fullscreenControlsWidth + 12)
     }
 
     private func workspaceTitlebarBand(appearance: WindowAppearanceSnapshot) -> some View {
@@ -2321,7 +2348,30 @@ struct ContentView: View {
                         // so the controls' center matches the folder icon / title.
                         .frame(height: max(1, WindowChromeMetrics.appTitlebarHeight - 2), alignment: .center)
                         .padding(.top, placement.topPadding)
-                        .padding(.leading, placement.leadingPadding)
+                        .padding(
+                            .leading,
+                            rightSidebarPlacement.isLeading && rightSidebarVisible
+                                ? rightSidebarWidth
+                                : placement.leadingPadding
+                        )
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // A leading tool sidebar owns the leftmost strip; draw the
+                // boundary between its mode bar and the titlebar controls even
+                // when the panel border below the band is hard to see.
+                if rightSidebarPlacement.isLeading && rightSidebarVisible {
+                    HStack(spacing: 0) {
+                        Color.clear
+                            .frame(width: rightSidebarWidth)
+                        WindowChromeBorder(
+                            orientation: .vertical,
+                            backgroundColor: appearance.resolvedChromeBackgroundColor
+                        )
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: WindowChromeMetrics.appTitlebarHeight)
+                    .allowsHitTesting(false)
                 }
             }
     }

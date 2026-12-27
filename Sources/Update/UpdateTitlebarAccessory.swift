@@ -1954,6 +1954,8 @@ final class TitlebarControlsAccessoryViewController: NSTitlebarAccessoryViewCont
     private var cachedContentSize: NSSize?
     private var lastObservedViewSize: NSSize = .zero
     private var lastAppliedLayoutSnapshot: TitlebarControlsLayoutSnapshot?
+    private var lastAppliedLeadingInset: CGFloat = 0
+    private var lastPinnedToolSidebarFingerprint = ""
     // An identity, not a weak reference: `view.window` can still return a
     // window that is deallocating, and a weak store to it aborts the process.
     private var observedWindowIdentifier: ObjectIdentifier?
@@ -2046,13 +2048,17 @@ final class TitlebarControlsAccessoryViewController: NSTitlebarAccessoryViewCont
         hostingView.layer?.masksToBounds = false
         containerView.addSubview(hostingView)
 
+        lastPinnedToolSidebarFingerprint = Self.pinnedToolSidebarFingerprint()
         userDefaultsObserver = NotificationCenter.default.addUserDefaultsObserver(object: nil) { [weak self] in
             guard let self else { return }
             let shouldShow = self.showsWorkspaceTitlebar
             let debugSnapshot = MinimalModeTitlebarDebugSettings.snapshot()
             let visibilityChanged = shouldShow != self.lastShowsWorkspaceTitlebar
             let debugLayoutChanged = debugSnapshot != self.lastTitlebarDebugSnapshot
-            guard visibilityChanged || debugLayoutChanged else { return }
+            let sidebarFingerprint = Self.pinnedToolSidebarFingerprint()
+            let sidebarLayoutChanged = sidebarFingerprint != self.lastPinnedToolSidebarFingerprint
+            self.lastPinnedToolSidebarFingerprint = sidebarFingerprint
+            guard visibilityChanged || debugLayoutChanged || sidebarLayoutChanged else { return }
             self.lastTitlebarDebugSnapshot = debugSnapshot
             if visibilityChanged {
                 self.applyWorkspaceTitlebarVisibility()
@@ -2060,7 +2066,7 @@ final class TitlebarControlsAccessoryViewController: NSTitlebarAccessoryViewCont
                     self.restoreSizeAfterMinimalMode()
                 }
             }
-            if debugLayoutChanged, shouldShow {
+            if (debugLayoutChanged || sidebarLayoutChanged), shouldShow {
                 self.scheduleSizeUpdate(invalidateLayout: true)
             }
         }
@@ -2204,23 +2210,72 @@ final class TitlebarControlsAccessoryViewController: NSTitlebarAccessoryViewCont
             trafficLightFrame: trafficLightFrame,
             debugSnapshot: debugSnapshot
         )
+        let leadingInset = pinnedToolSidebarLeadingInset(contentWidth: contentSize.width)
         let nextLayoutSnapshot = TitlebarControlsLayoutSnapshot(
             contentSize: contentSize,
             containerHeight: containerHeight,
             xOffset: xOffset,
             yOffset: yOffset
         )
-        guard titlebarControlsShouldApplyLayout(
+        let layoutChanged = titlebarControlsShouldApplyLayout(
             previous: lastAppliedLayoutSnapshot,
             next: nextLayoutSnapshot
-        ) else {
+        )
+        let leadingInsetChanged = abs(leadingInset - lastAppliedLeadingInset) > 0.5
+        guard layoutChanged || leadingInsetChanged else {
             return
         }
         lastAppliedLayoutSnapshot = nextLayoutSnapshot
-        let containerWidth = contentSize.width + abs(xOffset)
+        lastAppliedLeadingInset = leadingInset
+        let containerWidth = contentSize.width + abs(xOffset) + leadingInset
         preferredContentSize = NSSize(width: containerWidth, height: containerHeight)
         containerView.setFrameSize(NSSize(width: containerWidth, height: containerHeight))
-        hostingView.frame = NSRect(x: xOffset, y: yOffset, width: contentSize.width, height: contentSize.height)
+        (containerView as? TitlebarAccessoryContainerView)?.passthroughLeadingWidth = leadingInset
+        hostingView.frame = NSRect(
+            x: xOffset + leadingInset,
+            y: yOffset,
+            width: contentSize.width,
+            height: contentSize.height
+        )
+    }
+
+    /// Defaults keys that decide whether a leading tool sidebar pushes the
+    /// titlebar controls out of its mode-bar strip.
+    private static func pinnedToolSidebarFingerprint(defaults: UserDefaults = .standard) -> String {
+        let position = defaults.string(forKey: "sidebarRightPosition") ?? ""
+        let visible = defaults.bool(forKey: "fileExplorer.isVisible") ? "1" : "0"
+        let width = defaults.double(forKey: "fileExplorer.width")
+        return "\(position)|\(visible)|\(width)"
+    }
+
+    /// How far the titlebar controls must move right so they start to the right
+    /// of a leading tool sidebar instead of covering its mode bar. Zero on the
+    /// shipped trailing placement or while the workspaces sidebar holds the
+    /// leading strip.
+    private func pinnedToolSidebarLeadingInset(contentWidth: CGFloat) -> CGFloat {
+        guard let window = view.window else { return 0 }
+        let raw = UserDefaults.standard.string(forKey: "sidebarRightPosition") ?? ""
+        let placement = RightSidebarPlacement(
+            position: RightSidebarPosition(rawValue: raw) ?? .right
+        )
+        // A leading tool sidebar always replaces the workspaces sidebar, so the
+        // controls only need the tool panel's width as their new left boundary.
+        guard placement.isLeading,
+              let state = AppDelegate.shared?.contextForMainTerminalWindow(window)?.fileExplorerState
+                  ?? AppDelegate.shared?.fileExplorerState,
+              state.isVisible else {
+            return 0
+        }
+        let contentBounds = window.contentView?.bounds ?? NSRect(
+            origin: .zero,
+            size: window.frame.size
+        )
+        let accessoryOriginX = window.contentView?.convert(NSPoint.zero, from: view).x ?? 0
+        let desiredInset = max(0, state.width - accessoryOriginX)
+        // Keep the controls themselves from being squeezed away in a very
+        // narrow window: never push past the remaining usable width.
+        let maxInset = max(0, contentBounds.width - accessoryOriginX - contentWidth - 8)
+        return min(desiredInset, maxInset)
     }
 
     private func applyWorkspaceTitlebarVisibility() {
