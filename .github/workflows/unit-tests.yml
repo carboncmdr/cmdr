@@ -8,8 +8,10 @@ name: unit-tests
 # step 远超 180 分钟。它一旦留在构建 workflow 里，`workflow_run: completed` 就要等到
 # 测试结束才触发，`attach-release-asset` 也就挂不上资产（r22、r23 就是这么空掉的）。
 #
-# 拆出来之后：build-macos 约 86 分钟结束 → 资产立即挂到 Release；本 workflow 与它
-# 并行跑，失败只标红自己，不影响安装包是否可安装。
+# 拆出来之后：build-macos 与 unit-tests 并行跑，但**两者都 success 之后**
+# `attach-release-asset` 才建 Release / 挂资产（测试是 Release 的前置门禁，
+# 2026-12-27 用户立规：先 build + unit-test 通过再 Release，不能只标红不影响发布）。
+# 任一失败或未完成，Release 不会创建 / 不会挂资产。
 #
 # 触发：推 tag（与 build-macos 同步启动），或手动 dispatch 在任意分支上验证。
 #

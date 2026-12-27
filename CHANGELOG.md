@@ -11,6 +11,12 @@ All notable changes to cmux are documented here.
 - **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过两个改动的测试文件；两处构造点已与 `Sources/RightSidebarPanelView.swift` 的属性清单逐项对齐。真实编译与测试由 CI 的 `unit-tests` 执行（下一次 tag 构建即可确认红点消失）。
 - **边界**：只修测试构造参数，不动 `leadingChromeInset` 的计算逻辑（左置时 `leadingInset` 的取值仍由 `ContentView` 决定），也不改 `build-macos` 是否编译测试的取舍。
 
+### 变更（Release 前置门禁：tag 的 build-macos 与 unit-tests 都 success 才建 Release / 挂资产，2026-12-27）
+
+- **为什么改**：用户 2026-12-27 定规矩：顺序应该是 build + unit-test 做完、都通过之后再 Release——不能打 tag 就当已发布，也不能让 `unit-tests` 只是并行标红、不影响 Release。此前 `attach-release-asset` 只看 `build-macos` 的「上传产物」step，测试跑在独立 workflow 里、失败只标红自己，于是 r39 / r40 都出现了「安装包已挂、测试红点无人管」的局面。
+- **改了什么**：① `.github/workflows/attach-release-asset.yml` 的 `workflow_run` 触发改成 `["build-macos", "unit-tests"]`，解析步骤新增门禁——按同一 tag / `head_sha` 查两个 workflow 各自最新一轮 run，**两边 conclusion 都是 success** 才下载产物并挂 Release；任一 `failure` / `in_progress` / 缺失则跳过并在 workflow 摘要里写明两边的状态与跳过原因。并发组改为按 tag（`attach-release-<tag>`），两条回调串行执行；挂资产本身用 `--clobber` 幂等，先到的回调若发现门禁未满足就跳过，后到的回调完成挂载，不会重复创建。② `workflow_dispatch` 手动路径保留且不检查 `unit-tests`（只用于补挂历史版本 / 排障）。③ `unit-tests.yml` 顶部口径与 `build.yml` 的说明同步改为「测试是 Release 的前置门禁」。
+- **怎么验证**：`python3 -c "import yaml…"` 解析三份 workflow 通过；`bash -n` 过解析步骤的脚本；`jq` 过滤表达式用构造数据单测（同一 tag 多轮取 `databaseId` 最大者、过滤掉其它分支）。真实路径验证：下一个 tag 构建时 build-macos 先结束时该 workflow 应跳过并写明「unit-tests=in_progress」，unit-tests 跑完再触发时两边都 success 才挂资产。
+- **边界**：① 门禁只约束「自动为 tag 建 Release / 挂资产」这条路，手动 `gh release create` 由发版流程自己把关（发版 skill 已加第 6.5 步等两个 workflow 全绿）；② 手动 dispatch 仍可绕过测试补挂历史版本，属有意的排障通道；③ 不改变两条 workflow 各自的构建 / 测试内容与超时。
 ## [0.65.2.2-r40] - 2026-12-27
 
 ### 文档（改功能前先查上游，2026-12-27）
