@@ -26,6 +26,39 @@ struct RightSidebarPlacementTests {
 
     // MARK: - Divider geometry
 
+    @Test func leadingPlacementOffsetsTheDividerPastTheWorkspacesSidebar() {
+        let placement = RightSidebarPlacement(position: .left)
+
+        #expect(
+            placement.dividerX(totalWidth: 1_400, sidebarWidth: 320, leadingInset: 260) == 580
+        )
+        #expect(
+            placement.dividerX(totalWidth: 1_400, sidebarWidth: 320, leadingInset: 0) == 320
+        )
+    }
+
+    @Test func trailingPlacementIgnoresTheLeadingInset() {
+        #expect(
+            RightSidebarPlacement(position: .right)
+                .dividerX(totalWidth: 1_400, sidebarWidth: 320, leadingInset: 260) == 1_080
+        )
+    }
+
+    @Test func leadingInsetStaysClampedToTheContentArea() {
+        #expect(
+            RightSidebarPlacement(position: .left)
+                .dividerX(totalWidth: 500, sidebarWidth: 320, leadingInset: 400) == 500
+        )
+        #expect(
+            RightSidebarPlacement(position: .left)
+                .dividerX(totalWidth: 500, sidebarWidth: -40, leadingInset: -100) == 0
+        )
+        #expect(
+            RightSidebarPlacement(position: .left)
+                .dividerX(totalWidth: 0, sidebarWidth: 320, leadingInset: 100) == 0
+        )
+    }
+
     @Test func rightPlacementKeepsTheDividerAtTheTrailingEdge() {
         let placement = RightSidebarPlacement(position: .right)
 
