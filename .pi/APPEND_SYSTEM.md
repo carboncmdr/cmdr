@@ -6,6 +6,15 @@
 
 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的个人自建版：基线固定在上游 **release tag**（当前 `v0.65.2.2`），只在其上叠加少量自有补丁（清单见 `PATCHES.md`，同步上游见 `SYNC.md`）。已脱离 fork network，是独立仓库；只保留 macOS app 的构建闭包。
 
+## 项目方向：LightCMUX = 极简内核 + Plugin 生态（2026-12-27 用户定）
+
+用户可以砍掉上游大部分功能，本项目只留**少数必需能力**，并更名为 **LightCMUX**。
+
+- **命名**：仓库名 / README 标题 / 发布 App 名用 **LightCMUX / light-cmux**；**内部标识一律不改**（代码与目录里的 `cmux`、`/Applications/cmux.app`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
+- **内核边界（默认只允许这些进内核）**：Ghostty 终端渲染、pane / split、tabs（= 工作区容器）、会话恢复、agent 集成接缝（hooks / 恢复 / 通知）、设置与命令行入口、**插件宿主与其 API**。
+- **新功能优先做 Plugin / Extension**：凡能用插件或扩展表达的（侧栏、面板、命令、主题、自动化、状态采集等），一律进插件层；确实需要内核改动时，先在 Issue 里说明为什么插件层做不到，再动源码。
+- **判据**：一个需求如果只是「把已有能力组合成新行为」，那就写插件；只有当它需要新的内核事件、新的渲染介面或新的权限模型时，才改内核。
+
 ## 🚨 绝对不要做的事（最重要）
 
 用户**日常就在用 `/Applications/cmux.app`**，里面跑着多个 pi 会话。
