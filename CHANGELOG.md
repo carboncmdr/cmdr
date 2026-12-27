@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [Unreleased]
+
+### 修复（左置工具栏的 hitTest 误判让默认右置 Dock 分界线不再放行，r39 起 unit-tests 红，2026-12-27）
+
+- **为什么改**：r41 的 tag `unit-tests` 报了 `BrowserWindowPortalLifecycleTests.testPortalRebindKeepsDockDividerOwnershipAfterTransientVisibilityClear` 失败（4 条 `XCTAssertNil` 不通过，二次重跑仍失败）。根因是 #176（`sidebar.rightPosition`）给 `WindowBrowserHostView.shouldPassThroughToToolSidebarResizer` 加的左置分支用「`dockMaxX < bounds.maxX - 24`」判断 Dock 是否在左置：默认右置布局只要窗口右侧留下一点尾隙（测试窗口即如此），就被误判成左置，分界线查找改到 Dock 的 `maxX`，而真实共享分界线在 Dock 的 `minX`，于是鼠标事件不再放行给侧栏调宽。
+- **改了什么**：把左置判定改成相对场景判断——只有 Dock 槽的 `maxX` 不晚于非 dock 内容槽的 `minX`（+1pt 容差）时才算左置；没有非 dock 槽时退回原有右置语义。右置路径（`dockDividerX` / `trailingGap`）与命中区完全保持原样。生产代码只改这一处，测试文件未动。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex Sources/BrowserWindowPortal.swift` 通过；真实编译与 `unit-tests` 由 CI 跑，重点看 `BrowserWindowPortalLifecycleTests` 该用例转绿。
+- **边界**：只修「Dock 在左 / 右」的判定口径，不改 `RightSidebarPlacement` 的位置策略、拖拽方向与左置几何；右置布局的事件路由与改前一致。
+
 ## [0.65.2.2-r41] - 2026-12-27
 
 ### 修复（r40 的 Release 无资产导致应用内更新报 2001：tag 构建未拿到 runner 被取消，重新发版）
