@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r40] - 2026-12-27
 
 ### 文档（改功能前先查上游，2026-12-27）
 
