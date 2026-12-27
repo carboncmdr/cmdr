@@ -2200,7 +2200,7 @@ final class WindowDragHandleHitTests: XCTestCase {
             fileExplorerStore: FileExplorerStore(),
             fileExplorerState: FileExplorerState(),
             sessionIndexStore: SessionIndexStore(),
-            titlebarHeight: 36, windowAppearance: .rightSidebarPanelViewTestDefault,
+            titlebarHeight: 36, leadingChromeInset: 0, windowAppearance: .rightSidebarPanelViewTestDefault,
             workspaceId: nil,
             onResumeSession: nil,
             onOpenSession: nil,
