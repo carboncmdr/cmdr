@@ -22,10 +22,13 @@ cmux close-surface --surface surface:7
 cmux move-surface --surface surface:7 --pane pane:2 --focus true
 cmux move-surface --surface surface:7 --workspace workspace:2 --window window:1 --after surface:4
 cmux split-off --surface surface:7 right
+cmux split-move --surface surface:7 right
 cmux reorder-surface --surface surface:7 --before surface:3
 ```
 
 Surface identity is stable across move, reorder, and split-off. Layout commands are focus-neutral by default; pass `--focus true` only when the moved or created surface should be selected.
+
+`split-move` is the human-facing wrapper around `split-off`: direction defaults to `right`, `--focus` defaults to `true`, and `--dry-run` prints the command it would run. Before moving it verifies that the source pane keeps at least one tab and refuses with exit code 4 plus two ways out (open another tab first with `cmux new-surface --type terminal --pane <pane>`, or use the built-in ⌥⇧⌘→ shortcut, which refills the source pane). Other exit codes: 2 bad arguments, 3 surface not found, 5 split-off failed.
 
 ## Initial command
 

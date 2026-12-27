@@ -1137,3 +1137,36 @@ P21 的 `lockScreen` 动作与 Sleepy Mode 的「Lock Mac」在 macOS 26 上**�
 - 焦点与快捷键：Dock 左置后的焦点恢复、模式快捷键、`⌃1–⌃9` 与命令面板行为（推演不依赖物理侧，未实机走查）。
 - 标题栏：minimal 模式下左置 + 工作区栏隐藏的交通灯避让；全屏模式；工作区栏开 / 关切换时热区与模式栏是否闪动。
 - 切换 `sidebar.rightPosition` 的即时重排、宽度夹紧、portal 几何同步。
+
+---
+
+## P24 — 原生 CLI 子命令 `cmux split-move`（2026-12-27）
+
+**状态**：已实现（未发版）
+
+### 要解决的问题
+
+用户把工作环境从 Orca 切回 Ghostty + cmux，并要求工作流与 cmux 完全解耦：cmux 专属的视觉 / 布局操作应由 cmux 自己的 CLI 提供，不依赖 pi 扩展或外部脚本。此前「把已有 tab 搬到指定方向的新分屏」由 `~/.pi/agent/extensions/split-move.ts`（pi 斜杠命令）与 `~/.pi/agent/patch/split-move/move.sh`（bash 封装 `cmux split-off`，依赖 jq）实现。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `CLI/CMUXCLI+SplitMove.swift`（新增） | 照搬 move.sh 语义：参数解析（方向默认 `right`；`--surface` 默认 `$CMUX_SURFACE_ID`、`--workspace` 默认 `$CMUX_WORKSPACE_ID` 且仅显式时才传给 split-off、`--focus` 默认 `true`、`--dry-run`、`-h/--help`；未知参数 / 非法 focus 退出 2，surface 为空退出 3）；搬前用 `pane.list` 找 surface 所在 pane（找不到退出 3；源 pane 只有 1 个 tab 则退出 4 并给出两条出路）；直连 socket 调 `surface.split_off`（失败退出 5，输出原错误）；成功后回读 `pane.list` 按 index 打印 `  <ref>  tabs=N  selected=<ref>`。纯数字索引跳过搬前匹配，交给 cmux 自己解析。 |
+| `CLI/cmux.swift` | 子命令分发 `case "split-move"`；连接 socket 前调 `validateSplitMoveCommandBeforeSocket`（参数错 / 拿不到 surface 不必等应用起来）；`subcommandUsage` 补上 `cmux split-move --help` 的中文用法。 |
+| `CLI/CMUXCLI+TaskHelp.swift`、`CLI/CMUXCLI+CommandSuggestions.swift` | `cmux help navigate` 命令清单与顶层命令名补上 `split-move`。 |
+| `cmuxCLITests/CLISplitMoveCommandTests.swift`（新增）、`cmux.xcodeproj/project.pbxproj` | CLI 层测试 11 项（帮助文案、退出码 2 / 3 / 4 / 5、dry-run 输出且不发 split_off、workspace 仅显式传入、数字索引跳过校验、成功路径回读排序）；新文件与 CLI 源文件同步接线。 |
+| `skills/cmux/SKILL.md`、`skills/cmux/references/panes-surfaces.md` | 随包 CLI 命令清单补上 `cmux split-move` 用法与退出码说明。 |
+
+### 逻辑边界
+
+- 拒绝搬走唯一 tab 的规则不变（原 pane 会变空）；需要搬走时仍用 ⌥⇧⌘→（会自动在原处补一个新终端）。
+- 排版：`split-move` 不改变 `split-off` 的行为，只是在其前面加了校验与默认值。
+- `--surface` 的纯数字索引不做搬前校验（无法稳定匹配），由 split-off 自己解析。
+- `~/.pi/agent/patch/split-move/move.sh` 暂不删除，待确认后由维护方清理。
+
+### 验证
+
+- `cmuxCLITests/CLISplitMoveCommandTests.swift` 11 项（CI `unit-tests` 执行）。
+- `swiftc -parse -enable-bare-slash-regex` 过改动的 Swift 文件（与 PR `checks` 同口径）；`plutil -lint` 校验 `project.pbxproj`；`scripts/lint-pbxproj-test-wiring.sh` 通过。
+- 真编译与测试由 CI 的 `build-macos` / `unit-tests` 覆盖。

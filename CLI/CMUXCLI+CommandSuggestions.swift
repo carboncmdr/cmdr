@@ -208,6 +208,7 @@ extension CMUXCLI {
         "simulator",
         "sidebar",
         "sidebar-state",
+        "split-move",
         "split-off",
         "ssh",
         "ssh-pty-attach",

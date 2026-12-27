@@ -23,6 +23,7 @@ cmux new-split right --surface surface:1
 cmux new-split down --command "npm run dev"       # new terminal runs the command in a live shell
 cmux move-surface --surface surface:7 --pane pane:2 --focus true
 cmux split-off --surface surface:7 right
+cmux split-move --surface surface:7 right        # move an existing tab into a new split, keeping the other tabs in place
 cmux reorder-surface --surface surface:7 --before surface:3
 
 # workspace context-menu actions (color, description, rename, pin, ...)
