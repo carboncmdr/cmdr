@@ -68,6 +68,7 @@ struct HiddenRightSidebarContentMountingTests {
             fileExplorerState: fileExplorerState,
             sessionIndexStore: SessionIndexStore(),
             titlebarHeight: 36,
+            leadingChromeInset: 0,
             windowAppearance: .rightSidebarPanelViewTestDefault,
             workspaceId: nil,
             onResumeSession: nil,
