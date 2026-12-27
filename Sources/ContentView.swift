@@ -7753,6 +7753,9 @@ struct ContentView: View {
     /// Builds command-palette contributions from synchronous context and cached async availability.
     /// Builds the complete Cmd-Shift-P contribution list before filtering.
     private func commandPaletteCommandContributions() -> [CommandPaletteCommandContribution] {
+        let sidebarToggleTitle = rightSidebarPlacement.sidebarToggleTarget == .toolSidebar
+            ? String(localized: "command.toggleToolSidebar.title", defaultValue: "Toggle Tool Sidebar")
+            : String(localized: "command.toggleLeftSidebar.title", defaultValue: "Toggle Left Sidebar")
         func constant(_ value: String) -> (CommandPaletteContextSnapshot) -> String {
             { _ in value }
         }
@@ -7974,11 +7977,7 @@ struct ContentView: View {
         contributions.append(
             CommandPaletteCommandContribution(
                 commandId: "palette.toggleSidebar",
-                title: { _ in
-                    rightSidebarPlacement.sidebarToggleTarget == .toolSidebar
-                        ? String(localized: "command.toggleToolSidebar.title", defaultValue: "Toggle Tool Sidebar")
-                        : String(localized: "command.toggleLeftSidebar.title", defaultValue: "Toggle Left Sidebar")
-                },
+                title: constant(sidebarToggleTitle),
                 subtitle: constant(String(localized: "command.toggleSidebar.subtitle", defaultValue: "Layout")),
                 keywords: ["toggle", "sidebar", "left", "right", "tool", "layout"]
             )
