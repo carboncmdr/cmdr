@@ -29,6 +29,8 @@ private enum SettingsJSONPathFallbackCatalog {
 }
 
 typealias RightSidebarWidthSettings = CmuxSettings.RightSidebarWidthSettings
+typealias RightSidebarPosition = CmuxSettings.RightSidebarPosition
+typealias RightSidebarPlacement = CmuxSettings.RightSidebarPlacement
 
 enum CmuxJSONFontSettings {
     static let sidebarPath = "sidebar.fontSize"

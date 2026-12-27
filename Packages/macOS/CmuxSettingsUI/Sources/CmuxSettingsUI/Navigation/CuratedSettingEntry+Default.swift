@@ -389,6 +389,14 @@ extension Array where Element == CuratedSettingEntry {
                 synonyms: "sidebar.compactAgentStatus compact agent status running needs input glyph icon title line dense claude codex"
             ),
             .init(section: .sidebarAppearance, id: "right-max-width", title: String(localized: "settings.sidebar.rightMaxWidth", defaultValue: "Dock Max Width"), synonyms: "Dock Max Width sidebar.rightMaxWidth dock right sidebar max width terminal reservation cap logs lazygit"),
+            .init(
+                section: .sidebarAppearance,
+                id: "right-position",
+                title: String(localized: "settings.sidebar.rightPosition", defaultValue: "Right Sidebar Position"),
+                detailText: String(localized: "settings.sidebar.rightPosition.subtitle", defaultValue: "Show the right sidebar (Files, Find, Vault, Dock, Cloud) on the right or the left of the window. Its name and shortcuts stay the same."),
+                paths: ["sidebar.rightPosition"],
+                synonyms: "sidebar.rightPosition right sidebar position side left right move swap flip edge leading trailing dock files find vault cloud tool panel window layout"
+            ),
 
             // Mobile
             .init(

@@ -275,7 +275,7 @@ final class WindowTerminalHostView: NSView {
         let visibleHostedViews = subviews.compactMap { $0 as? GhosttySurfaceScrollView }
             .filter { !$0.isHidden && $0.window != nil && $0.frame.width > 1 && $0.frame.height > 1 }
 
-        if shouldPassThroughToTrailingSidebarResizer(at: point, visibleHostedViews: visibleHostedViews) {
+        if shouldPassThroughToToolSidebarResizer(at: point, visibleHostedViews: visibleHostedViews) {
             return true
         }
 
@@ -323,10 +323,20 @@ final class WindowTerminalHostView: NSView {
         return SidebarResizeInteraction.Edge.leading.hitRange(dividerX: dividerX).contains(point.x)
     }
 
-    private func shouldPassThroughToTrailingSidebarResizer(
+    private func shouldPassThroughToToolSidebarResizer(
         at point: NSPoint,
         visibleHostedViews: [GhosttySurfaceScrollView]
     ) -> Bool {
+        let dockSurfaces = visibleHostedViews.filter { $0.isRightSidebarDockSurface }
+        // A tool-sidebar dock placed on the leading edge sits left of the
+        // content; hand events over at its trailing edge with the leading hit
+        // range (the same edge `RightSidebarPlacement` gives the resizer).
+        if let dockMaxX = dockSurfaces.map(\.frame.maxX).max(),
+           dockMaxX < bounds.maxX - Self.minimumVisibleLeadingContentWidth {
+            return SidebarResizeInteraction.Edge.leading
+                .hitRange(dividerX: dockMaxX)
+                .contains(point.x)
+        }
         let contentHostedViews = visibleHostedViews.filter { !$0.isRightSidebarDockSurface }
         guard let rightMostEdge = contentHostedViews.map(\.frame.maxX).max() else { return false }
         let trailingGap = bounds.maxX - rightMostEdge

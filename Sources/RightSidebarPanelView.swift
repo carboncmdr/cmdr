@@ -66,6 +66,9 @@ struct RightSidebarPanelView: View {
     @ObservedObject var fileExplorerState: FileExplorerState
     @ObservedObject var sessionIndexStore: SessionIndexStore
     let titlebarHeight: CGFloat
+    /// Extra leading inset for the mode bar when the panel is the window's
+    /// leftmost region and would otherwise sit under the traffic lights.
+    let leadingChromeInset: CGFloat
     let windowAppearance: WindowAppearanceSnapshot
     let workspaceId: UUID?
     let onResumeSession: ((SessionEntry) -> Void)?
@@ -274,7 +277,7 @@ struct RightSidebarPanelView: View {
             }
         }
         .rightSidebarChromeBar(
-            leadingPadding: RightSidebarChromeMetrics.headerLeadingPadding,
+            leadingPadding: RightSidebarChromeMetrics.headerLeadingPadding + leadingChromeInset,
             trailingPadding: RightSidebarChromeMetrics.headerTrailingPadding,
             height: titlebarHeight
         )

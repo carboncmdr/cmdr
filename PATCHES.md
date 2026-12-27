@@ -1083,3 +1083,57 @@ P21 的 `lockScreen` 动作与 Sleepy Mode 的「Lock Mac」在 macOS 26 上**�
 - `swiftc -typecheck` 过 `SystemLoginLock` 独立片段；`swiftc -parse -enable-bare-slash-regex` 过全部改动 Swift 文件（与 PR `checks` 同口径）。
 - 本机 macOS 26.5.2：`login.framework` 导出 `SACLockScreenImmediate`（`ctypes.CDLL` 取符为真），`CGSession` 路径不存在。
 - 功能验证待装 r38：⌘L、菜单「cmux → Lock Screen」、命令面板同名项都应立刻进登录锁屏；Sleepy Mode 的「Lock Mac」同样恢复。真编译与单测由 CI 的 `build-macos` / `unit-tests` 负责。
+
+## P23 — 右侧边栏可切到窗口左侧（`sidebar.rightPosition`）
+
+**状态**：已实现（未发版）
+
+### 要解决的问题
+
+用户希望把右边那块工具栏（Files / Find / Vault / Dock / Cloud）放到窗口左侧。选定的方案是**只加位置开关**：面板概念名（right sidebar）、快捷键、宽度设置都不动，默认仍是右侧，老用户行为完全不变。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `Packages/macOS/CmuxSettings/.../Values/RightSidebarPosition.swift`（新增） | `enum RightSidebarPosition: String`（`right` / `left`），靠 `RawRepresentable` 的 `SettingCodable` 默认实现存取。 |
+| `Packages/macOS/CmuxSettings/.../Keys/SidebarCatalogSection.swift` | 新增 `rightPosition`：`DefaultsKey<RightSidebarPosition>(id: "sidebar.rightPosition", defaultValue: .right, userDefaultsKey: "sidebarRightPosition")`。 |
+| `Packages/macOS/CmuxSettings/.../Policies/RightSidebarPlacement.swift`（新增） | 纯策略：`edge` / `isLeading`、`dividerX(totalWidth:sidebarWidth:leadingInset:)`（右侧忽略 `leadingInset`、取 `total - width`；左侧取 `leadingInset + width`；夹到 `0...totalWidth`，`totalWidth <= 0` 返回 0；旧两参版本委托 `leadingInset: 0`）、`resizedWidth(startWidth:translation:)`（右侧 `-translation`、左侧 `+translation`）、`panelOrder(position:showsWorkspacesSidebar:showsToolSidebar:)`（工作区栏恒在最外侧）。 |
+| `Sources/ContentView.swift` | `@AppStorage("sidebarRightPosition")` → `RightSidebarPlacement`；终端 + 工具栏的 HStack 按位置决定先后；面板 `alignment` 与 `WindowChromeBorder` 翻到朝终端那一侧；分界线 overlay 用策略的 `edge` / `dividerX` 并在左置且工作区栏可见时传入左栏宽作 `leadingInset`（`rightSidebarResizerOverlay` 用 `SidebarWidthReader` 读左栏宽、`updateSidebarResizerBandState` 用已有的 `sidebarWidth`，口径三条布局分支一致）；`explorerDivider` 拖拽改用 `resizedWidth`；overlay 模式（`useWithinWindow`）在工具栏左置时先给工作区栏让位；标题栏拖拽热区左置时避让「工作区栏宽 + 工具栏宽」；左置且工作区栏隐藏时把 `titlebarLeadingInset` 传给工具栏模式栏（仅非 minimal 模式）；位置变更时重排并同步 portal 几何。 |
+| `Sources/RightSidebarPanelView.swift` | 新增 `leadingChromeInset` 参数，仅加到模式栏的 leading padding，避开交通灯；默认 0。 |
+| `Sources/Sidebar/SidebarResizerOcclusionResolver.swift` | `dividerBandContains` 增加 `rightEdge: SidebarResizeInteraction.Edge = .trailing`（默认值保持旧调用与既有测试不变），左侧工具栏的可拖区落在分界线左侧。 |
+| `Sources/BrowserWindowPortal.swift`、`Sources/TerminalWindowPortal.swift` | 分界线边缘事件透传函数改名为 `shouldPassThroughToToolSidebarResizer`：当 Dock 槽位/终端宿主在内容左侧（`dockMaxX < bounds.maxX - minimumVisibleLeadingContentWidth`）时，按 `dock.maxX` + `.leading` 命中区间透传；右侧（原行为）路径逐字节保留。 |
+| `schemas/config/cmux.schema.json` + `CmuxConfigSchema.generated.swift` | `sidebar.rightPosition`：`enum ["right", "left"]`、默认 `"right"`。 |
+| `Sources/KeyboardShortcutSettingsFileStore.swift`、`Sources/CmuxSettingsFileStore+SupportedPaths.swift` | `cmux.json` 的 `sidebar.rightPosition` 解析进 `sidebarRightPosition`，并登记支持路径。 |
+| `Packages/macOS/CmuxSettingsUI/.../Sections/SidebarSection.swift` | Sidebar 区新增一行 segmented 控件（Left / Right），`configurationReview: .json("sidebar.rightPosition")`。 |
+| `Packages/macOS/CmuxSettingsUI/.../CuratedSettingEntry+Default.swift`、`Sources/SettingsSearchIndex.swift`、`Sources/SettingsSearchAliases.swift` | 搜索条目 `right-position`、路径锚点、`sidebarAppearance:right-position` 别名。 |
+| `Resources/Localizable.xcstrings` | `settings.sidebar.rightPosition` / `.left` / `.right` / `.subtitle` 与搜索别名键（en / zh-Hans）。 |
+| `skills/cmux-settings/references/all-keys.md` | 键参考表加 `sidebar.rightPosition`。 |
+| `Packages/macOS/CmuxSettingsUI/Tests/.../SettingsRowAnchorResolutionTests.swift` | 手维护的 `rowConfigPaths` 补一行 `"sidebar.rightPosition"`（新增设置行的固定动作，否则该搜索结果被判 unreachable）；由 Leader 维护并已合入分支。 |
+
+### 逻辑边界（刻意这么做）
+
+- **默认 `right`**：缺键、非法值都回落到右侧，升级后行为与改动前一致。
+- **宽度语义不变**：`rightSidebarWidth`、夹紧、`SidePanelWidthFit` 的自适应收起都按「右侧边栏」这一逻辑面板计算，不随物理位置改变。
+- **材质不变**：`WindowBackdropRole.rightSidebar` 只决定材质，位置开关不碰它。
+- **名称与快捷键不变**：面板仍叫 right sidebar，`⌃1–⌃9` 等绑定指向同一个可见顺序。
+- **overlay 模式（`withinWindow`）**：工作区栏画在 HStack 之上，所以工具栏左置时先在 HStack 里留出工作区栏宽度，避免被 overlay 压住；分界线坐标按同一口径加 `leadingInset`。
+- **标题栏交通灯避让**：只覆盖「左置 + 工作区栏隐藏 + 非 minimal 模式」——此时工具栏贴窗口左缘，模式栏加 `titlebarLeadingInset` 前导 inset。minimal 模式的红绿灯 / 标签栏另有 `syncTrafficLightInset` 机制，未纳入本次改动，待实机确认。
+
+### 上游 rebase 冲突点
+
+`Sources/ContentView.swift` 的 `terminalContentWithRightSidebarPanel` / `rightSidebarPanelWithBackdrop` / `rightSidebarResizerOverlay` / `updateSidebarResizerBandState` / `customTitlebar` 的 trailing padding / `contentAndSidebarLayout` 三条分支、`RightSidebarPanelView.swift` 的 `leadingChromeInset`、`BrowserWindowPortal.swift` / `TerminalWindowPortal.swift` 的 `shouldPassThroughToToolSidebarResizer`、`SidebarResizerOcclusionResolver.swift` 的 `dividerBandContains`、`SidebarSection.swift` 的 Dock Max Width 行附近、schema 的 `sidebar.properties`。rebase 后必须保留：① 顺序与分界线一律走 `RightSidebarPlacement`；② 左置时 `leadingInset` 与标题栏热区避让同一口径；③ 标题栏拖拽热区只避让工具栏那一侧。
+
+### 验证
+
+- `RightSidebarPlacementTests`（14 项：默认值、JSON / UserDefaults 往返、分界线与夹紧、`leadingInset` 语义、拖拽方向、四种区域顺序组合）由 Leader 测试定义；app 侧接线与包测试由 PR checks / `build-macos` 验证。
+- `swiftc -parse -enable-bare-slash-regex` 逐个过改动的 Swift 文件；`python3 scripts/generate-cmux-config-schema.py --check`、`./scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/check-latency-guardrails.py`、`python3 scripts/lint-xcstrings.py`、`python3 scripts/localization_defaults.py` 全绿。
+- 真编译与 app 层单元测试由 CI 的 `checks` 与 `build-macos` 执行；真机验收走设置 → Sidebar → Right Sidebar Position。
+
+### 待实机验证清单
+
+- 材质与接缝：overlay 模式下工作区栏 overlay 与左置工具栏两块 backdrop 相邻时的毛玻璃采样、圆角、分隔线视觉；AppKit sidebar 分支同样有待确认。
+- Dock 模式：左置后拖成 pane 的坐标换算与分屏方向；`SidePanelWidthFit` / 窄窗下的自动收起与热区；Dock 的 Ghostty / WKWebView portal 分界线透传（本次已按几何补了左置分支，但未实机点测）。
+- 焦点与快捷键：Dock 左置后的焦点恢复、模式快捷键、`⌃1–⌃9` 与命令面板行为（推演不依赖物理侧，未实机走查）。
+- 标题栏：minimal 模式下左置 + 工作区栏隐藏的交通灯避让；全屏模式；工作区栏开 / 关切换时热区与模式栏是否闪动。
+- 切换 `sidebar.rightPosition` 的即时重排、宽度夹紧、portal 几何同步。

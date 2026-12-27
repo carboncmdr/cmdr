@@ -213,6 +213,13 @@ public struct SidebarCatalogSection: SettingCatalogSection {
         userDefaultsKey: RightSidebarWidthSettings.maxWidthKey
     )
 
+    /// Which side of the window the tool sidebar is drawn on.
+    public let rightPosition = DefaultsKey<RightSidebarPosition>(
+        id: "sidebar.rightPosition",
+        defaultValue: .right,
+        userDefaultsKey: "sidebarRightPosition"
+    )
+
     public let rememberedRightMaxWidth = DefaultsKey<Double>(
         id: "sidebar.rightMaxWidth.remembered",
         defaultValue: RightSidebarWidthSettings.defaultConfiguredMaximumWidth,

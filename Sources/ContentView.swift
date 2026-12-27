@@ -925,6 +925,7 @@ struct ContentView: View {
     @State private var displayAccessibility = DisplayAccessibilityOptions.current
     @AppStorage(TitlebarControlsStyle.storageKey) private var titlebarControlsStyleRawValue = TitlebarControlsStyle.defaultRawValue
     @AppStorage(RightSidebarWidthSettings.maxWidthKey) private var rightSidebarMaxWidthSetting = RightSidebarWidthSettings.noOverrideValue
+    @AppStorage("sidebarRightPosition") private var rightSidebarPositionRaw = RightSidebarPosition.right.rawValue
     @AppStorage(SessionPersistencePolicy.sidebarMinimumWidthKey) private var sidebarMinimumWidthSetting = SessionPersistencePolicy.defaultMinimumSidebarWidth
     @AppStorage(MinimalModeTitlebarDebugSettings.leftControlsLeadingInsetKey) private var titlebarLeftControlsLeadingInset = MinimalModeTitlebarDebugSettings.defaultLeftControlsLeadingInset
     @AppStorage(MinimalModeTitlebarDebugSettings.leftControlsTopInsetKey) private var titlebarLeftControlsTopInset = MinimalModeTitlebarDebugSettings.defaultLeftControlsTopInset
@@ -1212,7 +1213,12 @@ struct ContentView: View {
                 captureStart: { fileExplorerDragStartWidth = fileExplorerWidth },
                 updateWidth: { translation in
                     let startWidth = fileExplorerDragStartWidth ?? fileExplorerWidth
-                    let nextWidth = normalizedRightSidebarWidth(startWidth - translation, availableWidth: availableWidth)
+                    // The drag grows the panel toward its own edge: leftward on the
+                    // trailing side, rightward on the leading side.
+                    let nextWidth = normalizedRightSidebarWidth(
+                        rightSidebarPlacement.resizedWidth(startWidth: startWidth, translation: translation),
+                        availableWidth: availableWidth
+                    )
                     withTransaction(Transaction(animation: nil)) {
                         fileExplorerWidth = nextWidth
                     }
@@ -1431,7 +1437,12 @@ struct ContentView: View {
             isLeftSidebarVisible: sidebarState.isVisible,
             leftDividerX: sidebarWidth,
             isRightSidebarVisible: rightSidebarVisible,
-            rightDividerX: contentView.bounds.maxX - rightSidebarWidth
+            rightDividerX: contentView.bounds.minX + rightSidebarPlacement.dividerX(
+                totalWidth: contentView.bounds.width,
+                sidebarWidth: rightSidebarWidth,
+                leadingInset: sidebarState.isVisible ? sidebarWidth : 0
+            ),
+            rightEdge: rightSidebarResizeEdge
         )
         let mayActivate = sidebarResizerOcclusionResolver.bandMayActivate(
             isDragging: isResizerDragging,
@@ -1692,12 +1703,20 @@ struct ContentView: View {
     }
 
     private var rightSidebarResizerOverlay: some View {
-        placedSidebarResizerOverlay(
-            handle: .explorerDivider,
-            edge: .trailing,
-            accessibilityIdentifier: "RightSidebarResizer",
-            dividerX: { totalWidth in totalWidth - rightSidebarWidth }
-        )
+        SidebarWidthReader(layout: sidebarLayout) { workspacesWidth in
+            placedSidebarResizerOverlay(
+                handle: .explorerDivider,
+                edge: rightSidebarResizeEdge,
+                accessibilityIdentifier: "RightSidebarResizer",
+                dividerX: { totalWidth in
+                    rightSidebarPlacement.dividerX(
+                        totalWidth: totalWidth,
+                        sidebarWidth: rightSidebarWidth,
+                        leadingInset: sidebarState.isVisible ? workspacesWidth : 0
+                    )
+                }
+            )
+        }
     }
 
     private var sidebarView: some View {
@@ -1873,9 +1892,18 @@ struct ContentView: View {
         // The right-sidebar shell remains in the view tree so its frame can
         // animate without SwiftUI insertion/removal. Cold hidden launches defer
         // heavy mode content until the sidebar has been shown at least once.
+        //
+        // 匹配 `RightSidebarPlacement.panelOrder`: the tool sidebar sits between
+        // the terminal and the trailing edge when right-anchored, and before the
+        // terminal when left-anchored.
         return HStack(spacing: 0) {
+            if rightSidebarPlacement.isLeading {
+                rightSidebarPanelWithBackdrop(appearance: appearance)
+            }
             terminalContentWithSidebarDropOverlay(appearance: appearance)
-            rightSidebarPanelWithBackdrop(appearance: appearance)
+            if !rightSidebarPlacement.isLeading {
+                rightSidebarPanelWithBackdrop(appearance: appearance)
+            }
         }
     }
 
@@ -1885,6 +1913,17 @@ struct ContentView: View {
 
     private var rightSidebarWidth: CGFloat {
         rightSidebarVisible ? fileExplorerWidth : 0
+    }
+
+    /// Resolved physical placement of the tool sidebar (`sidebar.rightPosition`).
+    /// Unrecognized stored values fall back to the shipped trailing edge.
+    private var rightSidebarPlacement: RightSidebarPlacement {
+        RightSidebarPlacement(position: RightSidebarPosition(rawValue: rightSidebarPositionRaw) ?? .right)
+    }
+
+    /// The resizer hit-test edge that matches `rightSidebarPlacement`.
+    private var rightSidebarResizeEdge: SidebarResizeInteraction.Edge {
+        rightSidebarPlacement.isLeading ? .leading : .trailing
     }
 
     private func sidebarBackdropLayer(
@@ -1929,10 +1968,15 @@ struct ContentView: View {
     }
 
     private func rightSidebarPanelWithBackdrop(appearance: WindowAppearanceSnapshot) -> some View {
-        let panel = sidebarPanelContainer(width: rightSidebarWidth, alignment: .trailing, role: .rightSidebar, appearance: appearance) {
+        let placement = rightSidebarPlacement
+        // Keep the panel's content anchored to the window edge it sits on, and
+        // draw the hairline on the side that faces the terminal.
+        let panelAlignment: Alignment = placement.isLeading ? .leading : .trailing
+        let borderAlignment: Alignment = placement.isLeading ? .trailing : .leading
+        let panel = sidebarPanelContainer(width: rightSidebarWidth, alignment: panelAlignment, role: .rightSidebar, appearance: appearance) {
             rightSidebarPanel(appearance: appearance)
         }
-        .overlay(alignment: .leading) {
+        .overlay(alignment: borderAlignment) {
             if rightSidebarVisible {
                 WindowChromeBorder(
                     orientation: .vertical,
@@ -1944,6 +1988,17 @@ struct ContentView: View {
         return panel
     }
 
+    /// Leading inset that keeps the tool sidebar's mode bar clear of the
+    /// traffic lights when the panel is the window's leftmost region.
+    private var rightSidebarLeadingChromeInset: CGFloat {
+        guard rightSidebarPlacement.isLeading,
+              !sidebarState.isVisible,
+              !currentIsMinimalMode else {
+            return 0
+        }
+        return max(0, titlebarLeadingInset)
+    }
+
     private func rightSidebarPanel(appearance: WindowAppearanceSnapshot) -> some View {
         return RightSidebarPanelView(
             tabManager: tabManager,
@@ -1951,6 +2006,7 @@ struct ContentView: View {
             fileExplorerState: fileExplorerState,
             sessionIndexStore: sessionIndexStore,
             titlebarHeight: RightSidebarChromeMetrics.titlebarHeight,
+            leadingChromeInset: rightSidebarLeadingChromeInset,
             windowAppearance: appearance,
             workspaceId: tabManager.selectedTabId,
             onResumeSession: { entry in
@@ -2188,26 +2244,39 @@ struct ContentView: View {
             .frame(height: WindowChromeMetrics.appTitlebarHeight)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
-                customTitlebar(appearance: appearance)
-                    // The workspace titlebar band spans the full window width and sits at
-                    // zIndex(100) over the content/sidebar layout. Its drag/double-click
-                    // surface (`WindowDragHandleView` + `.contentShape(Rectangle())`) must
-                    // not cover the right sidebar, whose mode bar (Files/Search/Feed/Vault)
-                    // lives inside the titlebar-height strip — otherwise the band wins the
-                    // hit-test and swallows every click/hover on those buttons (#5099).
-                    // Confine the interactive titlebar surface to the area left of the
-                    // right sidebar, matching the pre-#5017 "only over terminal content,
-                    // not the sidebar" intent. The left sidebar's titlebar controls live in
-                    // the AppKit titlebar accessory (above this band), so only the trailing
-                    // (right-sidebar) edge needs to be ceded here.
-                    //
-                    // `rightSidebarWidth` is already `rightSidebarVisible ? fileExplorerWidth : 0`,
-                    // so it collapses to 0 when the sidebar is hidden. The sidebar panel itself
-                    // snaps without animation (`.transaction { $0.animation = nil }`), so we match
-                    // that here — otherwise this inset could animate out of step with the panel on
-                    // toggle and momentarily expose (or re-cover) the mode bar mid-transition.
-                    .padding(.trailing, rightSidebarWidth)
-                    .animation(nil, value: rightSidebarWidth)
+                // The workspace titlebar band spans the full window width and sits at
+                // zIndex(100) over the content/sidebar layout. Its drag/double-click
+                // surface (`WindowDragHandleView` + `.contentShape(Rectangle())`) must
+                // not cover the tool sidebar, whose mode bar (Files/Search/Feed/Vault)
+                // lives inside the titlebar-height strip — otherwise the band wins the
+                // hit-test and swallows every click/hover on those buttons (#5099).
+                // Confine the interactive titlebar surface to the terminal content,
+                // matching the pre-#5017 "only over terminal content, not the sidebar"
+                // intent. The left sidebar's titlebar controls live in the AppKit
+                // titlebar accessory (above this band), so the workspaces sidebar is
+                // not ceded on its own.
+                //
+                // `rightSidebarWidth` is already `rightSidebarVisible ? fileExplorerWidth : 0`,
+                // so it collapses to 0 when the sidebar is hidden. The sidebar panel itself
+                // snaps without animation (`.transaction { $0.animation = nil }`), so we match
+                // that here — otherwise this inset could animate out of step with the panel on
+                // toggle and momentarily expose (or re-cover) the mode bar mid-transition.
+                let titlebar = customTitlebar(appearance: appearance)
+                if rightSidebarPlacement.isLeading {
+                    // Leading placement puts the tool sidebar next to the workspaces
+                    // sidebar, so the drag surface cedes both strips instead of the
+                    // trailing edge. The workspaces width is read through
+                    // `sidebarLayout` so width ticks do not invalidate this body.
+                    SidebarWidthReader(layout: sidebarLayout) { width in
+                        titlebar
+                            .padding(.leading, (sidebarState.isVisible ? width : 0) + rightSidebarWidth)
+                            .animation(nil, value: rightSidebarWidth)
+                    }
+                } else {
+                    titlebar
+                        .padding(.trailing, rightSidebarWidth)
+                        .animation(nil, value: rightSidebarWidth)
+                }
             }
             .overlay(alignment: .topLeading) {
                 if let placement = Self.fullscreenControlsPlacement(
@@ -2564,20 +2633,41 @@ struct ContentView: View {
                 }
             )
         } else if useWithinWindow {
-            // Overlay mode keeps the left sidebar on top, but the right
-            // sidebar stays in an HStack so terminal rows are clipped before
-            // the sidebar backdrop samples the window.
+            // Overlay mode keeps the left sidebar on top, but the tool sidebar
+            // stays in an HStack so terminal rows are clipped before the
+            // sidebar backdrop samples the window.
             layout = AnyView(
                 ZStack(alignment: .leading) {
-                    HStack(spacing: 0) {
-                        terminalContentWithSidebarDropOverlay(appearance: appearance)
-                            .modifier(SidebarWidthLeadingPaddingModifier(
-                                layout: sidebarLayout,
-                                enabled: sidebarState.isVisible
-                            ))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .layoutPriority(1)
-                        rightSidebarPanelWithBackdrop(appearance: appearance)
+                    if rightSidebarPlacement.isLeading {
+                        // `RightSidebarPlacement.panelOrder` puts a leading tool
+                        // sidebar inside the workspaces sidebar. The overlay
+                        // below is drawn on top of this HStack, so reserve the
+                        // workspaces strip first — otherwise the overlay covers
+                        // the tool sidebar.
+                        SidebarWidthReader(layout: sidebarLayout) { width in
+                            HStack(spacing: 0) {
+                                if sidebarState.isVisible {
+                                    Color.clear
+                                        .frame(width: width)
+                                        .allowsHitTesting(false)
+                                }
+                                rightSidebarPanelWithBackdrop(appearance: appearance)
+                                terminalContentWithSidebarDropOverlay(appearance: appearance)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .layoutPriority(1)
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 0) {
+                            terminalContentWithSidebarDropOverlay(appearance: appearance)
+                                .modifier(SidebarWidthLeadingPaddingModifier(
+                                    layout: sidebarLayout,
+                                    enabled: sidebarState.isVisible
+                                ))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .layoutPriority(1)
+                            rightSidebarPanelWithBackdrop(appearance: appearance)
+                        }
                     }
                     if sidebarState.isVisible {
                         sidebarPanelWithBackdrop(appearance: appearance)
@@ -2585,7 +2675,10 @@ struct ContentView: View {
                 }
             )
         } else {
-            // Standard HStack mode for behindWindow blur
+            // Standard HStack mode for behindWindow blur. The leading padding /
+            // panel already supply the workspaces sidebar; the terminal subtree
+            // orders the tool sidebar against it per
+            // `RightSidebarPlacement.panelOrder`.
             layout = AnyView(
                 HStack(spacing: 0) {
                     if sidebarState.isVisible {
@@ -3376,6 +3469,15 @@ struct ContentView: View {
             if rightSidebarVisible {
                 schedulePortalGeometrySynchronize()
             }
+            updateSidebarResizerBandState()
+        })
+
+        // Flipping `sidebar.rightPosition` re-lays out the window: widths keep
+        // their meaning, but the panel moves to the other edge, so portal
+        // surfaces need a fresh geometry sync and the resizer band moves with it.
+        view = AnyView(view.onChange(of: rightSidebarPositionRaw) { _, _ in
+            clampRightSidebarWidthIfNeeded()
+            schedulePortalGeometrySynchronize()
             updateSidebarResizerBandState()
         })
 

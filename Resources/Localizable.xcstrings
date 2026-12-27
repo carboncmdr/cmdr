@@ -364880,6 +364880,91 @@
         }
       }
     },
+    "settings.sidebar.rightPosition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Sidebar Position"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右侧边栏位置"
+          }
+        }
+      }
+    },
+    "settings.sidebar.rightPosition.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左"
+          }
+        }
+      }
+    },
+    "settings.sidebar.rightPosition.right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右"
+          }
+        }
+      }
+    },
+    "settings.sidebar.rightPosition.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the right sidebar (Files, Find, Vault, Dock, Cloud) on the right or the left of the window. Its name and shortcuts stay the same."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把右侧边栏（文件、查找、Vault、Dock、Cloud）放在窗口右边或左边，名称和快捷键保持不变。"
+          }
+        }
+      }
+    },
+    "settings.search.alias.setting.sidebarAppearance.right-position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sidebar.rightPosition right sidebar position side left right move swap flip edge leading trailing dock files find vault cloud tool panel window layout"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sidebar.rightPosition right sidebar position side left right move swap flip edge leading trailing dock files find vault cloud tool panel window layout 右侧边栏 位置 左边 右边 切换 移动 翻转 工具栏 文件 查找 云 面板"
+          }
+        }
+      }
+    },
     "settings.sidebar.rightMaxWidth.toggle": {
       "extractionState": "manual",
       "localizations": {

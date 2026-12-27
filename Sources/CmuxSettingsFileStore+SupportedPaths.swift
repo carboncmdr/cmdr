@@ -149,6 +149,7 @@ extension CmuxSettingsFileStore {
         "sidebar.compactAgentStatus",
         "sidebar.compactStatusIcons",
         RightSidebarWidthSettings.settingsPath,
+        "sidebar.rightPosition",
         "sidebar.activeTabIndicatorStyle",
         "sidebar.selectionColor",
         "sidebar.notificationBadgeColor",
