@@ -10,6 +10,14 @@ All notable changes to cmux are documented here.
 - **改了什么**：版本号递进到 `0.65.2.2-r41`，代码内容在 r40 基础上多了两条修复——#181（`RightSidebarPanelView` 测试构造点补 `leadingChromeInset`，修 r39 起 `unit-tests` 编译失败）与 #182（Release 前置门禁）；r41 不再手动提前建 Release，等 tag 的 `build-macos` 与 `unit-tests` **都 success** 后由新版 `attach-release-asset` 自动创建 Release 并挂 zip / sha256 / appcast.xml，避免「Release 已是最新但没有资产」的窗口再次出现。
 - **边界**：① r40 的 tag 与 Release 保持原样，不删除、不改写；② r40 两条 tag run 是在排队阶段因未分配到 GitHub 托管 macOS runner 被系统取消（steps 为空，未编译、未跑测试，与 r39 的 `unit-tests` 编译失败是两回事）；r41 若同样被取消需重跑 tag run 直到拿到 runner；③ 安装到本机 /Applications 仍由用户单独决定。
 
+### 变更（项目更名 LightCMUX + 内核/插件方向，2026-12-27）
+
+- **为什么改**：用户 2026-12-27 定下项目方向——砍掉上游大部分功能，只留少数必需能力，更名 **LightCMUX**；核心思想改为「极简内核 + Plugin / Extension 生态」，以后新功能尽量通过插件加，不轻易动源码。
+- **改了什么**：① `AGENTS.md` 标题改 `LightCMUX` 并新增「项目方向」节（命名口径、内核边界、插件优先）；② `.pi/APPEND_SYSTEM.md` 新增同名节（子项目会话启动即加载）；③ 双语 README 标题与简介改 `LightCMUX`（英文版用英文表达，语义对齐）。
+- **边界**：本轮只改名与记录方向，**内部标识一律不动**（代码/目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）；GitHub 仓库改名、发布 App 名 `LightCMUX.app`、产物文件名、功能裁剪与插件宿主设计另开 PR。
+- **补充（同日）**：用户要求「现有功能能移到 extension 层就移」，新增 `docs/extensions.md`——盘清现有扩展点（ExtensionKit 侧栏 / custom sidebar / Dock / cmux.json actions / hooks / CLI）、逐功能标注归属（内核保留 / 迁移到 extension / 砍）与迁移顺序；`AGENTS.md` 与 `.pi/APPEND_SYSTEM.md` 同步补上这条规则。
+- **回归检查**：纯文档改动，不动版本号、不触发发版。
+
 ### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）
 
 - **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmuxTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmuxTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。

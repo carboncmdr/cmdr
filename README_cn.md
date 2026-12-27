@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="cmux" width="120" />
+  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="LightCMUX" width="120" />
   <br />
-  cmux
+  LightCMUX
 </h1>
 
-<p align="center">基于 <a href="https://github.com/manaflow-ai/cmux">cmux</a> 的个人自建版，只保留 macOS 部分——Ghostty 内核、竖排标签页的终端。</p>
+<p align="center">LightCMUX（light-cmux）——极简内核 + Plugin / Extension 生态的 macOS 终端，Ghostty 内核、竖排标签页。基于 <a href="https://github.com/manaflow-ai/cmux">cmux</a> 的个人自建版：上游的功能面正在收窄成「小内核 + 插件生态」，新功能尽量以 Plugin / Extension 的形式加入，不轻易改内核源码。</p>
 
 <p align="center">
   <a href="https://github.com/carboncmdr/cmux/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/cmux?label=%E6%9C%80%E6%96%B0%E7%89%88" alt="最新版" /></a>

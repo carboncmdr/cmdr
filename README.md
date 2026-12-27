@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="cmux" width="120" />
+  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="LightCMUX" width="120" />
   <br />
-  cmux
+  LightCMUX
 </h1>
 
-<p align="center">A personal, macOS-only build of <a href="https://github.com/manaflow-ai/cmux">cmux</a> — a Ghostty-based terminal with vertical tabs.</p>
+<p align="center">LightCMUX (light-cmux) — a minimal-core, plugin-first macOS terminal built on Ghostty, with vertical tabs. A personal fork of <a href="https://github.com/manaflow-ai/cmux">cmux</a>: the upstream feature surface is being trimmed down to a small kernel plus a Plugin / Extension ecosystem, so new features arrive as plugins instead of kernel changes.</p>
 
 <p align="center">
   <a href="https://github.com/carboncmdr/cmux/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/cmux?label=release" alt="Latest release" /></a>
