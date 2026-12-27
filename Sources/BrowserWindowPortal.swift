@@ -771,7 +771,7 @@ final class WindowBrowserHostView: NSView {
         let visibleSlots = subviews.compactMap { $0 as? WindowBrowserSlotView }
             .filter { !$0.isHidden && $0.window != nil && $0.frame.width > 1 && $0.frame.height > 1 }
 
-        if shouldPassThroughToTrailingSidebarResizer(at: point, visibleSlots: visibleSlots) {
+        if shouldPassThroughToToolSidebarResizer(at: point, visibleSlots: visibleSlots) {
             return true
         }
 
@@ -818,14 +818,21 @@ final class WindowBrowserHostView: NSView {
         return SidebarResizeInteraction.Edge.leading.hitRange(dividerX: dividerX).contains(point.x)
     }
 
-    private func shouldPassThroughToTrailingSidebarResizer(
+    private func shouldPassThroughToToolSidebarResizer(
         at point: NSPoint,
         visibleSlots: [WindowBrowserSlotView]
     ) -> Bool {
-        let dockDividerX = visibleSlots
-            .filter { $0.isRightSidebarDockSlot }
-            .map(\.frame.minX)
-            .min()
+        let dockSlots = visibleSlots.filter { $0.isRightSidebarDockSlot }
+        // A tool-sidebar dock placed on the leading edge sits left of the
+        // content; hand events over at its trailing edge with the leading hit
+        // range (the same edge `RightSidebarPlacement` gives the resizer).
+        if let dockMaxX = dockSlots.map(\.frame.maxX).max(),
+           dockMaxX < bounds.maxX - Self.minimumVisibleLeadingContentWidth {
+            return SidebarResizeInteraction.Edge.leading
+                .hitRange(dividerX: dockMaxX)
+                .contains(point.x)
+        }
+        let dockDividerX = dockSlots.map(\.frame.minX).min()
         let contentRightEdge = visibleSlots
             .filter { !$0.isRightSidebarDockSlot }
             .map(\.frame.maxX)

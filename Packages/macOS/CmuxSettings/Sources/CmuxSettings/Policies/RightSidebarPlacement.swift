@@ -45,8 +45,25 @@ public struct RightSidebarPlacement: Sendable, Equatable {
     /// - Returns: A divider position clamped into `0...totalWidth`, or `0`
     ///   while the content area has no positive width yet.
     public func dividerX(totalWidth: CGFloat, sidebarWidth: CGFloat) -> CGFloat {
+        dividerX(totalWidth: totalWidth, sidebarWidth: sidebarWidth, leadingInset: 0)
+    }
+
+    /// The divider's x offset inside the window content area.
+    ///
+    /// A leading panel sits to the right of the workspaces sidebar, so its
+    /// divider moves right by that sidebar's width. A trailing panel is pinned
+    /// to the window edge and ignores the leading inset.
+    ///
+    /// - Parameters:
+    ///   - totalWidth: The width of the area the panels share with the terminal.
+    ///   - sidebarWidth: The panel's current width, including a collapsed `0`.
+    ///   - leadingInset: The width of the workspaces sidebar when it is visible;
+    ///     `0` when it is hidden or does not occupy window space.
+    /// - Returns: A divider position clamped into `0...totalWidth`, or `0`
+    ///   while the content area has no positive width yet.
+    public func dividerX(totalWidth: CGFloat, sidebarWidth: CGFloat, leadingInset: CGFloat) -> CGFloat {
         guard totalWidth > 0 else { return 0 }
-        let divider = isLeading ? sidebarWidth : totalWidth - sidebarWidth
+        let divider = isLeading ? leadingInset + sidebarWidth : totalWidth - sidebarWidth
         return min(max(divider, 0), totalWidth)
     }
 

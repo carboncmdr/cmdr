@@ -1439,7 +1439,8 @@ struct ContentView: View {
             isRightSidebarVisible: rightSidebarVisible,
             rightDividerX: contentView.bounds.minX + rightSidebarPlacement.dividerX(
                 totalWidth: contentView.bounds.width,
-                sidebarWidth: rightSidebarWidth
+                sidebarWidth: rightSidebarWidth,
+                leadingInset: sidebarState.isVisible ? sidebarWidth : 0
             ),
             rightEdge: rightSidebarResizeEdge
         )
@@ -1702,14 +1703,20 @@ struct ContentView: View {
     }
 
     private var rightSidebarResizerOverlay: some View {
-        placedSidebarResizerOverlay(
-            handle: .explorerDivider,
-            edge: rightSidebarResizeEdge,
-            accessibilityIdentifier: "RightSidebarResizer",
-            dividerX: { totalWidth in
-                rightSidebarPlacement.dividerX(totalWidth: totalWidth, sidebarWidth: rightSidebarWidth)
-            }
-        )
+        SidebarWidthReader(layout: sidebarLayout) { workspacesWidth in
+            placedSidebarResizerOverlay(
+                handle: .explorerDivider,
+                edge: rightSidebarResizeEdge,
+                accessibilityIdentifier: "RightSidebarResizer",
+                dividerX: { totalWidth in
+                    rightSidebarPlacement.dividerX(
+                        totalWidth: totalWidth,
+                        sidebarWidth: rightSidebarWidth,
+                        leadingInset: sidebarState.isVisible ? workspacesWidth : 0
+                    )
+                }
+            )
+        }
     }
 
     private var sidebarView: some View {
@@ -1981,6 +1988,17 @@ struct ContentView: View {
         return panel
     }
 
+    /// Leading inset that keeps the tool sidebar's mode bar clear of the
+    /// traffic lights when the panel is the window's leftmost region.
+    private var rightSidebarLeadingChromeInset: CGFloat {
+        guard rightSidebarPlacement.isLeading,
+              !sidebarState.isVisible,
+              !currentIsMinimalMode else {
+            return 0
+        }
+        return max(0, titlebarLeadingInset)
+    }
+
     private func rightSidebarPanel(appearance: WindowAppearanceSnapshot) -> some View {
         return RightSidebarPanelView(
             tabManager: tabManager,
@@ -1988,6 +2006,7 @@ struct ContentView: View {
             fileExplorerState: fileExplorerState,
             sessionIndexStore: sessionIndexStore,
             titlebarHeight: RightSidebarChromeMetrics.titlebarHeight,
+            leadingChromeInset: rightSidebarLeadingChromeInset,
             windowAppearance: appearance,
             workspaceId: tabManager.selectedTabId,
             onResumeSession: { entry in
