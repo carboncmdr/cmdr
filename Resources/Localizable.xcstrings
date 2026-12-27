@@ -151596,6 +151596,23 @@
         }
       }
     },
+    "command.toggleToolSidebar.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Tool Sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换工具栏"
+          }
+        }
+      }
+    },
     "command.toggleLeftSidebar.title": {
       "localizations": {
         "ar": {
@@ -259760,6 +259777,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "切換開發者工具"
+          }
+        }
+      }
+    },
+    "menu.view.toggleToolSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Tool Sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换工具栏"
           }
         }
       }

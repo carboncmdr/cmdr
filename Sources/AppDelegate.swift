@@ -7587,8 +7587,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
     }
 
+    /// Stored tool sidebar edge, mirroring `ContentView`'s
+    /// `@AppStorage("sidebarRightPosition")`.
+    private var currentRightSidebarPlacement: RightSidebarPlacement {
+        let raw = UserDefaults.standard.string(forKey: "sidebarRightPosition") ?? ""
+        return RightSidebarPlacement(position: RightSidebarPosition(rawValue: raw) ?? .right)
+    }
+
     @discardableResult
     func toggleSidebarInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool {
+        // A leading tool sidebar replaces the workspaces sidebar, so the plain
+        // sidebar toggle (titlebar button, menu, shortcut) drives that panel.
+        if currentRightSidebarPlacement.sidebarToggleTarget == .toolSidebar {
+            return toggleRightSidebarInActiveMainWindow(preferredWindow: preferredWindow)
+        }
         func toggle(_ context: MainWindowContext) -> Bool {
             guard let window = resolvedWindow(for: context) else {
                 discardOrphanedMainWindowContext(context)
@@ -10508,8 +10520,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // native traffic lights need an 80pt reserved strip on the tab bar. Without
         // this seed, the first-frame layout can mispaint in the new window until
         // ContentView.onAppear eventually runs syncTrafficLightInset (#2737).
+        let initialWorkspacesSidebarVisible = currentRightSidebarPlacement
+            .effectiveWorkspacesSidebarVisible(requested: sidebarState.isVisible)
         let initialTabBarLeadingInset: CGFloat =
-            (WorkspacePresentationModeSettings.isMinimal() && !sidebarState.isVisible)
+            (WorkspacePresentationModeSettings.isMinimal() && !initialWorkspacesSidebarVisible)
                 ? MinimalModeTitlebarDebugSettings.trafficLightTabBarLeadingInset()
                 : 0
         tabManager.syncWorkspaceTabBarLeadingInset(initialTabBarLeadingInset)

@@ -1293,7 +1293,7 @@ struct ContentView: View {
     /// sidebar already narrowed.
     private func resolvedRightSidebarAvailableWidth(_ availableWidth: CGFloat? = nil) -> CGFloat {
         let windowWidth = resolvedWindowContentWidth(availableWidth)
-        return windowWidth - (sidebarState.isVisible ? sidebarWidth : 0)
+        return windowWidth - (workspacesSidebarVisible ? sidebarWidth : 0)
     }
 
     private func resolvedWindowContentWidth(_ availableWidth: CGFloat? = nil) -> CGFloat {
@@ -1350,9 +1350,9 @@ struct ContentView: View {
 
     private var currentSidePanelFit: SidePanelWidthFit {
         SidePanelWidthFit(
-            isLeftVisible: sidebarState.isVisible,
+            isLeftVisible: workspacesSidebarVisible,
             isRightVisible: fileExplorerState.isVisible,
-            isLeftAutoCollapsed: sidebarState.isAutoCollapsed,
+            isLeftAutoCollapsed: workspacesSidebarVisible && sidebarState.isAutoCollapsed,
             isRightAutoCollapsed: fileExplorerState.isAutoCollapsed,
             preferredPanel: preferredSidePanel
         )
@@ -1362,13 +1362,21 @@ struct ContentView: View {
         guard next != currentSidePanelFit else { return }
         preferredSidePanel = next.preferredPanel
         // The flags first: FileExplorerState persists `isVisible || isAutoCollapsed`.
-        sidebarState.isAutoCollapsed = next.isLeftAutoCollapsed
+        // A leading tool sidebar replaces the workspaces sidebar: leave the
+        // person's stored visibility intent untouched so it comes back when
+        // the tool sidebar moves to the trailing edge.
+        let leftPlacement = rightSidebarPlacement.isLeading
+        if !leftPlacement {
+            sidebarState.isAutoCollapsed = next.isLeftAutoCollapsed
+        }
         fileExplorerState.isAutoCollapsed = next.isRightAutoCollapsed
         withTransaction(Transaction(animation: nil)) {
             if fileExplorerState.isVisible != next.isRightVisible {
                 fileExplorerState.isVisible = next.isRightVisible
             }
-            sidebarState.setVisible(next.isLeftVisible)
+            if !leftPlacement {
+                sidebarState.setVisible(next.isLeftVisible)
+            }
         }
     }
 
@@ -1420,7 +1428,7 @@ struct ContentView: View {
     }
 
     private func updateSidebarResizerBandState(using _: NSEvent? = nil) {
-        guard sidebarState.isVisible || rightSidebarVisible,
+        guard workspacesSidebarVisible || rightSidebarVisible,
               let window = observedWindow,
               let contentView = window.contentView else {
             isResizerBandActive = false
@@ -1434,13 +1442,13 @@ struct ContentView: View {
         let isInDividerBand = sidebarResizerOcclusionResolver.dividerBandContains(
             point: pointInContent,
             contentBounds: contentView.bounds,
-            isLeftSidebarVisible: sidebarState.isVisible,
+            isLeftSidebarVisible: workspacesSidebarVisible,
             leftDividerX: sidebarWidth,
             isRightSidebarVisible: rightSidebarVisible,
             rightDividerX: contentView.bounds.minX + rightSidebarPlacement.dividerX(
                 totalWidth: contentView.bounds.width,
                 sidebarWidth: rightSidebarWidth,
-                leadingInset: sidebarState.isVisible ? sidebarWidth : 0
+                leadingInset: workspacesSidebarVisible ? sidebarWidth : 0
             ),
             rightEdge: rightSidebarResizeEdge
         )
@@ -1712,7 +1720,7 @@ struct ContentView: View {
                     rightSidebarPlacement.dividerX(
                         totalWidth: totalWidth,
                         sidebarWidth: rightSidebarWidth,
-                        leadingInset: sidebarState.isVisible ? workspacesWidth : 0
+                        leadingInset: workspacesSidebarVisible ? workspacesWidth : 0
                     )
                 }
             )
@@ -1725,12 +1733,12 @@ struct ContentView: View {
             fileExplorerState: fileExplorerState,
             sessionIndexStore: sessionIndexStore,
             featureFlags: featureFlags,
-            isPresented: sidebarState.isVisible,
+            isPresented: workspacesSidebarVisible,
             sidebarUnread: sidebarUnread,
             titlebarControlsLayoutModel: titlebarControlsLayoutModel,
             windowId: windowId,
             onSendFeedback: presentFeedbackComposer,
-            onToggleSidebar: { sidebarState.toggle() },
+            onToggleSidebar: { performSidebarToggleAction() },
             onNewTab: {
                 AppDelegate.shared?.performNewWorkspaceAction(
                     tabManager: tabManager,
@@ -1921,6 +1929,25 @@ struct ContentView: View {
         RightSidebarPlacement(position: RightSidebarPosition(rawValue: rightSidebarPositionRaw) ?? .right)
     }
 
+    /// Whether the workspaces sidebar renders, takes width, and joins the
+    /// narrow-window collapse calculation. A leading tool sidebar replaces it;
+    /// `sidebarState.isVisible` stays the person's stored intent.
+    private var workspacesSidebarVisible: Bool {
+        rightSidebarPlacement.effectiveWorkspacesSidebarVisible(requested: sidebarState.isVisible)
+    }
+
+    /// Routes the plain sidebar toggle to whichever sidebar is actually visible.
+    private func performSidebarToggleAction() {
+        switch rightSidebarPlacement.sidebarToggleTarget {
+        case .workspacesSidebar:
+            sidebarState.toggle()
+        case .toolSidebar:
+            if AppDelegate.shared?.toggleRightSidebarInActiveMainWindow(preferredWindow: observedWindow) != true {
+                fileExplorerState.toggle()
+            }
+        }
+    }
+
     /// The resizer hit-test edge that matches `rightSidebarPlacement`.
     private var rightSidebarResizeEdge: SidebarResizeInteraction.Edge {
         rightSidebarPlacement.isLeading ? .leading : .trailing
@@ -1992,7 +2019,7 @@ struct ContentView: View {
     /// traffic lights when the panel is the window's leftmost region.
     private var rightSidebarLeadingChromeInset: CGFloat {
         guard rightSidebarPlacement.isLeading,
-              !sidebarState.isVisible,
+              !workspacesSidebarVisible,
               !currentIsMinimalMode else {
             return 0
         }
@@ -2113,7 +2140,7 @@ struct ContentView: View {
             unreadModel: sidebarUnread,
             layoutModel: titlebarControlsLayoutModel,
             viewModel: fullscreenControlsViewModel,
-            onToggleSidebar: { sidebarState.toggle() },
+            onToggleSidebar: { performSidebarToggleAction() },
             onToggleNotifications: { [fullscreenControlsViewModel] in
                 AppDelegate.shared?.toggleNotificationsPopover(
                     animated: true,
@@ -2185,7 +2212,7 @@ struct ContentView: View {
 
             SidebarWidthReader(layout: sidebarLayout) { width in
                 HStack(spacing: 8) {
-                    if isFullScreen && !sidebarState.isVisible {
+                    if isFullScreen && !workspacesSidebarVisible {
                         // Reserve the controls' width so the title flows to their right.
                         // The visible controls are rendered once in the band overlay (see
                         // `workspaceTitlebarBand`) so their position never depends on
@@ -2216,7 +2243,7 @@ struct ContentView: View {
                 .padding(.top, 2)
                 .padding(.leading, Self.customTitlebarLeadingPadding(
                     isFullScreen: isFullScreen,
-                    isSidebarVisible: sidebarState.isVisible,
+                    isSidebarVisible: workspacesSidebarVisible,
                     sidebarWidth: width,
                     minimumSidebarWidth: minimumSidebarWidth,
                     titlebarLeadingInset: titlebarLeadingInset
@@ -2234,7 +2261,7 @@ struct ContentView: View {
                     orientation: .horizontal,
                     backgroundColor: appearance.resolvedChromeBackgroundColor
                 )
-                    .padding(.leading, sidebarState.isVisible ? width : 0)
+                    .padding(.leading, workspacesSidebarVisible ? width : 0)
             }
         }
     }
@@ -2269,7 +2296,7 @@ struct ContentView: View {
                     // `sidebarLayout` so width ticks do not invalidate this body.
                     SidebarWidthReader(layout: sidebarLayout) { width in
                         titlebar
-                            .padding(.leading, (sidebarState.isVisible ? width : 0) + rightSidebarWidth)
+                            .padding(.leading, (workspacesSidebarVisible ? width : 0) + rightSidebarWidth)
                             .animation(nil, value: rightSidebarWidth)
                     }
                 } else {
@@ -2281,12 +2308,12 @@ struct ContentView: View {
             .overlay(alignment: .topLeading) {
                 if let placement = Self.fullscreenControlsPlacement(
                     isFullScreen: isFullScreen,
-                    isSidebarVisible: sidebarState.isVisible
+                    isSidebarVisible: workspacesSidebarVisible
                 ) {
                     fullscreenControls
                         .environment(
                             \.colorScheme,
-                            sidebarState.isVisible
+                            workspacesSidebarVisible
                                 ? appearance.sidebarContentColorScheme
                                 : appearance.chromeColorScheme
                         )
@@ -2301,7 +2328,7 @@ struct ContentView: View {
 
     private func syncTrafficLightInset(isMinimalMode: Bool? = nil) {
         let resolvedIsMinimalMode = isMinimalMode ?? currentIsMinimalMode
-        let inset: CGFloat = (resolvedIsMinimalMode && !sidebarState.isVisible && !isFullScreen)
+        let inset: CGFloat = (resolvedIsMinimalMode && !workspacesSidebarVisible && !isFullScreen)
             ? CGFloat(titlebarDebugChromeSnapshot.trafficLightTabBarLeadingInset)
             : 0
         tabManager.syncWorkspaceTabBarLeadingInset(inset)
@@ -2327,7 +2354,7 @@ struct ContentView: View {
         // both presentation modes. Avoid rewriting every workspace's Bonsplit
         // appearance during a mode toggle; that would invalidate each mounted
         // WorkspaceContentView even though no geometry changes.
-        if !sidebarState.isVisible {
+        if !workspacesSidebarVisible {
             syncTrafficLightInset(isMinimalMode: isMinimalMode)
         }
     }
@@ -2621,14 +2648,14 @@ struct ContentView: View {
                     terminalContentWithRightSidebarPanel(appearance: appearance)
                         .modifier(SidebarWidthLeadingPaddingModifier(
                             layout: sidebarLayout,
-                            enabled: sidebarState.isVisible
+                            enabled: workspacesSidebarVisible
                         ))
                     SidebarWidthReader(layout: sidebarLayout) { width in
                         sidebarPanelWithBackdrop(appearance: appearance)
-                            .frame(width: sidebarState.isVisible ? width : 0, alignment: .leading)
+                            .frame(width: workspacesSidebarVisible ? width : 0, alignment: .leading)
                             .clipped()
-                            .allowsHitTesting(sidebarState.isVisible)
-                            .accessibilityHidden(!sidebarState.isVisible)
+                            .allowsHitTesting(workspacesSidebarVisible)
+                            .accessibilityHidden(!workspacesSidebarVisible)
                     }
                 }
             )
@@ -2640,13 +2667,12 @@ struct ContentView: View {
                 ZStack(alignment: .leading) {
                     if rightSidebarPlacement.isLeading {
                         // `RightSidebarPlacement.panelOrder` puts a leading tool
-                        // sidebar inside the workspaces sidebar. The overlay
+                        // sidebar in the workspaces sidebar's slot. The overlay
                         // below is drawn on top of this HStack, so reserve the
-                        // workspaces strip first — otherwise the overlay covers
-                        // the tool sidebar.
+                        // workspaces strip first when it is shown.
                         SidebarWidthReader(layout: sidebarLayout) { width in
                             HStack(spacing: 0) {
-                                if sidebarState.isVisible {
+                                if workspacesSidebarVisible {
                                     Color.clear
                                         .frame(width: width)
                                         .allowsHitTesting(false)
@@ -2662,14 +2688,14 @@ struct ContentView: View {
                             terminalContentWithSidebarDropOverlay(appearance: appearance)
                                 .modifier(SidebarWidthLeadingPaddingModifier(
                                     layout: sidebarLayout,
-                                    enabled: sidebarState.isVisible
+                                    enabled: workspacesSidebarVisible
                                 ))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .layoutPriority(1)
                             rightSidebarPanelWithBackdrop(appearance: appearance)
                         }
                     }
-                    if sidebarState.isVisible {
+                    if workspacesSidebarVisible {
                         sidebarPanelWithBackdrop(appearance: appearance)
                     }
                 }
@@ -2681,7 +2707,7 @@ struct ContentView: View {
             // `RightSidebarPlacement.panelOrder`.
             layout = AnyView(
                 HStack(spacing: 0) {
-                    if sidebarState.isVisible {
+                    if workspacesSidebarVisible {
                         sidebarPanelWithBackdrop(appearance: appearance)
                     }
                     terminalContentWithRightSidebarPanel(appearance: appearance)
@@ -2692,7 +2718,7 @@ struct ContentView: View {
         return AnyView(
             layout
                 .overlay(alignment: .leading) {
-                    if sidebarState.isVisible {
+                    if workspacesSidebarVisible {
                         sidebarResizerOverlay
                             .zIndex(1000)
                     }
@@ -3476,7 +3502,13 @@ struct ContentView: View {
         // their meaning, but the panel moves to the other edge, so portal
         // surfaces need a fresh geometry sync and the resizer band moves with it.
         view = AnyView(view.onChange(of: rightSidebarPositionRaw) { _, _ in
+            fitSidePanelsToWindow()
             clampRightSidebarWidthIfNeeded()
+            setMinimalModeSidebarTitlebarControlsAvailable(workspacesSidebarVisible, in: observedWindow)
+            if let observedWindow {
+                AppDelegate.shared?.applyWindowDecorations(to: observedWindow)
+            }
+            syncTrafficLightInset()
             schedulePortalGeometrySynchronize()
             updateSidebarResizerBandState()
         })
@@ -3527,15 +3559,16 @@ struct ContentView: View {
         })
 
         view = AnyView(view.onChange(of: sidebarState.isVisible) { _, isVisible in
-            if isVisible {
+            let effectiveVisible = rightSidebarPlacement.effectiveWorkspacesSidebarVisible(requested: isVisible)
+            if effectiveVisible {
                 makeRoomForShownSidePanel(.left)
             }
             clampRightSidebarWidthIfNeeded()
-            if !isVisible {
+            if !effectiveVisible {
                 // A right sidebar collapsed for lack of room may fit again.
                 fitSidePanelsToWindow()
             }
-            setMinimalModeSidebarTitlebarControlsAvailable(isVisible, in: observedWindow)
+            setMinimalModeSidebarTitlebarControlsAvailable(effectiveVisible, in: observedWindow)
             if let observedWindow {
                 AppDelegate.shared?.applyWindowDecorations(to: observedWindow)
             }
@@ -3569,7 +3602,7 @@ struct ContentView: View {
 
         view = AnyView(view.onChange(of: sidebarMatchTerminalBackground) { _ in
             tabManager.applyWindowBackdropModeForAllTabs(reason: "sidebarMatchTerminalBackgroundChanged")
-            guard sidebarState.isVisible,
+            guard workspacesSidebarVisible,
                   sidebarBlendMode == SidebarBlendModeOption.withinWindow.rawValue else { return }
             schedulePortalGeometrySynchronize()
         })
@@ -3643,7 +3676,7 @@ struct ContentView: View {
     ) {
         window.identifier = NSUserInterfaceItemIdentifier(windowIdentifier)
         window.isRestorable = false
-        setMinimalModeSidebarTitlebarControlsAvailable(sidebarState.isVisible, in: window)
+        setMinimalModeSidebarTitlebarControlsAvailable(workspacesSidebarVisible, in: window)
         window.titlebarAppearsTransparent = true
         // Native AppKit titlebar dragging steals pane-tab drags in minimal
         // mode. Keep the main window immovable by default; explicit chrome
@@ -7941,9 +7974,13 @@ struct ContentView: View {
         contributions.append(
             CommandPaletteCommandContribution(
                 commandId: "palette.toggleSidebar",
-                title: constant(String(localized: "command.toggleLeftSidebar.title", defaultValue: "Toggle Left Sidebar")),
+                title: { _ in
+                    rightSidebarPlacement.sidebarToggleTarget == .toolSidebar
+                        ? String(localized: "command.toggleToolSidebar.title", defaultValue: "Toggle Tool Sidebar")
+                        : String(localized: "command.toggleLeftSidebar.title", defaultValue: "Toggle Left Sidebar")
+                },
                 subtitle: constant(String(localized: "command.toggleSidebar.subtitle", defaultValue: "Layout")),
-                keywords: ["toggle", "sidebar", "left", "layout"]
+                keywords: ["toggle", "sidebar", "left", "right", "tool", "layout"]
             )
         )
         // "Sidebar: <provider>" switch commands for each available view. The
@@ -9270,7 +9307,7 @@ struct ContentView: View {
             }
         }
         registry.register(commandId: "palette.toggleSidebar") {
-            sidebarState.toggle()
+            performSidebarToggleAction()
         }
         // Register a handler for every possible view (including the hosted
         // extension sidebar) regardless of the beta flag, so a contribution that
@@ -13301,8 +13338,9 @@ struct VerticalTabsSidebar: View, Equatable {
     }
 
     private func scheduleWorkspaceSnapshotRefresh(workspaceId: UUID) {
+        let showsWorkspacesSidebar = workspacesSidebarVisible
         workspaceSnapshotRefreshCoalescer.schedule(workspaceId: workspaceId) { [sidebarState] workspaceIds in
-            guard sidebarState.isVisible else { return }
+            guard showsWorkspacesSidebar, sidebarState.isVisible else { return }
             refreshWorkspaceSnapshots(workspaceIds: workspaceIds)
         }
     }

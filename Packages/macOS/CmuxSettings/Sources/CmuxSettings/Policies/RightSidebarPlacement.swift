@@ -11,7 +11,8 @@ import Foundation
 public struct RightSidebarPlacement: Sendable, Equatable {
     /// The window edge the panel is anchored to.
     public enum Edge: Sendable, Equatable {
-        /// The leading (left) edge, next to the workspaces sidebar.
+        /// The leading (left) edge. The panel replaces the workspaces sidebar
+        /// there instead of sitting next to it.
         case leading
         /// The trailing (right) edge, the shipped placement.
         case trailing
@@ -81,11 +82,30 @@ public struct RightSidebarPlacement: Sendable, Equatable {
         isLeading ? startWidth + translation : startWidth - translation
     }
 
+    /// Whether the workspaces sidebar renders and takes window space.
+    ///
+    /// A leading tool sidebar replaces that sidebar's slot, so the workspaces
+    /// sidebar never shows there. The requested value still carries the
+    /// person's intent: switch back to the trailing edge and the workspaces
+    /// sidebar returns with it.
+    ///
+    /// - Parameter requested: `sidebarState.isVisible`, the person's intent.
+    /// - Returns: `false` for a leading panel, otherwise `requested`.
+    public func effectiveWorkspacesSidebarVisible(requested: Bool) -> Bool {
+        isLeading ? false : requested
+    }
+
+    /// The sidebar a plain sidebar-toggle action (button, menu, shortcut)
+    /// drives at this placement.
+    public var sidebarToggleTarget: SidebarToggleTarget {
+        isLeading ? .toolSidebar : .workspacesSidebar
+    }
+
     /// The window's regions in left-to-right order.
     ///
-    /// The workspaces sidebar is always the outermost leading region; the tool
-    /// sidebar sits between it and the terminal when leading-anchored, and after
-    /// the terminal when trailing-anchored.
+    /// A leading tool sidebar takes over the workspaces sidebar's slot: the two
+    /// never share the leading edge. A trailing tool sidebar sits after the
+    /// terminal, with the workspaces sidebar still outermost.
     ///
     /// - Parameters:
     ///   - position: The stored position setting.
@@ -97,8 +117,10 @@ public struct RightSidebarPlacement: Sendable, Equatable {
         showsWorkspacesSidebar: Bool,
         showsToolSidebar: Bool
     ) -> [MainWindowPanel] {
+        let showsWorkspaces = showsWorkspacesSidebar
+            && !(position == .left && showsToolSidebar)
         var panels: [MainWindowPanel] = []
-        if showsWorkspacesSidebar {
+        if showsWorkspaces {
             panels.append(.workspacesSidebar)
         }
         if position == .left {
@@ -114,6 +136,14 @@ public struct RightSidebarPlacement: Sendable, Equatable {
         }
         return panels
     }
+}
+
+/// What a plain sidebar-toggle action controls at the tool sidebar's placement.
+public enum SidebarToggleTarget: Sendable, Equatable {
+    /// The workspaces sidebar, as in the shipped trailing placement.
+    case workspacesSidebar
+    /// The tool sidebar, which replaces the workspaces sidebar on the leading edge.
+    case toolSidebar
 }
 
 /// A window region ordered by ``RightSidebarPlacement/panelOrder(position:showsWorkspacesSidebar:showsToolSidebar:)``.
