@@ -62,6 +62,16 @@
 - **`# TEST_CASES_WRITE_OK` 标记的签发权在 Leader**，你不加；被 `test-cases-guard` 拦下时不要绕过。
 - 例外：测试运行自产的缓存与构建产物（`__pycache__`、`.pytest_cache`、coverage 输出、`out/` 等）可清理，走授权标记通道。
 
+## 改功能前先查上游（2026-12-27 用户立）
+
+本仓库是 [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) 的自建分叉（`upstream` remote 就是它）。**接到任何改动需求（需求 / 缺陷 / 想加的功能）时，第一步先去上游找有没有现成或类似的方案**，再决定自己怎么做：
+
+- **Issues / PR**：`gh issue list -R manaflow-ai/cmux --search "<关键词>" --state all`、`gh pr list -R manaflow-ai/cmux --search "<关键词>" --state all`；关键词用英文（上游是英文社区），多试几个说法（如 `sidebar position`、`left`、`dock`）。
+- **分支与提交**：`gh api repos/manaflow-ai/cmux/branches --paginate | jq -r '.[].name'`，或 `git -C <仓库> log upstream/main --oneline --grep="<关键词>"`。
+- **有现成实现**：优先参考或移植，并在 PR 与 `PATCHES.md` 里写明来源（上游 issue / PR 号，我们改了什么、为什么不直接用）。不另起一套。
+- **没有现成方案**：照常设计，但把「已查上游（列出查过的关键词与结论：无）」写进 Issue / PR，便于以后复盘，也避免下一个人重复搜。
+- **`gh` 一定要带 `-R`**：本仓库配了 `origin`（carboncmdr/cmux）与 `upstream`（manaflow-ai/cmux）两个 remote，`gh` 不带 `-R` 时会解析到上游——查上游用 `-R manaflow-ai/cmux`，查本仓库用 `-R carboncmdr/cmux`。
+
 ## 详细说明
 
 `DEVELOPMENT.md`（构建 / 安装 / 门禁 / 发版全流程）、`PATCHES.md`（补丁清单）、`SYNC.md`（上游同步方法）；通用工作规则见全局 `~/.pi/agent/AGENTS.md`。
