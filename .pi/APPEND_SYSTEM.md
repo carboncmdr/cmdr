@@ -18,11 +18,11 @@
 
 ## 🚨 绝对不要做的事（最重要）
 
-用户**日常就在用 `/Applications/cmux.app`**，里面跑着多个 pi 会话。
+用户**日常就在用已安装的那份 app（`/Applications/LightCMUX.app`，旧安装名为 `/Applications/cmux.app`）**，里面跑着多个 pi 会话。
 
 - **绝不在它运行时 quit / kill / 重启 / 替换它**，也不要设置 `CMUX_ALLOW_REPLACING_RUNNING_CMUX`——只有用户本人可以决定。
 - 要验证新版，一律用隔离 bundle id（`com.xhqing.cmux`）**并行安装**，不碰正在运行的那个。
-- 替换 `/Applications/cmux.app` 那一步**必须用户单独点头**，Worker 不得自行执行。
+- 替换 `/Applications/LightCMUX.app`（或旧安装 `/Applications/cmux.app`）那一步**必须用户单独点头**，Worker 不得自行执行。
 
 ## 构建
 

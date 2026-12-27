@@ -21,7 +21,7 @@
 
 ## 这个仓库是什么
 
-这是我自己编译使用的 cmux，基线是上游 release tag **v0.65.2.2**，上面叠加了少量补丁。它**不是 GitHub 上的分叉（fork）**，而是一个独立仓库，git 历史也做过刻意的压平处理（原因见 [DEVELOPMENT.md](DEVELOPMENT.md)）。
+这是我自己编译使用的 LightCMUX（基于 cmux），基线是上游 release tag **v0.65.2.2**，上面叠加了少量补丁。它**不是 GitHub 上的分叉（fork）**，而是一个独立仓库，git 历史也做过刻意的压平处理（原因见 [DEVELOPMENT.md](DEVELOPMENT.md)）。
 
 和官方版本的行为差别：
 
@@ -58,19 +58,19 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/light-cmux/main/scripts/
 bash /tmp/cmux-install.sh
 ```
 
-脚本默认装最新版到 `/Applications`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r42` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。
+脚本默认装最新版到 `/Applications/LightCMUX.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r42` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/cmux.app` 不会自动删除，检测到时会提示你手动清理。
 
 ### 手工安装（兜底）
 
 从 [最新 Release](https://github.com/carboncmdr/light-cmux/releases/latest) 下载 zip：
 
 ```bash
-unzip cmux-<版本>-macos-arm64.zip -d /tmp/cmux-xhqing
-xattr -dr com.apple.quarantine "/tmp/cmux-xhqing/cmux.app"
-cp -R "/tmp/cmux-xhqing/cmux.app" /Applications/
+unzip LightCMUX-<版本>-macos-arm64.zip -d /tmp/LightCMUX-install
+xattr -dr com.apple.quarantine "/tmp/LightCMUX-install/LightCMUX.app"
+cp -R "/tmp/LightCMUX-install/LightCMUX.app" /Applications/
 ```
 
-这份构建默认是 ad-hoc 签名、没有公证（两种签名方式都没有公证）。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 第十节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "cmux" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
+这份构建默认是 ad-hoc 签名、没有公证（两种签名方式都没有公证）。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 第十节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "LightCMUX" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
 
 ## 构建
 
