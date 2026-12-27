@@ -9,6 +9,7 @@ All notable changes to cmux are documented here.
 - **为什么改**：用户 2026-12-27 定下项目方向——砍掉上游大部分功能，只留少数必需能力，更名 **LightCMUX**；核心思想改为「极简内核 + Plugin / Extension 生态」，以后新功能尽量通过插件加，不轻易动源码。
 - **改了什么**：① `AGENTS.md` 标题改 `LightCMUX` 并新增「项目方向」节（命名口径、内核边界、插件优先）；② `.pi/APPEND_SYSTEM.md` 新增同名节（子项目会话启动即加载）；③ 双语 README 标题与简介改 `LightCMUX`（英文版用英文表达，语义对齐）。
 - **边界**：本轮只改名与记录方向，**内部标识一律不动**（代码/目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）；GitHub 仓库改名、发布 App 名 `LightCMUX.app`、产物文件名、功能裁剪与插件宿主设计另开 PR。
+- **补充（同日）**：用户要求「现有功能能移到 extension 层就移」，新增 `docs/extensions.md`——盘清现有扩展点（ExtensionKit 侧栏 / custom sidebar / Dock / cmux.json actions / hooks / CLI）、逐功能标注归属（内核保留 / 迁移到 extension / 砍）与迁移顺序；`AGENTS.md` 与 `.pi/APPEND_SYSTEM.md` 同步补上这条规则。
 - **回归检查**：纯文档改动，不动版本号、不触发发版。
 
 ### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）

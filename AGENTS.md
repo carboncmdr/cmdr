@@ -5,6 +5,7 @@
 - 对外名称：**LightCMUX**（仓库 `light-cmux`、README 标题、发布 App 名）；**内部标识不改**：代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`。
 - 上游（`manaflow-ai/cmux`）的大部分功能会被砍掉，只留少数必需能力；内核只保留：Ghostty 终端渲染、pane/split、tabs（= 工作区容器）、会话恢复、agent 集成接缝、设置与命令行入口、插件宿主与 API。
 - **新功能优先做 Plugin / Extension**，尽量不改 LightCMUX 源码；确实需要内核改动时，先在 Issue 说明插件层为何做不到。
+- **现有功能能下沉就下沉**：大改时优先把现有功能迁到 extension 层（`CmuxExtensionKit` / custom sidebar / Dock / actions），不留在内核也不直接砍；清单与迁移顺序见 `docs/extensions.md`。
 - 详细约束见 `.pi/APPEND_SYSTEM.md`「项目方向」节。
 
 > dev-agent（Atlas）名下的子项目 · 本项目规则本体
