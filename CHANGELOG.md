@@ -10,6 +10,13 @@ All notable changes to cmux are documented here.
 - **改了什么**：`.pi/APPEND_SYSTEM.md` 新增「改功能前先查上游」节（查法命令、有 / 无现成方案的处理、`gh` 必须带 `-R manaflow-ai/cmux` 的坑）；`DEVELOPMENT.md` 九.1 加「先查上游」一条并写上本次实例。
 - **回归检查**：纯文档改动，版本号不动、不触发 bump / 发版。
 
+### 新增（原生 CLI 子命令 `cmux split-move`：把已有 tab 搬到指定方向的新分屏，2026-12-27）
+
+- **为什么改**：用户 2026-12-27 决定弃用 Orca、回到 Ghostty + cmux，并要求工作流与 cmux 完全解耦——cmux 专属的分屏 / 布局操作做成 cmux 自己的 CLI 子命令。原先是 `~/.pi/agent/extensions/split-move.ts`（pi 斜杠命令）+ `~/.pi/agent/patch/split-move/move.sh`（bash 封装 `cmux split-off`），逻辑依赖外部脚本与 jq；现在把这层逻辑原样搬进 CLI，成为 `cmux split-move`。
+- **改了什么**：新增 `CLI/CMUXCLI+SplitMove.swift`（参数解析、搬前校验、执行与回读），在 `CLI/cmux.swift` 增加子命令分发、连接 socket 前的参数校验与 `--help` 文案，并补进 `cmux help navigate` 与命令补全清单。语义照搬 move.sh：方向默认 `right`；选项 `--surface <id|ref>`（默认 `$CMUX_SURFACE_ID`）、`--workspace <id|ref>`（默认 `$CMUX_WORKSPACE_ID`，仅显式指定时传给 split-off）、`--focus <true|false>`（默认 true）、`--dry-run`、`-h/--help`；未知参数退出 2。搬前用 `pane.list` 解析 surface 所在 pane，找不到退出 3；源 pane 只有 1 个 tab 时拒绝搬走并给出两条出路（先 `cmux new-surface --type terminal --pane <pane>` 或改用内置快捷键 ⌥⇧⌘→），退出 4；`surface.split_off` 失败退出 5；成功后回读 `pane.list`，按 index 打印 `  <ref>  tabs=N  selected=<ref>` 布局摘要。纯数字索引仍交给 cmux 自己解析，不做搬前匹配。
+- **怎么验证**：新增 `cmuxCLITests/CLISplitMoveCommandTests.swift`（11 项：帮助文案、未知参数 / 非法 focus 退出 2、缺 surface 退出 3、surface 不在 workspace 退出 3、单 tab pane 退出 4 与两条出路、dry-run 命令与校验输出且不发 split_off、只有显式 `--workspace` 才进命令行、数字索引跳过搬前校验、成功路径回读并按 index 排序、split_off 失败退出 5）；`swiftc -parse -enable-bare-slash-regex` 过改动的 Swift 文件（与 PR `checks` 同口径）；`plutil -lint` 校验 `project.pbxproj` 结构、`scripts/lint-pbxproj-test-wiring.sh` 通过；真实编译与测试由 CI 的 `build-macos` / `unit-tests` 执行。
+- **边界**：① 拒绝搬走唯一 tab 的规则不变（原 pane 会变空），需要搬走时仍用 ⌥⇧⌘→；② `--json` / `--id-format` 沿用 CLI 全局选项，success 时先打印 split-off 结果再打印布局摘要（与 move.sh 的输出顺序一致）；③ 未在 Python / pi 侧做任何改动，`~/.pi/agent/patch/split-move/move.sh` 暂不删除，待确认后由维护方移除。
+
 ## [0.65.2.2-r39] - 2026-12-27
 
 ### 新增（右侧边栏可切到窗口左侧：`sidebar.rightPosition`，2026-12-26）
