@@ -2,7 +2,13 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r41] - 2026-12-27
+
+### 修复（r40 的 Release 无资产导致应用内更新报 2001：tag 构建未拿到 runner 被取消，重新发版）
+
+- **为什么改**：r40 的 tag 在 2026-12-27 13:27:30Z 建了 Release 后，`build-macos` 与 `unit-tests` 在排队阶段因未分配到 macOS runner 于 15 分钟后被系统取消（13:42:37Z，steps 为空），`attach-release-asset` 两次空跑都没有资产可挂。结果 r40 Release 一直是空资产且已是最新 Release，`releases/latest/download/appcast.xml` 返回 404，应用内更新报 `SUSparkleErrorDomain 2001`。按「发版失败不删 / 不改 / 不移动已发布 tag 与 Release，递进一个修订号重发」处理：r40 原样保留，发 r41。
+- **改了什么**：版本号递进到 `0.65.2.2-r41`，代码内容与 r40 相同（含 #179 `cmux split-move` 与 #182 Release 前置门禁），仅改版本号载体；r41 的 Release 先建为 draft，等 tag 的 `build-macos` 与 `unit-tests` 都 success、`attach-release-asset` 把 zip / sha256 / appcast.xml 挂上后再发布，避免「Release 已是最新但没有资产」的窗口再次出现。
+- **边界**：① r40 的 tag 与 Release 保持原样，不删除、不改写；② r40 的构建取消不是编译或测试失败，是 GitHub 托管 macOS runner 排队 15 分钟未分配所致；r41 若同样被取消需重跑直到拿到 runner；③ 安装到本机 /Applications 仍由用户单独决定。
 
 ### 变更（Release 前置门禁：tag 的 build-macos 与 unit-tests 都 success 才建 Release / 挂资产，2026-12-27）
 
