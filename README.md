@@ -21,7 +21,7 @@
 
 ## What this is
 
-This is my own build of cmux, based on upstream release tag **v0.65.2.2** with a handful of
+This is my own build of cmux, published as LightCMUX, based on upstream release tag **v0.65.2.2** with a handful of
 patches on top. It is **not a fork on GitHub's fork network** — it is a standalone repository,
 and its git history was deliberately flattened (see [DEVELOPMENT.md](DEVELOPMENT.md)).
 
@@ -76,27 +76,28 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/light-cmux/main/scripts/
 bash /tmp/cmux-install.sh
 ```
 
-By default it installs the latest release into `/Applications` and asks before replacing
+By default it installs the latest release as `/Applications/LightCMUX.app` and asks before replacing
 an existing copy. Useful flags: `--tag v0.65.2.2-r42` pins a version, `--dest <dir>` changes
 the install location, `--no-launch` skips launching, `--yes` skips the confirmation
 (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in
-an emergency.
+an emergency. An old `/Applications/cmux.app` is never deleted automatically; the script
+prints a reminder so you can remove it by hand.
 
 ### Manual install (fallback)
 
 Grab the zip from the [latest release](https://github.com/carboncmdr/light-cmux/releases/latest):
 
 ```bash
-unzip cmux-<version>-macos-arm64.zip -d /tmp/cmux-xhqing
-xattr -dr com.apple.quarantine "/tmp/cmux-xhqing/cmux.app"
-cp -R "/tmp/cmux-xhqing/cmux.app" /Applications/
+unzip LightCMUX-<version>-macos-arm64.zip -d /tmp/LightCMUX-install
+xattr -dr com.apple.quarantine "/tmp/LightCMUX-install/LightCMUX.app"
+cp -R "/tmp/LightCMUX-install/LightCMUX.app" /Applications/
 ```
 
 The build is ad-hoc signed by default (no notarization either way). Setting
 `CMUX_DEV_SIGN_IDENTITY` to a local code-signing identity keeps Screen Recording and other
 TCC grants alive across rebuilds — see DEVELOPMENT.md §10. **A zip downloaded through a
 browser — and everything extracted from it — carries the `com.apple.quarantine` attribute**,
-so Gatekeeper blocks the app on first launch ("Apple could not verify \"cmux\" ...").
+so Gatekeeper blocks the app on first launch ("Apple could not verify \"LightCMUX\" ...").
 Manual installs therefore **must** run `xattr -dr com.apple.quarantine` first; otherwise
 macOS reports the app as damaged or from an unidentified developer. The script above
 downloads with `curl` (which does not set that attribute) and strips quarantine again

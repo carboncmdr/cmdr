@@ -71,6 +71,16 @@ All notable changes to cmux are documented here.
 - **怎么验证**：`RightSidebarPlacementTests` 新增 3 项（左置区域顺序、有效可见性、开关目标）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 过改动 Swift 文件；`generate-cmux-config-schema.py --check`、`lint-pbxproj-test-wiring.sh`、`check-latency-guardrails.py`、`lint-xcstrings.py`、`localization_defaults.py` 全绿；包测试与真编译由 CI `checks` / `unit-tests` / `build-macos` 负责。真机验收清单见 `PATCHES.md` P25。
 - **边界**：默认 `right` 行为不变；`sidebarState.isVisible` 仍是用户意图，切回右置按原值恢复；左置时不参与 `SidePanelWidthFit` 自适应收起；`cmux sidebar-state` 等只读接口保持原值；「Focus Sidebar」动作未改。
 
+
+
+### 变更（对外名称改为 LightCMUX：显示名 + 构建 / 安装产物，2026-12-27）
+
+- **为什么改**：用户 2026-12-27 定了项目新方向，对外品牌名改为 **LightCMUX**；但代码、目录、bundle id、CLI 命令名、配置目录、环境变量等内部标识一律不改，避免破坏已有安装、脚本和用户配置。本轮只改「显示名 + 产物名 + 安装链路」。
+- **改了什么**：① `Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` 写成 `LightCMUX`（`CFBundleExecutable` 保持 `cmux`，bundle id 仍为 `com.xhqing.cmux`）；② `.github/workflows/build.yml` 打包前用 `ditto` 把 `cmux.app` 复制为 `LightCMUX.app`（包内可执行仍是 `Contents/MacOS/cmux`），产物改名 `LightCMUX-<版本>-macos-<arch>.zip` / `.sha256`，Actions artifact 名同步；校验 step 新增断言显示名 / bundle name / 可执行名 / bundle id，打包 step 复验签名并断言 zip 内是 `LightCMUX.app/Contents/MacOS/cmux`；③ 新增 `scripts/ci/set-appcast-name.py`，把 appcast 频道 `<title>` 改成 `LightCMUX`（`set-appcast-version.py` 继续管 item 显示版本，`sparkle:shortVersionString` 格式不变），`.github/workflows/attach-release-asset.yml` 的产物匹配改成 `LightCMUX-*.zip` / `.sha256`；④ `scripts/install-release.sh` 默认目标改 `/Applications/LightCMUX.app`、资产名改 `LightCMUX-…`，检测到旧 `${dest}/cmux.app` 时只打印可手动删除的提示（绝不自动删），运行实例保护与 `--dest` 语义不变；⑤ 双语 README、`DEVELOPMENT.md`、`.pi/APPEND_SYSTEM.md` 的用户可见安装路径与示例同步改为 `LightCMUX.app`。
+- **构建脚本身份改写**：`scripts/reloads.sh` 应用身份时把 `CFBundleName` / `CFBundleDisplayName` 写成 `LightCMUX`（默认构建与 `--tag` 构建为 `LightCMUX <tag>`，`--name` 显式指定时跟随用户值）；可执行名与产物路径仍用 `cmux`。
+- **刻意没改的内部标识**：可执行名 `cmux`（`CMUX_BUNDLED_CLI_PATH` / shell integration / 大量脚本依赖它）、CLI 命令 `cmux`、bundle id `com.xhqing.cmux`、配置目录 `~/.config/cmux/`、`CMUX_*` 环境变量、socket 与日志路径、Sparkle 公钥与签名 key、GitHub 仓库名 `carboncmdr/cmux`（仓库改名另行处理，PR 里附待同步硬编码清单）。内部构建路径（`/tmp/cmux-build/Build/Products/Release/cmux.app`、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、签名脚本等）也保持原样。
+- **怎么验证**：`bash -n scripts/install-release.sh`、`bash -n scripts/reloads.sh`、`python3 -m py_compile scripts/ci/set-appcast-name.py`、`python3 scripts/generate-cmux-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh` 全过；`Resources/Info.plist` 用 `plutil -lint` 校验；CI 的 `checks` 与完整 `build-macos` 验证「zip 里是 `LightCMUX.app`、包内 executable 仍是 `cmux`、`CFBundleDisplayName=LightCMUX`、bundle id 未变」。
+
 ### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）
 
 - **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmuxTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmuxTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。
