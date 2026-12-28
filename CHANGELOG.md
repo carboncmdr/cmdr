@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r43] - 2026-12-28
 
 ### 变更（工具栏顶部只留 Files 与 Vault 两个 tab，移除「打开为 pane」与关闭按钮，2026-12-28）
 
