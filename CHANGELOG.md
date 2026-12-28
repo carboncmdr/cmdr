@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [Unreleased]
+## [0.65.2.2-r44] - 2026-12-28
 
 ### 变更（标题栏只保留 sidebar 开关按钮，移除铃铛 / 新建下拉 / 前进后退，2026-12-28）
 
