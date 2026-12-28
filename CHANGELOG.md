@@ -4,6 +4,13 @@ All notable changes to cmux are documented here.
 
 ## [Unreleased]
 
+### 变更（GitHub 仓库改名 light-cmux，硬编码 URL 同步，2026-12-28）
+
+- **为什么改**：用户 2026-12-28 定：GitHub 仓库 `carboncmdr/cmux` 改名为 **`carboncmdr/light-cmux`**（GitHub 端已完成，旧 URL 由 GitHub 自动 302）。仓库里写死 `carboncmdr/cmux` 的地方（appcast 地址、更新检查、安装脚本、CI 断言、About 面板链接、文档与测试夹具）要跟上，否则断言与实际不一致、以后排查会被旧地址误导。
+- **改了什么**：18 个文件把 `carboncmdr/cmux` 换成 `carboncmdr/light-cmux`——`Resources/Info.plist` 的 `SUFeedURL`、`.github/workflows/build.yml` 的 `EXPECTED_FEED`、`scripts/install-release.sh` 的 `REPO` 与帮助文案、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、`Sources/App/About/AboutPanelView.swift` 的仓库链接、三处包测试与 `cmuxTests/EmptyWindowStateTests.swift` 的 URL 夹具、`README*.md` / `DEVELOPMENT.md` / `SYNC.md` / `PATCHES.md` / `TODO.md` / `.pi/APPEND_SYSTEM.md` 的引用与历史 issue 号前缀。
+- **边界**：**内部标识一律不改**——bundle id 仍 `com.xhqing.cmux`、可执行文件与 CLI 仍叫 `cmux`、配置仍 `~/.config/cmux/`、本地目录仍 `~/Developer/cmux`、tag 与版本号格式不变。已安装的旧版本（r39 等）`SUFeedURL` 仍指旧地址，由 GitHub 302 到新仓库，实测 `releases/latest/download/appcast.xml` 旧地址返回 200。
+- **回归检查**：纯字符串替换，无逻辑改动；`swiftc -parse` 过改动的 Swift、`bash -n` 过改动的 shell、`python3 scripts/generate-cmux-config-schema.py --check` 通过；CI 门禁照常。
+
 ### 修复（Release 门禁把 build-macos 认成 missing：`--workflow` 传了界面名而不是文件名，r42 被误跳过，2026-12-27）
 
 - **为什么改**：r42 的 tag 两条 run（`build-macos` success、`unit-tests` success）都绿了，但 `attach-release-asset` 的门禁在查 `build-macos` 时输出 `build-macos=- missing/missing`，于是按「两者都 success 才建 Release」直接跳过，r42 的 Release / 资产都没建。根因：`latest_run` 调 `gh run list --workflow build-macos.yml`，而该 workflow 的**文件名**是 `build.yml`（`build-macos` 只是界面名），GH API 返回 404 workflow not found，被 `|| true` 吃成了 missing。
