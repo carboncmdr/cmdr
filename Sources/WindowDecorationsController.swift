@@ -344,7 +344,9 @@ final class WindowDecorationsController {
             }
             switch slot {
             case .toggleSidebar:
-                context.sidebarState.toggle()
+                if AppDelegate.shared?.toggleSidebarInActiveMainWindow(preferredWindow: window) != true {
+                    context.sidebarState.toggle()
+                }
             case .showNotifications:
                 let resolvedAnchorView = NotificationsAnchorRegistry.shared.closestAnchor(
                     in: window,

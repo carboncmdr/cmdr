@@ -122,14 +122,28 @@ struct RightSidebarPlacementTests {
         )
     }
 
-    @Test func leftPlacementPutsTheToolSidebarInsideTheWorkspacesSidebar() {
+    @Test func leftPlacementReplacesTheWorkspacesSidebarSlotWithTheToolSidebar() {
         #expect(
             RightSidebarPlacement.panelOrder(
                 position: .left,
                 showsWorkspacesSidebar: true,
                 showsToolSidebar: true
-            ) == [.workspacesSidebar, .toolSidebar, .terminal]
+            ) == [.toolSidebar, .terminal]
         )
+    }
+
+    @Test func leftPlacementNeverShowsTheWorkspacesSidebar() {
+        let placement = RightSidebarPlacement(position: .left)
+
+        #expect(!placement.effectiveWorkspacesSidebarVisible(requested: true))
+        #expect(!placement.effectiveWorkspacesSidebarVisible(requested: false))
+        #expect(RightSidebarPlacement(position: .right).effectiveWorkspacesSidebarVisible(requested: true))
+        #expect(!RightSidebarPlacement(position: .right).effectiveWorkspacesSidebarVisible(requested: false))
+    }
+
+    @Test func sidebarToggleRoutesToTheVisibleSidebar() {
+        #expect(RightSidebarPlacement(position: .left).sidebarToggleTarget == .toolSidebar)
+        #expect(RightSidebarPlacement(position: .right).sidebarToggleTarget == .workspacesSidebar)
     }
 
     @Test func hiddenWorkspacesSidebarLeavesTheToolSidebarAtTheWindowEdge() {

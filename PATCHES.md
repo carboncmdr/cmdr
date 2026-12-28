@@ -1170,3 +1170,48 @@ P21 的 `lockScreen` 动作与 Sleepy Mode 的「Lock Mac」在 macOS 26 上**�
 - `cmuxCLITests/CLISplitMoveCommandTests.swift` 11 项（CI `unit-tests` 执行）。
 - `swiftc -parse -enable-bare-slash-regex` 过改动的 Swift 文件（与 PR `checks` 同口径）；`plutil -lint` 校验 `project.pbxproj`；`scripts/lint-pbxproj-test-wiring.sh` 通过。
 - 真编译与测试由 CI 的 `build-macos` / `unit-tests` 覆盖。
+
+---
+
+## P25 — 工具栏左置时取代工作区栏，原工作区栏开关改为控制工具栏（Issue #184 / PR #185）
+
+**状态**：已实现（未发版）
+
+### 要解决的问题
+
+用户在 r39（P23）上线 `sidebar.rightPosition = left` 后提出：「左边栏不需要存在」「原来控制左边栏的按钮改为控制右边栏」——工具栏左置时不要并与工作区栏并排，直接占住最左一列；原控制工作区栏的开关（标题栏按钮 / 菜单项 / 快捷键 / 命令面板）改为控制这块工具栏。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `Packages/macOS/CmuxSettings/.../Policies/RightSidebarPlacement.swift` | 新增 `effectiveWorkspacesSidebarVisible(requested:)`（左置恒 `false`，右置原样返回）、`sidebarToggleTarget` 与顶层 `SidebarToggleTarget`（`.workspacesSidebar` / `.toolSidebar`）；`panelOrder` 在左置且工具栏显示时不再列出 `.workspacesSidebar`。 |
+| `Sources/ContentView.swift` | 引入 `workspacesSidebarVisible` 有效可见性，替换所有参与布局 / 宽度 / 内边距 / 标题栏热区 / `SidePanelWidthFit` 入参的 `sidebarState.isVisible`：三条布局分支、`resolvedRightSidebarAvailableWidth`、`rightSidebarLeadingChromeInset`（左置恒按贴边处理）、`customTitlebar` 与 `workspaceTitlebarBand`、`syncTrafficLightInset`、`updateSidebarResizerBandState` 与 `rightSidebarResizerOverlay` 的 `leadingInset`（左置恒 0）、`currentSidePanelFit` / `applySidePanelFit`（左置不回写 `sidebarState`）、位置变更重算、标题栏 / 全屏 / 命令面板开关走 `performSidebarToggleAction()`（左置调用现有 `toggleRightSidebarInActiveMainWindow`）；命令面板标题跟随位置。 |
+| `Sources/AppDelegate.swift` | 新增 `currentRightSidebarPlacement`（读 `sidebarRightPosition`）；`toggleSidebarInActiveMainWindow` 在左置时委托 `toggleRightSidebarInActiveMainWindow`；建窗时的 minimal 模式 tab-bar 初始 inset 用有效可见性。 |
+| `Sources/WindowDecorationsController.swift` | 最小化模式标题栏控件 `.toggleSidebar` 改走 `toggleSidebarInActiveMainWindow`，左置时切换工具栏。 |
+| `Sources/cmuxApp.swift` | 菜单项标题按位置切换「Toggle Tool Sidebar / 切换工具栏」，并加 `@AppStorage("sidebarRightPosition")` 响应位置变化。 |
+| `Resources/Localizable.xcstrings` | 新增 `menu.view.toggleToolSidebar`、`command.toggleToolSidebar.title`（en / zh-Hans）。 |
+| `skills/cmux-settings/references/all-keys.md` | `sidebar.rightPosition` 行补充：`left` 时工作区栏不显示，原侧栏开关改为控制工具栏。 |
+| `CHANGELOG.md` | [Unreleased] 新增条目。 |
+
+### 逻辑边界
+
+- `sidebarState.isVisible` 仍是用户意图；左置只是不渲染、不占宽、不参与 `SidePanelWidthFit`，切回 `right` 时按原值恢复。
+- 左置且工具栏关闭时，`panelOrder` 仍按 `showsWorkspacesSidebar` 保留工作区栏（与测试一致）；工具栏打开时工作区栏让位。
+- 默认 `right` 行为完全不变；只读接口（如 `cmux sidebar-state`）与「Focus Sidebar」动作未改。
+- 标题栏最小化模式控件可用性仍按工作区栏的有效可见性设置，左置时的可点性待实机确认。
+
+### 待实机验证清单
+
+- 左置时切工具栏开关（标题栏按钮 / Cmd+B / 菜单 / 命令面板）是否立刻显示 / 隐藏工具栏；切回右置后工作区栏是否按原意图恢复。
+- 左置 × 右置 × 工作区栏开关在三条布局分支（标准 HStack / withinWindow overlay / AppKit 保留分支）下的渲染、分界线位置与拖拽方向、遮挡热区。
+- 窄窗自适应收起（`SidePanelWidthFit`）在左置时不再为工作区栏折让；切回右置后恢复。
+- Cmd+1..9 切工作区快捷键、Cmd+E Focus Sidebar、minimal 模式标题栏控件与交通灯避让、全屏模式。
+- 菜单 / 命令面板标题随 `sidebar.rightPosition` 即时切换。
+
+### 补充修复 — 左置时顶部条重叠 / 标题残留 / 边界不清（2026-12-27）
+
+- `Sources/Update/UpdateTitlebarAccessory.swift`：新增 `pinnedToolSidebarLeadingInset(contentWidth:)`，左置且工具栏可见时把原生标题栏 accessory 内容右移到工具栏右缘（起点 = 工具栏宽度），并按窗口剩余宽度夹紧上限防止控件被挤成零宽；偏好变化指纹（`sidebarRightPosition` / `fileExplorer.isVisible` / `fileExplorer.width`）触发重排；右置与工作区栏占位时 inset 恒 0，右置几何不变。
+- `Sources/TitlebarAccessoryContainerView.swift`：新增 `passthroughLeadingWidth`，让右移后空出的左侧条带点击穿透到工具栏模式栏。
+- `Sources/ContentView.swift`：左置且工具栏可见时，全屏标题栏控件左边界钉到工具栏右缘（与 bonsplit 标签栏左缘对齐）；标题文本前导留白额外避让控件宽度，避免被浮层覆盖截断；标题栏带内画一条竖向分隔线，明确左列与标题栏/标签栏的边界。
+- 待实机确认：原生标题栏 accessory 右移后的实际窗口坐标与点击穿透；全屏 / minimal 模式；极窄窗口下控件钳位后的视觉。

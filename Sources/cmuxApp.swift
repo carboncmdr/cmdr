@@ -34,6 +34,7 @@ struct cmuxApp: App {
     @State private var keyboardShortcutSettingsObserver = KeyboardShortcutSettingsObserver.shared
     @AppStorage(AppearanceSettings.appearanceModeKey) private var appearanceMode = AppearanceSettings.defaultMode.rawValue
     @AppStorage(TitlebarControlsStyle.storageKey) private var titlebarControlsStyle = TitlebarControlsStyle.defaultRawValue
+    @AppStorage("sidebarRightPosition") private var rightSidebarPositionRaw = RightSidebarPosition.right.rawValue
     @AppStorage(DevBuildBannerDebugSettings.sidebarBannerVisibleKey)
     private var showSidebarDevBuildBanner = DevBuildBannerDebugSettings.defaultShowSidebarBanner
     @AppStorage(SocketControlSettings.appStorageKey) private var socketControlMode = SocketControlSettings.defaultMode.rawValue
@@ -47,6 +48,14 @@ struct cmuxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private var browserToolbarAccessorySpacing: Int {
         BrowserToolbarAccessorySpacingDebugSettings.resolved(browserToolbarAccessorySpacingRaw)
+    }
+
+    /// Mirrors `ContentView`'s resolved placement so the shared sidebar-toggle
+    /// menu item names the panel it actually drives.
+    private var rightSidebarPlacement: RightSidebarPlacement {
+        RightSidebarPlacement(
+            position: RightSidebarPosition(rawValue: rightSidebarPositionRaw) ?? .right
+        )
     }
 
     init() {
@@ -1109,13 +1118,20 @@ struct cmuxApp: App {
         historyCommands
         cloudCommands
         CommandGroup(after: .toolbar) {
-            splitCommandButton(title: String(localized: "menu.view.toggleLeftSidebar", defaultValue: "Toggle Left Sidebar"), shortcut: menuShortcut(for: .toggleSidebar)) {
+            splitCommandButton(
+                title: rightSidebarPlacement.sidebarToggleTarget == .toolSidebar
+                    ? String(localized: "menu.view.toggleToolSidebar", defaultValue: "Toggle Tool Sidebar")
+                    : String(localized: "menu.view.toggleLeftSidebar", defaultValue: "Toggle Left Sidebar"),
+                shortcut: menuShortcut(for: .toggleSidebar)
+            ) {
                 // The AppKit-hosted Settings window has no SwiftUI
                 // SidebarCommands; route the shared command to its split view
                 // whenever it is key.
                 if SettingsWindowPresenter.handleSidebarToggleIfSettingsWindowIsKey(keyWindow: NSApp.keyWindow) { return }
                 if AppDelegate.shared?.toggleSidebarInActiveMainWindow() != true {
-                    sidebarState.toggle()
+                    if rightSidebarPlacement.sidebarToggleTarget == .workspacesSidebar {
+                        sidebarState.toggle()
+                    }
                 }
             }
 

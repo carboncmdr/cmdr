@@ -50,6 +50,20 @@ All notable changes to cmux are documented here.
 - **补充（同日）**：用户要求「现有功能能移到 extension 层就移」，新增 `docs/extensions.md`——盘清现有扩展点（ExtensionKit 侧栏 / custom sidebar / Dock / cmux.json actions / hooks / CLI）、逐功能标注归属（内核保留 / 迁移到 extension / 砍）与迁移顺序；`AGENTS.md` 与 `.pi/APPEND_SYSTEM.md` 同步补上这条规则。
 - **回归检查**：纯文档改动，不动版本号、不触发发版。
 
+### 修复（工具栏左置时顶部条重叠、标题残留与边界不清，Issue #184 / PR #185，2026-12-27）
+
+- **为什么改**：用户实测 r39 左置（工作区栏隐藏）时顶部条混乱：原生标题栏控件从窗口左侧起直接压在工具栏模式栏上；工作区标题被截断残留；标签栏与上方控件/模式栏挤在一起看不出分界；左列与标题栏/标签栏边界不清。
+- **改了什么**：① `UpdateTitlebarAccessory.swift` 新增 `pinnedToolSidebarLeadingInset`：左置且工具栏可见时，把原生标题栏 accessory 的控件内容右移到工具栏右边缘（右置与工作区栏占位时保持 0，右置几何完全不变），并按窗口宽夹紧上限保证控件不被挤成零宽；新增偏好变化指纹（`sidebarRightPosition` / `fileExplorer.isVisible` / `fileExplorer.width`）触发重新布局；② `TitlebarAccessoryContainerView.swift` 增加 `passthroughLeadingWidth`，让被右移控件让出的左侧条带点击穿透到工具栏模式栏；③ `ContentView.swift`：左置时全屏标题栏控件左边界钉到工具栏右缘（与标签栏左缘对齐），标题文本前导留白额外避让控件宽度防止被覆盖截断；标题栏带内左置且工具栏可见时画一条竖向分隔线，作为工具栏模式栏与标题栏控件区的明确边界。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过改动文件；包测试与真编译由 CI `checks` / `unit-tests` / `build-macos` 演进确认。实机确认清单见 `PATCHES.md` P25。
+- **边界**：右置（`right`）模式所有几何不变；最小宽度下优先保留标题栏控件可用宽度（极端窄窗钳位仍可能贴近模式栏，待实机确认）；minimal 模式的顶部控件未纳入本次改动。
+
+### 新增（工具栏左置时取代工作区栏，原工作区栏开关改为控制工具栏，Issue #184 / PR #185，2026-12-27）
+
+- **为什么改**：r39 把工具栏放到左侧后，工作区栏仍并排在更左边、占着一列，用户明确要求「左边栏不需要存在」「原来控制左边栏的按钮改为控制右边栏」（Issue #184）——工具栏左置时直接占住最左一列，原控制工作区栏的开关（标题栏按钮 / 菜单项 / 快捷键 / 命令面板）改为控制这块工具栏。
+- **改了什么**：① `CmuxSettings.RightSidebarPlacement` 新增 `effectiveWorkspacesSidebarVisible(requested:)`（左置恒 `false`、右置原样返回）、`sidebarToggleTarget` 与 `SidebarToggleTarget`（左置 `.toolSidebar`、右置 `.workspacesSidebar`），`panelOrder` 左置且工具栏显示时不再列出 `.workspacesSidebar`；② `ContentView` 引入 `workspacesSidebarVisible`（有效可见性），三条布局分支（标准 HStack / `useWithinWindow` overlay / `retainsDefaultAppKitSidebarWhenHidden`）、宽度扣减、标题栏左右内边距与热区、分界线 `leadingInset`（左置恒 0）、遮挡判定 `isLeftSidebarVisible`、`SidePanelWidthFit` 入参均改用有效可见性；`applySidePanelFit` 在左置时不回写 `sidebarState`，保留用户开关意图以便切回右置时恢复；③ 开关分派：`AppDelegate.toggleSidebarInActiveMainWindow` 在左置时委托现有的 `toggleRightSidebarInActiveMainWindow`，`ContentView` 的标题栏 / 全屏控件 / 命令面板与 `WindowDecorationsController`、最小化模式标题栏控件统一走同一分派；④ 菜单项与命令面板标题跟随位置切换为「Toggle Tool Sidebar / 切换工具栏」（新增 `menu.view.toggleToolSidebar`、`command.toggleToolSidebar.title` 本地化键，en / zh-Hans）。
+- **怎么验证**：`RightSidebarPlacementTests` 新增 3 项（左置区域顺序、有效可见性、开关目标）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 过改动 Swift 文件；`generate-cmux-config-schema.py --check`、`lint-pbxproj-test-wiring.sh`、`check-latency-guardrails.py`、`lint-xcstrings.py`、`localization_defaults.py` 全绿；包测试与真编译由 CI `checks` / `unit-tests` / `build-macos` 负责。真机验收清单见 `PATCHES.md` P25。
+- **边界**：默认 `right` 行为不变；`sidebarState.isVisible` 仍是用户意图，切回右置按原值恢复；左置时不参与 `SidePanelWidthFit` 自适应收起；`cmux sidebar-state` 等只读接口保持原值；「Focus Sidebar」动作未改。
+
 ### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）
 
 - **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmuxTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmuxTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。
