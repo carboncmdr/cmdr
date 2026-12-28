@@ -36,7 +36,11 @@ jobs:
   # job id 与 name 都叫 checks —— main 分支保护的 required status check 就是这个名字。
   checks:
     name: checks
-    runs-on: macos-26
+    # 2026-12-28：不再与 tag 构建（build-macos / unit-tests，runs-on: macos-26）抢同一批 macOS runner——
+    # 抢不到时排队 15 分钟就被取消（Cancelled after 15m，整个 job 一个 step 都没跑），main 与 PR
+    # 反复红叉。PR 门禁只做 swiftc -parse / schema / gitleaks / python，不依赖 Xcode 26 + Metal 工具链，
+    # 用标准 macos-15 runner 足够，把 macos-26 留给需要 Xcode 26 的构建与单测。
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - name: Checkout
