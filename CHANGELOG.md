@@ -4,6 +4,13 @@ All notable changes to cmux are documented here.
 
 ## [Unreleased]
 
+### 变更（工具栏顶部只留 Files 与 Vault 两个 tab，移除「打开为 pane」与关闭按钮，2026-12-28）
+
+- **为什么改**：用户在截图里指定：工具栏（右侧边栏）顶部那排图标只留 **Files** 和 **Vault**，其余全部删掉——包括 Find（放大镜）、Dock、Cloud，以及「打开为 pane」的方形按钮和最右侧关闭按钮（X）。精简后的内核只保留两条最常用的入口，其余能力等 LightCMUX 插件层再做。
+- **改了什么**：① `RightSidebarTabPreferences` 新增 `builtInModeBarModes = [.files, .sessions]`，作为 mode bar 的内置可见集合；`RightSidebarPanelView` 的 `availableModes` / `customizableModes` 都只从集合内取（用户即使把 Find/Dock/Cloud 的隐藏改回来、或通过 CLI 选中它们，也不会再出现在栏里），其他模式的视图代码与 `RightSidebarMode` 枚举保留不动；② `RightSidebarPanelView` 删除 `openAsPaneButton(mode:)` 与最右侧 `closeButton` 及其调用点，连同仅供关闭按钮使用的快捷键提示监视器与偏移常量一起清理；`onOpenAsPane` / `onClose` 两个构造参数仍在（测试与调用点兼容），但 mode bar 不再使用；③ tab 右键菜单只剩 Files / Vault 两项可切显示与隐藏。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过两个改动的 Swift 文件；左置 / 右置两种布局下 mode bar 变窄由现有 `RightSidebarModeBarTabWidths` / `RightSidebarPlacement` 逻辑覆盖，真实编译与 `unit-tests` 由 CI 执行；UI 上应只剩 Files、Vault 两个图标，工具栏右侧不再有方形与 X 按钮。
+- **边界**：① 只改 mode bar 的可见入口与按钮，`RightSidebarMode` 的 Find / Dock / Cloud 内容视图、命令面板、CLI（`right_sidebar`）与快捷键都保留，等后续功能裁剪再整块删；② `cmd+opt+B` 的显示 / 隐藏与工作区栏语义不变；③ 测试文件一律未改。
+
 ### 变更（GitHub 仓库改名 light-cmux，硬编码 URL 同步，2026-12-28）
 
 - **为什么改**：用户 2026-12-28 定：GitHub 仓库 `carboncmdr/cmux` 改名为 **`carboncmdr/light-cmux`**（GitHub 端已完成，旧 URL 由 GitHub 自动 302）。仓库里写死 `carboncmdr/cmux` 的地方（appcast 地址、更新检查、安装脚本、CI 断言、About 面板链接、文档与测试夹具）要跟上，否则断言与实际不一致、以后排查会被旧地址误导。

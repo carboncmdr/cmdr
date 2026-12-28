@@ -87,7 +87,6 @@ struct RightSidebarPanelView: View {
         return AppDelegate.shared?.isRightSidebarFocusResponder(responder, in: window) == true
     }
     @State private var focusShortcutHintMonitor = WindowScopedShortcutHintModifierMonitor(activation: .commandOnly)
-    @State private var closeShortcutHintMonitor = WindowScopedShortcutHintModifierMonitor(activation: .commandOnly)
     @State private var hasMountedRightSidebarContent = false
     @State private var modeBarDrag = RightSidebarModeBarDragController()
     @State private var modeBarWidthReport = RightSidebarModeBarWidthReport()
@@ -95,8 +94,6 @@ struct RightSidebarPanelView: View {
     @Namespace private var modeBarSelectionNamespace
     @State private var keyboardShortcutSettingsObserver = KeyboardShortcutSettingsObserver.shared
     private let alwaysShowShortcutHints = ShortcutHintDebugSettings().alwaysShowHints
-    private let closeShortcutHintXOffset = ShortcutHintDebugSettings.defaultRightSidebarCloseHintX
-    private let closeShortcutHintYOffset = ShortcutHintDebugSettings.defaultRightSidebarCloseHintY
     private let focusShortcutHintXOffset = ShortcutHintDebugSettings.defaultRightSidebarFocusHintX
     private let focusShortcutHintYOffset = ShortcutHintDebugSettings.defaultRightSidebarFocusHintY
     @LiveSetting(\.shortcuts.showModifierHoldHints) private var showModifierHoldHints
@@ -123,11 +120,21 @@ struct RightSidebarPanelView: View {
         )
     }
 
+    /// Feature-available built-in tabs in the user's order. Modes outside the
+    /// built-in set stay out of the bar even when a stored mode reveals one as
+    /// active.
+    private var builtInModeBarModes: [RightSidebarMode] {
+        let featureAvailable = featureAvailableModes
+        return RightSidebarTabPreferences.orderedModes().filter { mode in
+            featureAvailable.contains(mode)
+                && RightSidebarTabPreferences.builtInModeBarModes.contains(mode)
+        }
+    }
+
     /// Feature-available tabs in the user's order, for the customization
     /// context menu: hidden tabs stay listed so they can be re-shown.
     private var customizableModes: [RightSidebarMode] {
-        let featureAvailable = featureAvailableModes
-        return RightSidebarTabPreferences.orderedModes().filter(featureAvailable.contains)
+        builtInModeBarModes
     }
 
     private var availableModes: [RightSidebarMode] {
@@ -135,13 +142,13 @@ struct RightSidebarPanelView: View {
         // which bumps this revision; reading it keeps the bar live when tabs
         // are hidden, shown, or reordered.
         _ = keyboardShortcutSettingsObserver.revision
-        let featureAvailable = featureAvailableModes
+        let featureAvailable = builtInModeBarModes
         let hidden = RightSidebarTabPreferences.hiddenModes()
         // An explicitly selected hidden tab (CLI, palette, notification
         // routing) stays revealed in its own slot while it is active.
         let active = fileExplorerState.mode
-        let modes = RightSidebarTabPreferences.orderedModes().filter { mode in
-            featureAvailable.contains(mode) && (!hidden.contains(mode) || mode == active)
+        let modes = featureAvailable.filter { mode in
+            !hidden.contains(mode) || mode == active
         }
         return modes.isEmpty ? featureAvailable : modes
     }
@@ -157,13 +164,11 @@ struct RightSidebarPanelView: View {
         }
         modeShortcutHintMonitor.start()
         focusShortcutHintMonitor.start()
-        closeShortcutHintMonitor.start()
     }
 
     private func stopShortcutHintMonitors() {
         modeShortcutHintMonitor.stop()
         focusShortcutHintMonitor.stop()
-        closeShortcutHintMonitor.stop()
     }
 
     var body: some View {
@@ -189,7 +194,6 @@ struct RightSidebarPanelView: View {
                 let hintWindow = showModifierHoldHints ? window : nil
                 modeShortcutHintMonitor.setHostWindow(hintWindow)
                 focusShortcutHintMonitor.setHostWindow(hintWindow)
-                closeShortcutHintMonitor.setHostWindow(hintWindow)
             }
             .frame(width: 0, height: 0)
         )
@@ -271,9 +275,6 @@ struct RightSidebarPanelView: View {
                 .background(RightSidebarModeBarDragAnchorView(anchor: modeBarDrag.anchor))
                 .coordinateSpace(.named(RightSidebarModeBarDragController.coordinateSpace))
                 .layoutPriority(1)
-                Spacer(minLength: 0)
-                openAsPaneButton(mode: fileExplorerState.mode)
-                closeButton
             }
         }
         .rightSidebarChromeBar(
@@ -298,7 +299,9 @@ struct RightSidebarPanelView: View {
     /// jump to the Settings card that also reorders them.
     @ViewBuilder
     private var tabCustomizationMenu: some View {
-        let visibleCount = RightSidebarMode.visibleModes().count
+        let visibleCount = builtInModeBarModes
+            .filter { !RightSidebarTabPreferences.isHidden($0) }
+            .count
         ForEach(customizableModes, id: \.self) { mode in
             let isShown = !RightSidebarTabPreferences.isHidden(mode)
             Toggle(isOn: Binding(
@@ -313,99 +316,6 @@ struct RightSidebarPanelView: View {
         Button(String(localized: "rightSidebar.tabs.customize", defaultValue: "Customize Tabs…")) {
             SettingsWindowPresenter.show(navigationTarget: .sidebarAppearance)
         }
-    }
-
-    /// Stays in place in modes that can't open as a pane (Dock, Feed),
-    /// disabled with a tooltip saying why, so the tabs keep the same width
-    /// in every mode and switching doesn't jump their layout.
-    private func openAsPaneButton(mode: RightSidebarMode) -> some View {
-        let canOpen = mode.canOpenAsPane && mode.isAvailable()
-        return Button {
-            onOpenAsPane(mode)
-        } label: {
-            HeaderChromeIconStyle.symbol("rectangle.split.2x1")
-        }
-        .buttonStyle(RightSidebarHeaderIconButtonStyle(iconGeometryKeyPrefix: "rightSidebarHeaderOpenAsPaneIcon"))
-        .frame(
-            width: RightSidebarChromeMetrics.headerControlSize,
-            height: RightSidebarChromeMetrics.headerControlSize
-        )
-        .disabled(!canOpen)
-        .reportRightSidebarChromeNamedGeometryForBonsplitUITest(
-            keyPrefix: "rightSidebarHeaderOpenAsPane",
-            isVisible: true
-        )
-        .rightSidebarHeaderControlAlignment()
-        // Outside `.disabled` so the tooltip still shows on Dock and Feed.
-        .safeHelp(
-            canOpen
-                ? String(localized: "rightSidebar.openAsPane.tooltip", defaultValue: "Open as pane")
-                : String.localizedStringWithFormat(
-                    String(localized: "rightSidebar.openAsPane.unavailableTooltip", defaultValue: "%@ can’t open as a pane"),
-                    mode.label
-                )
-        )
-        .accessibilityLabel(
-            String.localizedStringWithFormat(
-                String(localized: "rightSidebar.openAsPane.accessibilityLabel", defaultValue: "Open %@ as Pane"),
-                mode.label
-            )
-        )
-        .accessibilityIdentifier("RightSidebar.openAsPaneButton")
-        .titlebarInteractiveControl()
-    }
-
-    private var closeButton: some View {
-        let _ = keyboardShortcutSettingsObserver.revision
-        let shortcut = KeyboardShortcutSettings.shortcut(for: .toggleRightSidebar)
-        let showsShortcutHint = ShortcutHintTitlebarPolicy.shouldShow(
-            shortcut: shortcut,
-            alwaysShowShortcutHints: alwaysShowShortcutHints,
-            modifierPressed: closeShortcutHintMonitor.isModifierPressed,
-            modifierHoldHintsEnabled: showModifierHoldHints
-        )
-        return ZStack {
-            Button(action: onClose) {
-                HeaderChromeIconStyle.symbol("xmark")
-            }
-            .buttonStyle(RightSidebarHeaderIconButtonStyle(iconGeometryKeyPrefix: "rightSidebarHeaderCloseIcon"))
-            .frame(
-                width: RightSidebarChromeMetrics.headerControlSize,
-                height: RightSidebarChromeMetrics.headerControlSize
-            )
-            .reportRightSidebarChromeNamedGeometryForBonsplitUITest(
-                keyPrefix: "rightSidebarHeaderClose",
-                isVisible: true
-            )
-            .safeHelp(
-                KeyboardShortcutSettings.Action.toggleRightSidebar.tooltip(
-                    String(localized: "rightSidebar.toggle.tooltip", defaultValue: "Toggle right sidebar")
-                )
-            )
-            .accessibilityLabel(String(localized: "rightSidebar.close.accessibilityLabel", defaultValue: "Close Right Sidebar"))
-            .accessibilityIdentifier("RightSidebar.closeButton")
-        }
-        .frame(
-            width: RightSidebarChromeMetrics.headerControlSize,
-            height: RightSidebarChromeMetrics.headerControlSize
-        )
-        .overlay(alignment: .top) {
-            if showsShortcutHint {
-                ShortcutHintPill(shortcut: shortcut, fontSize: 9, emphasis: 1.05)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .offset(
-                        x: CGFloat(ShortcutHintDebugSettings.clamped(closeShortcutHintXOffset)),
-                        y: CGFloat(ShortcutHintDebugSettings.clamped(closeShortcutHintYOffset))
-                    )
-                    .shortcutHintTransition()
-                    .accessibilityIdentifier("rightSidebarCloseShortcutHint")
-                    .allowsHitTesting(false)
-                    .zIndex(10)
-            }
-        }
-        .rightSidebarHeaderControlAlignment()
-        .shortcutHintVisibilityAnimation(value: showsShortcutHint)
-        .titlebarInteractiveControl()
     }
 
     /// The fade is scoped to the pill. Placing it on the whole panel made
