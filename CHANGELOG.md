@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [Unreleased]
+
+### 变更（标题栏只保留 sidebar 开关按钮，移除铃铛 / 新建下拉 / 前进后退，2026-12-28）
+
+- **为什么改**：用户截图指定：窗口左上角标题栏那一排图标只保留最左边的 sidebar 开关按钮，其余全部删掉——通知铃铛、新建 `+` 及其下拉 `˅`、后退 `←` / 前进 `→`。该按钮在左置布局下继续展开 / 折叠工具栏（右侧栏），不切工作区栏。
+- **改了什么**：① `TitlebarControlsView.controlsGroup` 只渲染 `titlebarControl.toggleSidebar`，删除通知铃铛（含未读徽章与 `NotificationsAnchorView` 挂载）、`TitlebarNewWorkspaceSplitButton`、Focus Back / Focus Forward 两个按钮及其 shortcut hint 展示（`TitlebarShortcutHintActionSlot` 与布局预留宽度不变，只把展示限定为 toggleSidebar，以保持既有布局与测试契约）；② minimal 模式的隐藏点击代理（`MinimalModeSidebarControlActionProxyView`）与窗口级路由的右键菜单 / 动作也收窄为只响应 toggleSidebar，其他槽位无动作；`MinimalModeSidebarControlActionSlot` 枚举与命中区几何保留不动（测试只读约束）；③ 侧栏开关行为保持 #185 的 `sidebarToggleTarget` 语义：左置时调用 `toggleSidebarInActiveMainWindow` → 切换工具栏（right sidebar），右置时切换工作区栏；④ 通知、新建、前进 / 后退的菜单项与快捷键入口保留，只移除标题栏按钮。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过 `UpdateTitlebarAccessory.swift`、`MinimalModeSidebarControls.swift`、`WindowDecorationsController.swift`；现有单元测试（标题栏命中区几何、短提示槽位列表）未改动应保持通过，真实编译与 `unit-tests` 由 CI 执行；视觉检查：标准与 minimal 模式标题栏只显示 sidebar 图标，鼠标悬停不再出现其他四个控件。
+- **边界**：① `MinimalModeSidebarControlActionSlot` 的六个槽位枚举与实际命中带宽未删，以兼容只读测试；这些去掉按钮后的空带不再触发动作、也不弹菜单；② 标题栏快捷键提示仅显示 toggleSidebar；③ 不改快捷键绑定、菜单项、命令面板与 minimal / 全屏的其他几何。
+
 ## [0.65.2.2-r43] - 2026-12-28
 
 ### 变更（工具栏顶部只留 Files 与 Vault 两个 tab，移除「打开为 pane」与关闭按钮，2026-12-28）
