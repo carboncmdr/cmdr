@@ -4,6 +4,44 @@ All notable changes to cmux are documented here.
 
 ## [Unreleased]
 
+### 变更（GitHub 仓库改名 light-cmux，硬编码 URL 同步，2026-12-28）
+
+- **为什么改**：用户 2026-12-28 定：GitHub 仓库 `carboncmdr/cmux` 改名为 **`carboncmdr/light-cmux`**（GitHub 端已完成，旧 URL 由 GitHub 自动 302）。仓库里写死 `carboncmdr/cmux` 的地方（appcast 地址、更新检查、安装脚本、CI 断言、About 面板链接、文档与测试夹具）要跟上，否则断言与实际不一致、以后排查会被旧地址误导。
+- **改了什么**：18 个文件把 `carboncmdr/cmux` 换成 `carboncmdr/light-cmux`——`Resources/Info.plist` 的 `SUFeedURL`、`.github/workflows/build.yml` 的 `EXPECTED_FEED`、`scripts/install-release.sh` 的 `REPO` 与帮助文案、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、`Sources/App/About/AboutPanelView.swift` 的仓库链接、三处包测试与 `cmuxTests/EmptyWindowStateTests.swift` 的 URL 夹具、`README*.md` / `DEVELOPMENT.md` / `SYNC.md` / `PATCHES.md` / `TODO.md` / `.pi/APPEND_SYSTEM.md` 的引用与历史 issue 号前缀。
+- **边界**：**内部标识一律不改**——bundle id 仍 `com.xhqing.cmux`、可执行文件与 CLI 仍叫 `cmux`、配置仍 `~/.config/cmux/`、本地目录仍 `~/Developer/cmux`、tag 与版本号格式不变。已安装的旧版本（r39 等）`SUFeedURL` 仍指旧地址，由 GitHub 302 到新仓库，实测 `releases/latest/download/appcast.xml` 旧地址返回 200。
+- **回归检查**：纯字符串替换，无逻辑改动；`swiftc -parse` 过改动的 Swift、`bash -n` 过改动的 shell、`python3 scripts/generate-cmux-config-schema.py --check` 通过；CI 门禁照常。
+
+### 修复（Release 门禁把 build-macos 认成 missing：`--workflow` 传了界面名而不是文件名，r42 被误跳过，2026-12-27）
+
+- **为什么改**：r42 的 tag 两条 run（`build-macos` success、`unit-tests` success）都绿了，但 `attach-release-asset` 的门禁在查 `build-macos` 时输出 `build-macos=- missing/missing`，于是按「两者都 success 才建 Release」直接跳过，r42 的 Release / 资产都没建。根因：`latest_run` 调 `gh run list --workflow build-macos.yml`，而该 workflow 的**文件名**是 `build.yml`（`build-macos` 只是界面名），GH API 返回 404 workflow not found，被 `|| true` 吃成了 missing。
+- **改了什么**：`.github/workflows/attach-release-asset.yml` 的 `latest_run` 调用改为 workflow 文件名：`build.yml` 与 `unit-tests.yml`（并加注释提醒文件名 ≠ 界面名）。门禁逻辑、并发组、手动 dispatch 路径都不变。
+- **怎么验证**：用 r42 的 tag sha 跑同样的 `gh run list --workflow build.yml / unit-tests.yml --commit <sha> --event push` 过滤，两条都正确解析到 `52160403177|completed|success` 与 `52160402451|completed|success`（修复前 `build-macos.yml` 直接 HTTP 404）。
+- **边界**：只修门禁的 workflow 查询名；不改 attach / 创建 Release 的行为，也不改两条 workflow 自身。
+
+## [0.65.2.2-r42] - 2026-12-27
+
+### 变更（r41 重发：r41 tag 的 unit-tests 卡在 Dock 分界线回归，按递进规则发 r42）
+
+- **为什么改**：r41 的 tag 构建里 `build-macos` 成功、`unit-tests` 失败（`BrowserWindowPortalLifecycleTests.testPortalRebindKeepsDockDividerOwnershipAfterTransientVisibilityClear`，4 条 `XCTAssertNil` 不过），新版 Release 门禁因此没有给 r41 挂资产。按「发版失败不删 / 不改 / 不移动已发布 tag 与 Release，递进一个修订号重发」处理：r41 的 tag 与空 Release 原样保留，发 r42。
+- **改了什么**：本版在 r41 基础上加 #191——把 `BrowserWindowPortal.shouldPassThroughToToolSidebarResizer` 的左置判定从「拿窗口右边缘比」改为「相对非 dock 内容槽位判断」，修好默认右置布局下 Dock 共享分界线不再放行鼠标事件的问题；版本号递进到 `0.65.2.2-r42`，双语 README 安装示例 tag 同步。
+- **怎么验证**：见下方 #191 条目；r42 的 Release 仍不提前建，等 tag 的 `build-macos` 与 `unit-tests` 都 success 后由门禁自动建 Release 并挂 zip / sha256 / appcast.xml。
+- **边界**：① r41 的 tag 与 Release 保持原样，不删除、不改写；② 本版不附带功能变更，只做回归修复与重发；③ 安装到本机 /Applications 仍由用户单独决定。
+
+### 修复（左置工具栏的 hitTest 误判让默认右置 Dock 分界线不再放行，r39 起 unit-tests 红，2026-12-27）
+
+- **为什么改**：r41 的 tag `unit-tests` 报了 `BrowserWindowPortalLifecycleTests.testPortalRebindKeepsDockDividerOwnershipAfterTransientVisibilityClear` 失败（4 条 `XCTAssertNil` 不通过，二次重跑仍失败）。根因是 #176（`sidebar.rightPosition`）给 `WindowBrowserHostView.shouldPassThroughToToolSidebarResizer` 加的左置分支用「`dockMaxX < bounds.maxX - 24`」判断 Dock 是否在左置：默认右置布局只要窗口右侧留下一点尾隙（测试窗口即如此），就被误判成左置，分界线查找改到 Dock 的 `maxX`，而真实共享分界线在 Dock 的 `minX`，于是鼠标事件不再放行给侧栏调宽。
+- **改了什么**：把左置判定改成相对场景判断——只有 Dock 槽的 `maxX` 不晚于非 dock 内容槽的 `minX`（+1pt 容差）时才算左置；没有非 dock 槽时退回原有右置语义。右置路径（`dockDividerX` / `trailingGap`）与命中区完全保持原样。生产代码只改这一处，测试文件未动。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex Sources/BrowserWindowPortal.swift` 通过；真实编译与 `unit-tests` 由 CI 跑，重点看 `BrowserWindowPortalLifecycleTests` 该用例转绿。
+- **边界**：只修「Dock 在左 / 右」的判定口径，不改 `RightSidebarPlacement` 的位置策略、拖拽方向与左置几何；右置布局的事件路由与改前一致。
+
+## [0.65.2.2-r41] - 2026-12-27
+
+### 修复（r40 的 Release 无资产导致应用内更新报 2001：tag 构建未拿到 runner 被取消，重新发版）
+
+- **为什么改**：r40 的 tag 在 2026-12-27 13:27:30Z 建了 Release 后，`build-macos` 与 `unit-tests` 在排队阶段因未分配到 macOS runner 于 15 分钟后被系统取消（13:42:37Z，steps 为空），`attach-release-asset` 两次空跑都没有资产可挂。结果 r40 Release 一直是空资产且已是最新 Release，`releases/latest/download/appcast.xml` 返回 404，应用内更新报 `SUSparkleErrorDomain 2001`。按「发版失败不删 / 不改 / 不移动已发布 tag 与 Release，递进一个修订号重发」处理：r40 原样保留，发 r41。
+- **改了什么**：版本号递进到 `0.65.2.2-r41`，代码内容在 r40 基础上多了两条修复——#181（`RightSidebarPanelView` 测试构造点补 `leadingChromeInset`，修 r39 起 `unit-tests` 编译失败）与 #182（Release 前置门禁）；r41 不再手动提前建 Release，等 tag 的 `build-macos` 与 `unit-tests` **都 success** 后由新版 `attach-release-asset` 自动创建 Release 并挂 zip / sha256 / appcast.xml，避免「Release 已是最新但没有资产」的窗口再次出现。
+- **边界**：① r40 的 tag 与 Release 保持原样，不删除、不改写；② r40 两条 tag run 是在排队阶段因未分配到 GitHub 托管 macOS runner 被系统取消（steps 为空，未编译、未跑测试，与 r39 的 `unit-tests` 编译失败是两回事）；r41 若同样被取消需重跑 tag run 直到拿到 runner；③ 安装到本机 /Applications 仍由用户单独决定。
+
 ### 变更（项目更名 LightCMUX + 内核/插件方向，2026-12-27）
 
 - **为什么改**：用户 2026-12-27 定下项目方向——砍掉上游大部分功能，只留少数必需能力，更名 **LightCMUX**；核心思想改为「极简内核 + Plugin / Extension 生态」，以后新功能尽量通过插件加，不轻易动源码。
@@ -39,6 +77,7 @@ All notable changes to cmux are documented here.
 - **改了什么**：① `.github/workflows/attach-release-asset.yml` 的 `workflow_run` 触发改成 `["build-macos", "unit-tests"]`，解析步骤新增门禁——按同一 tag / `head_sha` 查两个 workflow 各自最新一轮 run，**两边 conclusion 都是 success** 才下载产物并挂 Release；任一 `failure` / `in_progress` / 缺失则跳过并在 workflow 摘要里写明两边的状态与跳过原因。并发组改为按 tag（`attach-release-<tag>`），两条回调串行执行；挂资产本身用 `--clobber` 幂等，先到的回调若发现门禁未满足就跳过，后到的回调完成挂载，不会重复创建。② `workflow_dispatch` 手动路径保留且不检查 `unit-tests`（只用于补挂历史版本 / 排障）。③ `unit-tests.yml` 顶部口径与 `build.yml` 的说明同步改为「测试是 Release 的前置门禁」。
 - **怎么验证**：`python3 -c "import yaml…"` 解析三份 workflow 通过；`bash -n` 过解析步骤的脚本；`jq` 过滤表达式用构造数据单测（同一 tag 多轮取 `databaseId` 最大者、过滤掉其它分支）。真实路径验证：下一个 tag 构建时 build-macos 先结束时该 workflow 应跳过并写明「unit-tests=in_progress」，unit-tests 跑完再触发时两边都 success 才挂资产。
 - **边界**：① 门禁只约束「自动为 tag 建 Release / 挂资产」这条路，手动 `gh release create` 由发版流程自己把关（发版 skill 已加第 6.5 步等两个 workflow 全绿）；② 手动 dispatch 仍可绕过测试补挂历史版本，属有意的排障通道；③ 不改变两条 workflow 各自的构建 / 测试内容与超时。
+
 ## [0.65.2.2-r40] - 2026-12-27
 
 ### 文档（改功能前先查上游，2026-12-27）

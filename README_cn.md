@@ -7,10 +7,10 @@
 <p align="center">LightCMUX（light-cmux）——极简内核 + Plugin / Extension 生态的 macOS 终端，Ghostty 内核、竖排标签页。基于 <a href="https://github.com/manaflow-ai/cmux">cmux</a> 的个人自建版：上游的功能面正在收窄成「小内核 + 插件生态」，新功能尽量以 Plugin / Extension 的形式加入，不轻易改内核源码。</p>
 
 <p align="center">
-  <a href="https://github.com/carboncmdr/cmux/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/cmux?label=%E6%9C%80%E6%96%B0%E7%89%88" alt="最新版" /></a>
+  <a href="https://github.com/carboncmdr/light-cmux/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/light-cmux?label=%E6%9C%80%E6%96%B0%E7%89%88" alt="最新版" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-4c71f2" alt="许可证" /></a>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2014%2B-000000?logo=apple" alt="平台" />
-  <a href="https://github.com/carboncmdr/cmux/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/carboncmdr/cmux/build.yml?label=%E6%9E%84%E5%BB%BA" alt="构建" /></a>
+  <a href="https://github.com/carboncmdr/light-cmux/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/carboncmdr/light-cmux/build.yml?label=%E6%9E%84%E5%BB%BA" alt="构建" /></a>
 </p>
 
 <p align="center">
@@ -54,15 +54,15 @@
 推荐用安装脚本，一条命令完成「下载 → 校验 → 安装 → 去隔离 → 启动」（不需要 clone 本仓库）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmux/main/scripts/install-release.sh -o /tmp/cmux-install.sh
+curl -fsSL https://raw.githubusercontent.com/carboncmdr/light-cmux/main/scripts/install-release.sh -o /tmp/cmux-install.sh
 bash /tmp/cmux-install.sh
 ```
 
-脚本默认装最新版到 `/Applications`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r40` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。
+脚本默认装最新版到 `/Applications`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r42` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。
 
 ### 手工安装（兜底）
 
-从 [最新 Release](https://github.com/carboncmdr/cmux/releases/latest) 下载 zip：
+从 [最新 Release](https://github.com/carboncmdr/light-cmux/releases/latest) 下载 zip：
 
 ```bash
 unzip cmux-<版本>-macos-arm64.zip -d /tmp/cmux-xhqing

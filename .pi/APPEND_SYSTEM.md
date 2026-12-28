@@ -26,7 +26,7 @@
 
 ## 构建
 
-- **CI 优先**：`.github/workflows/build.yml`，手动 `workflow_dispatch` 或推 `v*-r[0-9]*` tag 触发；`gh` 命令一律带 `-R carboncmdr/cmux`（本仓库有两个 remote，可能解析错）。重活不要在本机跑。
+- **CI 优先**：`.github/workflows/build.yml`，手动 `workflow_dispatch` 或推 `v*-r[0-9]*` tag 触发；`gh` 命令一律带 `-R carboncmdr/light-cmux`（本仓库有两个 remote，可能解析错）。重活不要在本机跑。
 - **本机构建只是退路**（约 20 GB 磁盘 + 两小时下载），CI 走不通时才用。
 - **Zig 必须 0.16.0**：不能用 `brew install zig` 的 latest（现在是 0.17.x，`scripts/setup.sh` 会直接报不兼容）；需要时从 ziglang.org 下载固定版本。
 - **架构只编 arm64**：`universal` 是整个 app 编两遍，实测一轮 3.5 小时还没完。
@@ -80,7 +80,7 @@
 - **分支与提交**：`gh api repos/manaflow-ai/cmux/branches --paginate | jq -r '.[].name'`，或 `git -C <仓库> log upstream/main --oneline --grep="<关键词>"`。
 - **有现成实现**：优先参考或移植，并在 PR 与 `PATCHES.md` 里写明来源（上游 issue / PR 号，我们改了什么、为什么不直接用）。不另起一套。
 - **没有现成方案**：照常设计，但把「已查上游（列出查过的关键词与结论：无）」写进 Issue / PR，便于以后复盘，也避免下一个人重复搜。
-- **`gh` 一定要带 `-R`**：本仓库配了 `origin`（carboncmdr/cmux）与 `upstream`（manaflow-ai/cmux）两个 remote，`gh` 不带 `-R` 时会解析到上游——查上游用 `-R manaflow-ai/cmux`，查本仓库用 `-R carboncmdr/cmux`。
+- **`gh` 一定要带 `-R`**：本仓库配了 `origin`（carboncmdr/light-cmux）与 `upstream`（manaflow-ai/cmux）两个 remote，`gh` 不带 `-R` 时会解析到上游——查上游用 `-R manaflow-ai/cmux`，查本仓库用 `-R carboncmdr/light-cmux`。
 
 ## 详细说明
 

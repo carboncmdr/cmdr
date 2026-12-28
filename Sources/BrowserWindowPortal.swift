@@ -823,18 +823,23 @@ final class WindowBrowserHostView: NSView {
         visibleSlots: [WindowBrowserSlotView]
     ) -> Bool {
         let dockSlots = visibleSlots.filter { $0.isRightSidebarDockSlot }
+        let contentSlots = visibleSlots.filter { !$0.isRightSidebarDockSlot }
         // A tool-sidebar dock placed on the leading edge sits left of the
         // content; hand events over at its trailing edge with the leading hit
         // range (the same edge `RightSidebarPlacement` gives the resizer).
+        // Decide that from the content slots' leading edge instead of the
+        // window bounds: a right-placed dock can leave a trailing gap (for
+        // example in a partially laid out window) and must stay on the
+        // trailing path.
         if let dockMaxX = dockSlots.map(\.frame.maxX).max(),
-           dockMaxX < bounds.maxX - Self.minimumVisibleLeadingContentWidth {
+           let contentMinX = contentSlots.map(\.frame.minX).min(),
+           dockMaxX <= contentMinX + Self.sidebarLeadingEdgeEpsilon {
             return SidebarResizeInteraction.Edge.leading
                 .hitRange(dividerX: dockMaxX)
                 .contains(point.x)
         }
         let dockDividerX = dockSlots.map(\.frame.minX).min()
-        let contentRightEdge = visibleSlots
-            .filter { !$0.isRightSidebarDockSlot }
+        let contentRightEdge = contentSlots
             .map(\.frame.maxX)
             .max()
         guard let dividerX = dockDividerX ?? contentRightEdge else { return false }
