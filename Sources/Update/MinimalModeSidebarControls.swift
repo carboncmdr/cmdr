@@ -228,19 +228,7 @@ final class MinimalModeSidebarControlActionView: NSView {
         switch slot {
         case .toggleSidebar:
             CmuxExtensionSidebarSelection.showMenu(anchorView: self, event: event)
-        case .newTab:
-            _ = AppDelegate.shared?.showNewWorkspaceContextMenu(anchorView: self, event: event)
-        case .newWorkspaceMenu:
-            _ = AppDelegate.shared?.showNewWorkspaceContextMenu(
-                anchorView: self,
-                event: event,
-                debugSource: "titlebar.minimalSidebar.newWorkspaceMenu.rightClick"
-            )
-        case .focusHistoryBack:
-            _ = AppDelegate.shared?.showFocusHistoryContextMenu(anchorView: self, event: event, direction: .back)
-        case .focusHistoryForward:
-            _ = AppDelegate.shared?.showFocusHistoryContextMenu(anchorView: self, event: event, direction: .forward)
-        case .showNotifications:
+        default:
             super.rightMouseDown(with: event)
         }
     }

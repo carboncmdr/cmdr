@@ -329,6 +329,7 @@ final class WindowDecorationsController {
         locationInWindow: NSPoint,
         anchorView: NSView? = nil
     ) {
+        guard slot == .toggleSidebar else { return }
         #if DEBUG
         _ = UITestCaptureSink().mutateJSONObjectIfConfigured(envKey: "CMUX_UI_TEST_BONSPLIT_TAB_DRAG_PATH") { payload in
             payload["minimalSidebarWindowMonitorLastAction"] = slot.debugName

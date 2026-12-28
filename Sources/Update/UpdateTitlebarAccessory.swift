@@ -1132,7 +1132,6 @@ struct TitlebarControlsView: View {
     @ViewBuilder
     private func controlsGroup(config: TitlebarControlsStyleConfig, foregroundColor: Color) -> some View {
         let hintLayoutItems = titlebarHintLayoutItems(config: config)
-        let focusHistoryAvailability = focusHistoryNavigationAvailabilitySnapshot
         let content = HStack(spacing: config.spacing) {
             TitlebarControlButton(
                 config: config,
@@ -1151,73 +1150,6 @@ struct TitlebarControlsView: View {
                 sidebarIconLabel(config: config, iconGeometryKeyPrefix: "titlebarControl_toggleSidebarIcon")
             }
             .safeHelp(KeyboardShortcutSettings.Action.toggleSidebar.tooltip(String(localized: "titlebar.sidebar.tooltip", defaultValue: "Show or hide the sidebar")))
-
-            TitlebarControlButton(
-                config: config,
-                foregroundColor: foregroundColor,
-                accessibilityIdentifier: "titlebarControl.showNotifications",
-                accessibilityLabel: String(localized: "titlebar.notifications.accessibilityLabel", defaultValue: "Notifications"),
-                action: {
-                #if DEBUG
-                cmuxDebugLog("titlebar.notifications")
-                #endif
-                onToggleNotifications()
-            }) {
-                ZStack(alignment: .topTrailing) {
-                    iconLabel(
-                        systemName: "bell",
-                        config: config,
-                        foregroundColor: foregroundColor,
-                        iconGeometryKeyPrefix: "titlebarControl_showNotificationsIcon"
-                    )
-
-                    TitlebarNotificationBadge(unreadModel: unreadModel, config: config)
-                }
-                .frame(width: config.buttonSize, height: config.buttonSize)
-            }
-            .background(NotificationsAnchorView { viewModel.notificationsAnchorView = $0 })
-            .safeHelp(KeyboardShortcutSettings.Action.showNotifications.tooltip(String(localized: "titlebar.notifications.tooltip", defaultValue: "Show notifications")))
-
-            TitlebarNewWorkspaceSplitButton(
-                config: config,
-                foregroundColor: foregroundColor,
-                onNewTab: {
-                    #if DEBUG
-                    cmuxDebugLog("titlebar.newTab")
-                    #endif
-                    onNewTab()
-                }
-            )
-
-            TitlebarControlButton(
-                config: config,
-                foregroundColor: foregroundColor,
-                accessibilityIdentifier: "titlebarControl.focusHistoryBack",
-                accessibilityLabel: String(localized: "menu.history.focusBack", defaultValue: "Focus Back"),
-                action: onFocusHistoryBack,
-                isEnabled: focusHistoryAvailability.canNavigateBack,
-                rightClickAction: { anchorView, event in
-                    _ = AppDelegate.shared?.showFocusHistoryContextMenu(anchorView: anchorView, event: event, direction: .back)
-                }
-            ) {
-                iconLabel(systemName: "arrow.left", config: config, foregroundColor: foregroundColor, iconGeometryKeyPrefix: "titlebarControl_focusHistoryBackIcon")
-            }
-            .safeHelp(KeyboardShortcutSettings.Action.focusHistoryBack.tooltip(String(localized: "menu.history.focusBack", defaultValue: "Focus Back")))
-
-            TitlebarControlButton(
-                config: config,
-                foregroundColor: foregroundColor,
-                accessibilityIdentifier: "titlebarControl.focusHistoryForward",
-                accessibilityLabel: String(localized: "menu.history.focusForward", defaultValue: "Focus Forward"),
-                action: onFocusHistoryForward,
-                isEnabled: focusHistoryAvailability.canNavigateForward,
-                rightClickAction: { anchorView, event in
-                    _ = AppDelegate.shared?.showFocusHistoryContextMenu(anchorView: anchorView, event: event, direction: .forward)
-                }
-            ) {
-                iconLabel(systemName: "arrow.right", config: config, foregroundColor: foregroundColor, iconGeometryKeyPrefix: "titlebarControl_focusHistoryForwardIcon")
-            }
-            .safeHelp(KeyboardShortcutSettings.Action.focusHistoryForward.tooltip(String(localized: "menu.history.focusForward", defaultValue: "Focus Forward")))
 
         }
 
@@ -1266,7 +1198,7 @@ struct TitlebarControlsView: View {
 
         var items: [TitlebarHintLayoutItem] = []
         items.reserveCapacity(intervals.count)
-        for item in intervals {
+        for item in intervals where item.action == .toggleSidebar {
             items.append(
                 TitlebarHintLayoutItem(
                     action: item.action,
@@ -1627,27 +1559,8 @@ struct HiddenTitlebarSidebarControlsView: View {
                 switch slot {
                 case .toggleSidebar:
                     onToggleSidebar()
-                case .showNotifications:
-                    onToggleNotifications(anchorView)
-                case .newTab:
-                    onNewTab()
-                case .newWorkspaceMenu:
-                    _ = AppDelegate.shared?.showNewWorkspaceContextMenu(
-                        anchorView: anchorView,
-                        debugSource: "titlebar.minimalSidebar.newWorkspaceMenu"
-                    )
-                case .focusHistoryBack:
-                    let availability = focusHistoryNavigationAvailability(
-                        preferredWindow: hostWindowForFocusHistoryNavigation
-                    )
-                    guard availability.canNavigateBack else { return }
-                    onFocusHistoryBack()
-                case .focusHistoryForward:
-                    let availability = focusHistoryNavigationAvailability(
-                        preferredWindow: hostWindowForFocusHistoryNavigation
-                    )
-                    guard availability.canNavigateForward else { return }
-                    onFocusHistoryForward()
+                default:
+                    break
                 }
             }
             .frame(
