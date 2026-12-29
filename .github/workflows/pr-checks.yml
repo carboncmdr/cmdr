@@ -11,6 +11,18 @@ name: PR Checks
 #
 # 定位：**快、但真的会因为问题变红**。重量级 Release 构建仍然只在 `build-macos`
 # （`.github/workflows/build.yml`，tag / dispatch 触发）里跑。
+#
+# 为什么必过的 `checks` 跑在 Ubuntu runner（当前 ubuntu-24.04，2026-12-29）：
+# 本仓库拿不到 GitHub 托管的 macOS runner——PR #198 / #200 的 `checks` 都是
+# 「排队 15 分钟、0 step、cancelled」，换成 macos-15 也一样，与 tag 构建抢 runner
+# 无关。于是把必须过的那一层拆成「不需要 macOS 的部分」（本 job，跑 ubuntu），
+# 「只能 macOS 的部分」放进非必需、允许失败的 `checks-macos`。
+# GitHub 的 Linux runner 不受这个限制，门禁不再被排队卡死。
+#
+# 为什么钉 ubuntu-24.04 而不是 ubuntu-latest（2026-12-29 实测）：ubuntu-latest 已经
+# 指向 Ubuntu 26.04，`swift-actions/setup-swift@v2` 还不支持这个版本（报
+# 「Version "26.04" of Ubuntu is not supported」），装不上 Swift 工具链就会整个
+# checks 红。24.04 是 setup-swift 支持的稳定标签；等它支持 26.04 再考虑回 latest。
 
 on:
   pull_request:
@@ -34,9 +46,11 @@ env:
 
 jobs:
   # job id 与 name 都叫 checks —— main 分支保护的 required status check 就是这个名字。
+  # 这里只放「不需要 macOS / Xcode」的步骤：纯 Python 脚本、bash 文本检查、
+  # 以及只做语法解析的 `swiftc -parse`（Linux 版 Swift 工具链就够，不需要 Xcode）。
   checks:
     name: checks
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -47,15 +61,6 @@ jobs:
           fetch-depth: 2
           submodules: false
           persist-credentials: false
-
-      # 包层测试需要 vendor/bonsplit：CmuxBrowser / CmuxPanes / CmuxRemoteSession /
-      # CmuxTerminal / CmuxWorkspaces 的 Package.swift 都用 path 依赖指向
-      # ../../../vendor/bonsplit。checkout 为了速度用了 submodules: false，
-      # 缺了它 `check-swift-packages.py` 会直接报路径不存在（改这五个包里任何一个的
-      # PR 都会红，2026-11-18 实测于 PR #111）。ghostty 子模块不需要：它只参与
-      # app target 的 Release 构建，不进包层测试。
-      - name: 初始化包测试需要的子模块
-        run: git submodule update --init --depth 1 vendor/bonsplit
 
       - name: Collect changed files
         run: |
@@ -72,12 +77,21 @@ jobs:
           echo "Changed files: $total"
           head -200 "$out"
 
+      - name: Set up Swift toolchain (for swiftc -parse only)
+        # 只需要一个能解析语法的编译器，不需要 Xcode / AppKit。Ubuntu 上由
+        # setup-swift 装官方 Swift 6 工具链；装不起来时的退路是改用
+        # `swiftlang/swift` 容器跑后面的解析步骤（见 DEVELOPMENT.md 门禁一节）。
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0'
+
       - name: Swift syntax (swiftc -parse)
         run: |
           set -euo pipefail
           # -parse 只做语法解析、不做类型检查，单个文件秒级完成。这是「轻量但真会
           # 失败」的门禁里最划算的一层：语法错、文件截断、非法字符都能抓到。
-          # 类型检查与真实编译由 build-macos 的 Release 构建兜底。
+          # 类型检查与真实编译由 build-macos 的 Release 构建兜底；包层的
+          # `swift test` 在 checks-macos 里跑（需要完整 Xcode）。
           grep -E '\.swift$' "$RUNNER_TEMP/changed.txt" | grep -vE '^(ghostty|vendor)/' > "$RUNNER_TEMP/swift-all.txt" || true
           total=$(wc -l < "$RUNNER_TEMP/swift-all.txt" | tr -d ' ')
           if [ "$total" = "0" ]; then
@@ -108,27 +122,6 @@ jobs:
             echo "::endgroup::"
           done < "$list"
           exit "$status"
-
-      - name: Swift package type check + tests
-        # `swiftc -parse` above only checks syntax. A package-level type error
-        # used to merge green and show up only in the Release build. The
-        # macos-26 runner has full Xcode, so `swift test` works here;
-        # CommandLineTools machines must use --build-only (no Testing module).
-        run: |
-          set -euo pipefail
-          # `reconnectBackoffDiscardsQueuedTerminalInput` drives a real PTY and is
-          # not deterministic on hosted runners; tracked in issue #113.
-          python3 scripts/check-swift-packages.py \
-            --changed-file "$RUNNER_TEMP/changed.txt" \
-            --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
-
-      - name: Markdown editor in-place editing (real page in WKWebView)
-        # 行为门禁：直接在离屏 WKWebView 里跑 Resources/markdown-viewer 的真实页面，
-        # 断言「点击只出现光标、不出现编辑框 / 不漂移 / 只改被编辑的那一块」。
-        # 约 10 秒，不需要 app target 构建，所以放在 PR 门禁里跑。
-        run: |
-          set -euo pipefail
-          swift scripts/tests/test_markdown_editor_inplace.swift
 
       - name: Signing identity resolution (Issue #121)
         # 构建脚本的签名身份解析：ad-hoc 默认值、显式 `-`、空白值、不存在的身份要
@@ -179,7 +172,7 @@ jobs:
           set -euo pipefail
           # 上游自带的检查：cmuxTests/ 下的 Swift 文件必须已经在 project.pbxproj 里
           # 注册，否则它在 Xcode 里被静默忽略——测试永远不跑，却一路绿。
-          # 1.5 秒就能跑完，没有理由不进门禁。
+          # 1.5 秒就能跑完，没有理由不进门禁；纯文本扫描，Linux 上也照跑。
           ./scripts/lint-pbxproj-test-wiring.sh
 
       - name: Secret scan on changed files (gitleaks)
@@ -203,7 +196,19 @@ jobs:
           if [ "$copied" = "0" ]; then
             exit 0
           fi
-          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_darwin_arm64.tar.gz"
+          # gitleaks 的官方二进制按平台分发；runner 换成 ubuntu 后这里跟着换，
+          # 保留 Darwin 分支以防将来把这一步搬回 macOS。
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) gitleaks_asset=linux_x64 ;;
+            Linux-aarch64) gitleaks_asset=linux_arm64 ;;
+            Darwin-arm64) gitleaks_asset=darwin_arm64 ;;
+            Darwin-x86_64) gitleaks_asset=darwin_x64 ;;
+            *)
+              echo "::error::不支持的平台 $(uname -s)-$(uname -m)，找不到对应的 gitleaks 二进制"
+              exit 1
+              ;;
+          esac
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${gitleaks_asset}.tar.gz"
           curl -sSfL "$url" -o "$RUNNER_TEMP/gitleaks.tar.gz"
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" dir "$scan" \
@@ -212,3 +217,67 @@ jobs:
             --no-banner \
             --no-color \
             --verbose
+
+  # 只能跑在 macOS 的部分：SwiftPM 包的 `swift test`（要完整 Xcode 的 Testing 模块）
+  # 与离屏 WKWebView 里的 Markdown 编辑行为测试（要 AppKit / WebKit）。
+  #
+  # **不进分支保护、允许失败**（continue-on-error）：本仓库目前拿不到 GitHub 托管的
+  # macOS runner（排队 15 分钟被取消，见文件头），把这一类检查设成必过等于把门禁重新
+  # 卡死。它们仍然会跑、会红；红了要人看，但不能拦住合并——完整的 macOS 编译与测试
+  # 仍由 build-macos / unit-tests 在 tag 发版链上兜底。
+  checks-macos:
+    name: checks-macos
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          submodules: false
+          persist-credentials: false
+
+      # 包层测试需要 vendor/bonsplit：CmuxBrowser / CmuxPanes / CmuxRemoteSession /
+      # CmuxTerminal / CmuxWorkspaces 的 Package.swift 都用 path 依赖指向
+      # ../../../vendor/bonsplit。checkout 为了速度用了 submodules: false，
+      # 缺了它 `check-swift-packages.py` 会直接报路径不存在（改这五个包里任何一个的
+      # PR 都会红，2026-11-18 实测于 PR #111）。ghostty 子模块不需要：它只参与
+      # app target 的 Release 构建，不进包层测试。
+      - name: 初始化包测试需要的子模块
+        run: git submodule update --init --depth 1 vendor/bonsplit
+
+      - name: Collect changed files
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/changed.txt"
+          if git rev-parse --verify --quiet HEAD^ >/dev/null; then
+            git diff --name-only --diff-filter=ACMR HEAD^ HEAD > "$out"
+            echo "Collecting changes: $(git rev-parse --short HEAD^)..$(git rev-parse --short HEAD)"
+          else
+            echo "No parent commit in the shallow clone; falling back to all tracked files."
+            git ls-files > "$out"
+          fi
+          total=$(wc -l < "$out" | tr -d ' ')
+          echo "Changed files: $total"
+          head -200 "$out"
+
+      - name: Swift package type check + tests
+        # `swiftc -parse`（checks job）只查语法。包层类型错误曾经一路绿合并、最后
+        # 才在 Release 构建里红。完整 Xcode 的 runner 上 `swift test` 可以跑；
+        # CommandLineTools 机器只能用 --build-only（没有 Testing 模块）。
+        run: |
+          set -euo pipefail
+          # `reconnectBackoffDiscardsQueuedTerminalInput` drives a real PTY and is
+          # not deterministic on hosted runners; tracked in issue #113.
+          python3 scripts/check-swift-packages.py \
+            --changed-file "$RUNNER_TEMP/changed.txt" \
+            --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
+
+      - name: Markdown editor in-place editing (real page in WKWebView)
+        # 行为门禁：直接在离屏 WKWebView 里跑 Resources/markdown-viewer 的真实页面，
+        # 断言「点击只出现光标、不出现编辑框 / 不漂移 / 只改被编辑的那一块」。
+        # 约 10 秒，不需要 app target 构建，但依赖 AppKit / WebKit，只能跑在 macOS。
+        run: |
+          set -euo pipefail
+          swift scripts/tests/test_markdown_editor_inplace.swift
