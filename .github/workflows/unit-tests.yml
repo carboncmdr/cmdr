@@ -1,27 +1,22 @@
 name: unit-tests
 
-# cmuxTests 的独立执行通道（carboncmdr/cmux#93）。
+# 手动 / Debug-only 的 cmuxTests 通道（carboncmdr/cmux#93 的原始实现，2026-12-29 起
+# 只供 workflow_dispatch 手动验证，**不再随 tag 触发**）。
 #
-# 为什么不放在 build-macos 里：`cmux-unit` 的 TestAction 是 Debug，与 Release
-# 构建配置不同，共用 derivedData 仍要整套重编（实测 90 分钟量级）；再叠加 XCTest
-# 4112 条（约 20 分钟）与 Swift Testing 那一套（实测 87 分钟以上仍未跑完），整条
-# step 远超 180 分钟。它一旦留在构建 workflow 里，`workflow_run: completed` 就要等到
-# 测试结束才触发，`attach-release-asset` 也就挂不上资产（r22、r23 就是这么空掉的）。
+# 为什么不再随 tag 并行触发：tag push 曾同时启动 build-macos 与 unit-tests 两条
+# workflow，两者都 runs-on: macos-26，而仓库同时只能拿到一台 macOS runner——build
+# 先占住、unit-tests 在队列里等约 15 分钟就被取消（0 step、cancelled），v0.65.2.2-r44 /
+# r45 两个 tag 因此都没能建出 Release。2026-12-29 起 tag 通道的 cmuxTests 已合并进
+# `.github/workflows/build.yml` 的同一个 job（同一台机器先 Release 构建、再跑测试，
+# 只占一个并发槽）；本文件保留为「只跑测试、不构建 Release 产物」的手动排查通道，
+# 里面缓存 / 耗时基线断言由 scripts/tests/test_unit_tests_workflow_cache.py 守护。
 #
-# 拆出来之后：build-macos 与 unit-tests 并行跑，但**两者都 success 之后**
-# `attach-release-asset` 才建 Release / 挂资产（测试是 Release 的前置门禁，
-# 2026-12-27 用户立规：先 build + unit-test 通过再 Release，不能只标红不影响发布）。
-# 任一失败或未完成，Release 不会创建 / 不会挂资产。
+# 触发：仅手动 workflow_dispatch（需要只跑测试验证时用）。
 #
-# 触发：推 tag（与 build-macos 同步启动），或手动 dispatch 在任意分支上验证。
-#
-# 维护提示：本文件里「选择 Xcode / Metal / Zig / Go / setup」几段与 build.yml 的同名
-# 步骤同源，改动任一处时请对照另一处，避免两条流水线跑在不同工具链上。
+# 维护提示：Run cmuxTests / 失败重跑逻辑与 build.yml 里的同名 step 同源，改动任一处
+# 时请对照另一处，避免两处行为漂移。
 
 on:
-  push:
-    tags:
-      - "v*-r[0-9]*"
   workflow_dispatch:
 
 permissions:

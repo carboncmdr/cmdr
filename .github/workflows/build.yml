@@ -75,6 +75,10 @@ jobs:
       # 实测：-jobs 2 构建 75:49，-jobs 4 构建 84:38（3 核 runner 上超过核数反而更慢），
       # 所以默认保持 2。
       CMUX_BUILD_JOBS: ${{ github.event.inputs.jobs || '2' }}
+      # cmuxTests 的 Debug 构建与 Release 构建共用这个 job：让 llbuild 按内容 checksum
+      # 而不是 mtime 判断输入变化（否则跨 runner 恢复的缓存产物与本次 checkout 的源
+      # 文件 mtime 不可复现，整套重编）。理由与实测见 unit-tests.yml 的头注释。
+      XCBUILD_FILE_SYSTEM_MODE: checksum-only
 
     steps:
       - name: Checkout（含子模块）
@@ -569,12 +573,377 @@ jobs:
           path: /tmp/cmux-build
           key: dd-${{ runner.os }}-${{ github.sha }}
 
-      # cmuxTests 不在这里跑：它已拆到 .github/workflows/unit-tests.yml 独立执行
-      # （carboncmdr/cmux#93）。测试的 TestAction 是 Debug 配置，与这里 Release 构建不共用
-      # 产物，整套重编（90 分钟量级）再叠加 XCTest 与 Swift Testing，实测 200 分钟以上。
-      # 拆出后两条 workflow 并行跑，但 `attach-release-asset` 要等**同一 tag 的
-      # build-macos 与本 workflow 都 success** 才建 Release / 挂资产（测试是 Release 的
-      # 前置门禁，2026-12-27 用户立规）；任一失败或未完成都不发。
+      # ---------------------------------------------------------------------
+      # cmuxTests（2026-12-29 起合并进本 job，取代原来独立的 unit-tests workflow）
+      #
+      # 为什么合并：tag push 曾同时启动 build-macos 与 unit-tests 两条 workflow，都是
+      # runs-on: macos-26；仓库同时只能拿到一台 macOS runner，build 先占住、unit-tests
+      # 在队列里等约 15 分钟就被 GitHub 取消（0 step、cancelled）——v0.65.2.2-r44 / r45
+      # 两个 tag 都因此没能建出 Release。合成一个 job 后只占一个并发槽，从根上消除
+      # 「抢 runner 被取消」。
+      #
+      # 顺序：Release 构建 / 打包 / 上传 artifact 与 Release 缓存都已完成，再跑 Debug
+      # 的 cmuxTests。测试仍用独立的 DerivedData（/tmp/cmux-unit-build），不碰 Release
+      # 产物与 Release 缓存。
+      #
+      # 测试是 Release 的前置门禁（2026-12-27 用户立规）：本 job 失败 = 测试失败，
+      # attach-release-asset 会据此拒绝建 Release / 挂资产。
+      # ---------------------------------------------------------------------
+
+      - name: 恢复 Debug 测试缓存（Issue #156）
+        id: unit_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/cmux-unit-build
+          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-
+            unit-dd2-${{ runner.os }}-xcode26-
+
+      - name: 记录恢复后的 Debug 缓存体积（Issue #156）
+        run: |
+          set -euo pipefail
+          {
+            echo "### Debug DerivedData 缓存（恢复后，Issue #156）"
+            echo ""
+            echo "- 缓存命中：'${{ steps.unit_cache.outputs.cache-hit }}'（空 = 未命中）"
+            if [ -d /tmp/cmux-unit-build ]; then
+              du -sh /tmp/cmux-unit-build
+            else
+              echo "- 恢复后没有 /tmp/cmux-unit-build：本轮是冷构建"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 运行 cmuxTests
+        id: unit_tests
+        # 这一 step 失败不直接判红：下一步只重跑失败的用例，用来区分 headless 时序
+        # 噪声与真回归（MUST：不这么做，恢复性判定就没有落点）。
+        continue-on-error: true
+        # 正常全量 20~25 分钟，180 分钟是 7 倍余量；真挂住时在这里快速失败，不必等
+        # job 的 6 小时上限。
+        timeout-minutes: 180
+        run: |
+          set -euo pipefail
+          # headless runner 上「不可信」的分组用 -skip-testing 排除（见 #98 与
+          # DEVELOPMENT.md 9.4）：这些用例要么需要真实窗口服务器 / 键盘事件，
+          # 要么需要登录账号与 Cloud / 模拟器环境。它们在 runner 上会稳定失败，
+          # 红了不代表代码坏了；本机用 scripts/test-all-local.sh 仍会跑全量。
+          SKIP=(
+            cmuxTests/AppDelegateShortcutRoutingTests
+            cmuxTests/WorkspaceManualUnreadTests
+            cmuxTests/BrowserDeveloperToolsVisibilityPersistenceTests
+            cmuxTests/MainWindowCloseConfirmationTests
+            cmuxTests/TabManagerCloseCurrentPanelTests
+            cmuxTests/TabManagerCloseDontAskAgainTests
+            cmuxTests/TabManagerWarnBeforeClosingWorkspaceTests
+            cmuxTests/TabManagerCloseCurrentTabSpamTests
+            cmuxTests/TerminalNotificationDirectInteractionTests
+            cmuxTests/CLINotifyProcessIntegrationRegressionTests
+            cmuxTests/CMUXOpenCommandTests
+            cmuxTests/WorkspacePullRequestSidebarTests
+            cmuxTests/SurfacePaneFactoryFocusTests
+            cmuxTests/SimulatorPanelIntegrationTests
+            cmuxTests/QuitConfirmationAlertPresenterTests
+            cmuxTests/EmptyWindowStateTests
+            cmuxTests/MainWindowCloseTerminationRoutingTests
+            cmuxTests/GhosttyKeyEquivalentRegressionTests
+            cmuxTests/MarkdownPanelTests/testMarkdownRenderAutoLoadsRemoteImagesWhenEnabled
+            # 第二轮（#98 实测 44244882707）：下面 26 个 suite 同样依赖窗口服务器 / 键盘事件 /
+            # 远端 tmux 会话，第一轮漏掉，在 CI 上稳定失败。
+            cmuxTests/RemoteTmuxMirrorCLIObservabilityTests
+            cmuxTests/RemoteTmuxMirrorSplitRoutingTests
+            cmuxTests/RemoteTmuxMirrorCloseDetachTests
+            cmuxTests/RemoteTmuxNewWindowWorkingDirectoryResolutionTests
+            cmuxTests/AppDelegateEqualizeSplitsShortcutTests
+            cmuxTests/AppDelegateSurfaceShortcutRoutingTests
+            cmuxTests/AppDelegateOptionDigitShortcutRoutingTests
+            cmuxTests/AppDelegateRenameShortcutContextTests
+            cmuxTests/WorkspaceCloseTabsContextMenuTests
+            cmuxTests/GlobalSearchShortcutBehaviorTests
+            cmuxTests/GlobalSearchInputOwnershipTests
+            cmuxTests/GlobalSearchShortcutPriorityTests
+            cmuxTests/CanvasShortcutRoutingFeedbackTests
+            cmuxTests/SessionContentWidthSettingsFileStoreTests
+            cmuxTests/TerminalWindowPortalCommittedGeometryTests
+            cmuxTests/TextBoxEscapePassthroughTests
+            cmuxTests/PaneResizeShortcutTests
+            cmuxTests/SidebarEmptyAreaNewWorkspaceActionTests
+            cmuxTests/AgentNotificationRegressionTests
+            cmuxTests/GhosttyWorkspaceActionTests
+            cmuxTests/KeyboardShortcutSettingsObserverTests
+            cmuxTests/MainWindowFocusRestoreTests
+            cmuxTests/CloudSCPIntegrationTests
+            cmuxTests/MobilePanelArtifactResolutionTests
+            cmuxTests/NarrowWindowSidePanelFitTests
+            # 第三轮（#98 实测 44262621179）：下面 11 条是最后一组环境相关失败
+            # （WebKit JS 在 headless 下抛异常、媒体播放器无音频设备、窗口与
+            # 无障碍输入自动化、远端 tmux 焦点与拓扑）。
+            cmuxTests/AccessibilityInsertTextRegressionTests
+            cmuxTests/ReopenLastClosedTests
+            cmuxTests/WorkspaceGroupCycleShortcutTests
+            cmuxTests/WorkspaceGroupNumberedSelectionTests
+            cmuxTests/AppDelegateTerminalTypingShortcutFastPathTests
+            cmuxTests/FilePreviewNativeRefreshStateTests
+            cmuxTests/MarkdownKaTeXTests
+            cmuxTests/RemoteTmuxMirrorFocusPolicyTests
+            cmuxTests/RemoteTmuxMirrorTopTopologyTests
+            cmuxTests/SidebarFileDropFindRoutingTests
+            cmuxTests/SidebarNewLocalWorkspaceTests
+            # 第四轮（#98 实测 44282048095）：XCTest 已 0 失败，只剩这一个 suite——
+            # 侧边栏隐藏/显示时的 AppKit 表格行数、Cloud 行与焦点边界断言。
+            cmuxTests/SidebarHiddenPresentationTests
+            # 第五轮（2026-11-23，run 45157271886）：这条用例靠「presenter 的有界
+            # run-loop 等待期间、50ms Timer 关窗」来制造竞态，headless runner 上该
+            # Timer 不一定在泵里触发（实测直接拿到 .presented）。同一族里还有别的
+            # 窗口展示契约用例，整组都需要真实窗口服务器 / 运行循环时序，交给本机
+            # scripts/test-all-local.sh（有 GUI 会话）跑。
+            cmuxTests/SettingsWindowPresentationContractTests
+            # 第六轮（2026-11-23，run 45181479936）：`remoteManualInputPreservesLiteralAndNamedKeyOrder`
+            # 断言「x → End → y」三条 send-keys 的**到达顺序**；同一轮两次都红，而上一轮
+            # （run 45157271886）它是绿的——输入事件的投递顺序在 headless runner 上不稳定。
+            # 与上面已被排除的 RemoteTmuxMirror* 分组同类，整组交给本机 GUI 会话跑。
+            cmuxTests/RemoteTmuxMirrorPaneInputMappingTests
+          )
+          ARGS=()
+          for suite in "${SKIP[@]}"; do ARGS+=("-skip-testing:${suite}"); done
+          echo "跳过 ${#SKIP[@]} 个 headless 不可信分组"
+          # 别加 `-retry-tests-on-failure -test-iterations 2`：实测（run 45181479936）
+          # 它把**每个**用例都跑两遍（9465→18930 条、测试阶段 1985 秒→4223 秒），
+          # 并没有「只重跑失败的」，也没把 headless 时序噪声变成绿。
+          rm -rf /tmp/cmux-tests.xcresult
+          set +e
+          xcodebuild test \
+            -project cmux.xcodeproj \
+            -scheme cmux-unit \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath /tmp/cmux-unit-build \
+            -only-testing:cmuxTests \
+            -resultBundlePath /tmp/cmux-tests.xcresult \
+            "${ARGS[@]}" 2>&1 | tee /tmp/cmux-tests-raw.log
+          status=${PIPESTATUS[0]}
+          echo "xcodebuild 退出码：${status}"
+          exit "${status}"
+
+      # Issue #156：把「构建 / XCTest / Swift Testing」三段耗时写进 job summary。
+      # 汇总脚本只读日志、不参与判定：它失败不改变测试结论（`if: always()` 也保证
+      # 测试红了照样有基线可看）。
+      - name: 汇总分段耗时（Issue #156）
+        if: always()
+        run: |
+          set -uo pipefail
+          summary=/tmp/cmux-tests-summary.md
+          if [ -s /tmp/cmux-tests-raw.log ]; then
+            if ! python3 scripts/ci/summarize_unit_tests.py --log /tmp/cmux-tests-raw.log --out "${summary}"; then
+              echo "::warning::分段耗时汇总失败（不影响测试结论）"
+              printf '### unit-tests 分段耗时（Issue #156）\n\n- 汇总脚本失败，见本 step 日志。\n' > "${summary}"
+            fi
+          else
+            printf '### unit-tests 分段耗时（Issue #156）\n\n- 未找到 /tmp/cmux-tests-raw.log：测试 step 没跑到 xcodebuild test。\n' > "${summary}"
+          fi
+          cat "${summary}"
+          cat "${summary}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 失败用例二次调用（只重跑失败的用例，区分噪声与回归）
+        # 首轮红时只重跑失败的用例：通过 → headless 时序噪声（绿 + warning，清单进
+        # job summary）；仍失败或选择器选不中 → 真回归（红）。
+        # 提取器：scripts/ci/rerun_failed_unit_tests.py（T13）。
+        if: steps.unit_tests.outcome == 'failure'
+        timeout-minutes: 60
+        run: |
+          set -uo pipefail
+          set +e
+          python3 --version
+          echo "首个 xcresult 目录：$( [ -d /tmp/cmux-tests.xcresult ] && echo present || echo missing )"
+          echo "原始日志大小：$(wc -c < /tmp/cmux-tests-raw.log 2>/dev/null || echo missing)"
+
+          xcresult_json=/tmp/cmux-tests-xcresult.json
+          if [ -d /tmp/cmux-tests.xcresult ]; then
+            if ! xcrun xcresulttool get test-results tests \
+              --path /tmp/cmux-tests.xcresult --format json > "${xcresult_json}" 2>/tmp/xcresult-error.log; then
+              echo "::warning::xcresulttool 解析失败，退回只看日志"
+              head -n 20 /tmp/xcresult-error.log || true
+            fi
+          fi
+
+          # 自检：提取器的 fixture 断言在 runner 的 python3 上也要过。
+          python3 scripts/tests/test_rerun_failed_unit_tests.py > /tmp/rerun-parser-selftest.log 2>&1
+          selftest_status=$?
+          echo "提取器自检退出码：${selftest_status}"
+          tail -n 5 /tmp/rerun-parser-selftest.log || true
+          if [ "${selftest_status}" -ne 0 ]; then
+            echo "::error::提取器的 fixture 断言在这台 runner 上没过（退出码 ${selftest_status}）：按真回归处理。"
+            exit 1
+          fi
+
+          parse_args=(--log /tmp/cmux-tests-raw.log --explain)
+          if [ -s "${xcresult_json}" ]; then
+            parse_args+=(--xcresult-json "${xcresult_json}")
+          fi
+          ids="$(python3 scripts/ci/rerun_failed_unit_tests.py "${parse_args[@]}" 2>/tmp/rerun-parse.log)"
+          parse_status=$?
+          echo "提取器退出码：${parse_status}"
+          cat /tmp/rerun-parse.log || true
+          if [ "${parse_status}" -ne 0 ] || [ -z "${ids}" ]; then
+            echo "::error::首轮失败，但没能提取出失败用例（解析退出码 ${parse_status}）：按真回归处理，不做猜测。"
+            exit 1
+          fi
+
+          selectors=()
+          while IFS= read -r identifier; do
+            [ -n "${identifier}" ] && selectors+=("${identifier}")
+          done <<< "${ids}"
+          printf '%s\n' "${selectors[@]}" > /tmp/cmux-tests-failed.txt
+          echo "首轮失败的用例："
+          printf '  - %s\n' "${selectors[@]}"
+
+          run_selected() {
+            local tag="$1"; shift
+            local -a args=()
+            local identifier
+            for identifier in "$@"; do
+              args+=("-only-testing:${identifier}")
+            done
+            rm -rf "/tmp/cmux-tests-rerun-${tag}.xcresult"
+            echo "::group::二次调用（${tag}）"
+            printf '  - %s\n' "$@"
+            xcodebuild test \
+              -project cmux.xcodeproj \
+              -scheme cmux-unit \
+              -destination 'platform=macOS,arch=arm64' \
+              -derivedDataPath /tmp/cmux-unit-build \
+              -resultBundlePath "/tmp/cmux-tests-rerun-${tag}.xcresult" \
+              "${args[@]}" 2>&1 | tee "/tmp/cmux-tests-rerun-${tag}.log"
+            local status=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            echo "二次调用（${tag}）退出码：${status}"
+            return "${status}"
+          }
+
+          verify_selected() {
+            local tag="$1"; shift
+            local json="/tmp/cmux-tests-rerun-${tag}-xcresult.json"
+            if ! xcrun xcresulttool get test-results tests \
+              --path "/tmp/cmux-tests-rerun-${tag}.xcresult" --format json > "${json}" 2>"/tmp/xcresult-rerun-${tag}-error.log"; then
+              echo "::error::二次调用（${tag}）通过但读不出它的 xcresult，无法确认选择器选中了用例。"
+              head -n 20 "/tmp/xcresult-rerun-${tag}-error.log" || true
+              return 1
+            fi
+            local -a args=(--executed-xcresult-json "${json}")
+            local identifier
+            for identifier in "$@"; do
+              args+=(--select "${identifier}")
+            done
+            python3 scripts/ci/rerun_failed_unit_tests.py "${args[@]}" > /dev/null 2>"/tmp/rerun-guard-${tag}.log"
+            local status=$?
+            echo "选择器校验（${tag}）退出码：${status}"
+            if [ "${status}" -ne 0 ]; then sed 's/^/  /' "/tmp/rerun-guard-${tag}.log"; fi
+            return "${status}"
+          }
+
+          verified=0
+          final=()
+          run_selected exact "${selectors[@]}"
+          exact_status=$?
+          guard_status=99
+          if [ "${exact_status}" -eq 0 ]; then
+            verify_selected exact "${selectors[@]}"
+            guard_status=$?
+            if [ "${guard_status}" -eq 0 ]; then
+              final=("${selectors[@]}")
+              verified=1
+            fi
+          fi
+
+          if [ "${verified}" -ne 1 ]; then
+            echo "::warning::测试级选择器没能确认（重跑退出码 ${exact_status} / 选择器校验 ${guard_status}），退回 suite 级再试。"
+            coarsen_args=(--coarsen-to-suite)
+            for identifier in "${selectors[@]}"; do
+              coarsen_args+=(--select "${identifier}")
+            done
+            suite_list="$(python3 scripts/ci/rerun_failed_unit_tests.py "${coarsen_args[@]}")"
+            coarsen_status=$?
+            suites=()
+            while IFS= read -r suite; do
+              [ -n "${suite}" ] && suites+=("${suite}")
+            done <<< "${suite_list}"
+            if [ "${coarsen_status}" -ne 0 ] || [ "${#suites[@]}" -eq 0 ]; then
+              echo "::error::无法把选择器粗化到 suite（退出码 ${coarsen_status}）：按真回归处理。"
+              exit 1
+            fi
+            run_selected suite "${suites[@]}"
+            suite_status=$?
+            if [ "${suite_status}" -ne 0 ]; then
+              echo "::error::二次调用（suite 级）仍失败（退出码 ${suite_status}）：按真回归处理。"
+              tail -n 120 /tmp/cmux-tests-rerun-suite.log || true
+              exit 1
+            fi
+            verify_selected suite "${suites[@]}"
+            suite_guard=$?
+            if [ "${suite_guard}" -ne 0 ]; then
+              echo "::error::suite 级二次调用通过，但仍有选择器没选中用例：按真回归处理。"
+              exit 1
+            fi
+            final=("${suites[@]}")
+            verified=1
+          fi
+
+          if [ "${verified}" -ne 1 ] || [ "${#final[@]}" -eq 0 ]; then
+            echo "::error::没有任何一次二次调用通过校验：按真回归处理。"
+            exit 1
+          fi
+
+          echo "::warning::首轮失败的用例在二次调用里全部通过：按 headless 时序噪声处理（清单见 job summary）。"
+          {
+            echo "### 首轮失败、重跑通过（时序噪声）"
+            echo ""
+            printf -- '- \`%s\`\n' "${final[@]}"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          exit 0
+
+      - name: 上传测试日志（始终上传）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-log-${{ github.run_number }}
+          path: |
+            /tmp/cmux-tests-raw.log
+            /tmp/cmux-tests-rerun.log
+            /tmp/cmux-tests-failed.txt
+            /tmp/rerun-parse.log
+            /tmp/rerun-parser-selftest.log
+            /tmp/rerun-guard.log
+            /tmp/xcresult-error.log
+            /tmp/xcresult-rerun-error.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 记录保存前的 Debug 缓存体积（Issue #156）
+        id: unit_size
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "### Debug DerivedData 体积（保存到缓存前，Issue #156）"
+            echo ""
+            if [ -d /tmp/cmux-unit-build ]; then
+              du -sh /tmp/cmux-unit-build
+              echo "- GitHub 仓库缓存总量配额 10GB：超过就按上面的数字决定排除哪一块。"
+            else
+              echo "- 没有 /tmp/cmux-unit-build：本轮没有可缓存的产物。"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -d /tmp/cmux-unit-build ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 保存 Debug 测试缓存（Issue #156）
+        if: always() && steps.unit_size.outputs.present == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/cmux-unit-build
+          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
 
       - name: 上传完整构建日志（仅失败时）
         if: failure()
