@@ -79,6 +79,11 @@ jobs:
       # 而不是 mtime 判断输入变化（否则跨 runner 恢复的缓存产物与本次 checkout 的源
       # 文件 mtime 不可复现，整套重编）。理由与实测见 unit-tests.yml 的头注释。
       XCBUILD_FILE_SYSTEM_MODE: checksum-only
+      # 受影响测试选择（tag 构建按「上一个 tag → 本 tag」的 diff 收窄；其它情况跑全量）。
+      # 「选择受影响的测试」step 会把这三个值改写进 $GITHUB_ENV；默认全量是安全兜底。
+      AFFECTED_TEST_MODE: full
+      AFFECTED_TEST_SELECTORS: ''
+      AFFECTED_TEST_PACKAGES: ''
 
     steps:
       - name: Checkout（含子模块）
@@ -590,6 +595,43 @@ jobs:
       # attach-release-asset 会据此拒绝建 Release / 挂资产。
       # ---------------------------------------------------------------------
 
+      # 只跑受影响的测试（2026-12-29，对齐上游 manaflow-ai/cmux 的 "Changed test files" 思路）。
+      # 只在 tag 构建上收窄：拿「上一个 tag → 本 tag」的 diff，改动落在 cmuxTests/<File>.swift
+      # 就只跑该文件声明的 suite，落在 Packages/.../{Sources,Tests} 就只跑对应包的测试；
+      # 其它任何改动（Sources/、工程文件、Package.swift、ghostty/、docs-only、diff 解析失败）
+      # 一律回退全量——选择错了会静默漏掉回归，所以只做能确定的收窄。
+      - name: 选择受影响的测试（仅 tag 构建）
+        id: affected
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -uo pipefail
+          CUR="${GITHUB_REF_NAME}"
+          echo "当前 tag：${CUR}"
+          PREV="$(git ls-remote --tags --refs origin 'refs/tags/v*-r*' \
+            | sed 's#.*refs/tags/##' \
+            | grep -E '^v[0-9].*-r[0-9]+$' \
+            | sort -V \
+            | awk -v cur="${CUR}" '{ if ($0 == cur) { print prev; exit } } { prev = $0 }')"
+          if [ -z "${PREV}" ]; then
+            echo "AFFECTED_TEST_MODE=full" >> "$GITHUB_ENV"
+            echo "AFFECTED_TEST_REASON=no-previous-tag" >> "$GITHUB_ENV"
+            echo "::notice::找不到上一个 tag，跑全量测试。"
+            exit 0
+          fi
+          echo "上一个 tag：${PREV}"
+          if ! git fetch --depth=1 origin "refs/tags/${PREV}:refs/tags/${PREV}"; then
+            echo "AFFECTED_TEST_MODE=full" >> "$GITHUB_ENV"
+            echo "AFFECTED_TEST_REASON=fetch-previous-tag-failed" >> "$GITHUB_ENV"
+            echo "::notice::拉取 ${PREV} 失败，跑全量测试。"
+            exit 0
+          fi
+          git diff --name-only "refs/tags/${PREV}" HEAD > /tmp/affected-changed-files.txt || true
+          echo "--- 上一个 tag 以来改动的文件（前 50 行）---"
+          head -50 /tmp/affected-changed-files.txt || true
+          python3 scripts/ci/select_affected_tests.py \
+            --base "refs/tags/${PREV}" --head HEAD --out "$GITHUB_ENV" \
+            || { echo "AFFECTED_TEST_MODE=full" >> "$GITHUB_ENV"; echo "AFFECTED_TEST_REASON=selector-crashed" >> "$GITHUB_ENV"; }
+
       - name: 恢复 Debug 测试缓存（Issue #156）
         id: unit_cache
         uses: actions/cache/restore@v4
@@ -613,6 +655,21 @@ jobs:
               echo "- 恢复后没有 /tmp/cmux-unit-build：本轮是冷构建"
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 编译测试（build-for-testing，不跑测试）
+        # 一次编出测试 bundle，下面用 test-without-building 跑；失败重跑也只跑不编。
+        # 这是本轮 CI 瘦身第一条：替代原来 `xcodebuild test` 的「编译 + 运行」合并语义，
+        # 让「编译一次、跑多次」成为显式流程（上游 manaflow-ai/cmux 同款做法）。
+        timeout-minutes: 150
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/cmux-tests.xcresult
+          xcodebuild build-for-testing \
+            -project cmux.xcodeproj \
+            -scheme cmux-unit \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath /tmp/cmux-unit-build 2>&1 | tee /tmp/cmux-tests-raw.log
+          echo "build-for-testing 完成（测试 bundle 已就绪）"
 
       - name: 运行 cmuxTests
         id: unit_tests
@@ -704,24 +761,54 @@ jobs:
             # 与上面已被排除的 RemoteTmuxMirror* 分组同类，整组交给本机 GUI 会话跑。
             cmuxTests/RemoteTmuxMirrorPaneInputMappingTests
           )
-          ARGS=()
-          for suite in "${SKIP[@]}"; do ARGS+=("-skip-testing:${suite}"); done
+          SKIP_ARGS=()
+          for suite in "${SKIP[@]}"; do SKIP_ARGS+=("-skip-testing:${suite}"); done
           echo "跳过 ${#SKIP[@]} 个 headless 不可信分组"
-          # 别加 `-retry-tests-on-failure -test-iterations 2`：实测（run 45181479936）
-          # 它把**每个**用例都跑两遍（9465→18930 条、测试阶段 1985 秒→4223 秒），
-          # 并没有「只重跑失败的」，也没把 headless 时序噪声变成绿。
-          rm -rf /tmp/cmux-tests.xcresult
-          set +e
-          xcodebuild test \
-            -project cmux.xcodeproj \
-            -scheme cmux-unit \
-            -destination 'platform=macOS,arch=arm64' \
-            -derivedDataPath /tmp/cmux-unit-build \
-            -only-testing:cmuxTests \
-            -resultBundlePath /tmp/cmux-tests.xcresult \
-            "${ARGS[@]}" 2>&1 | tee /tmp/cmux-tests-raw.log
-          status=${PIPESTATUS[0]}
-          echo "xcodebuild 退出码：${status}"
+
+          # 受影响测试（tag 构建）：包层改动走 SwiftPM 测试；cmuxTests 改动只跑对应 suite；
+          # 其它情况（AFFECTED_TEST_MODE=full）跑全量。默认 -only-testing:cmuxTests。
+          status=0
+          ARGS=(-only-testing:cmuxTests)
+          RUN_APP=1
+          if [ "${AFFECTED_TEST_MODE:-full}" = "selected" ]; then
+            if [ -n "${AFFECTED_TEST_PACKAGES:-}" ]; then
+              echo "受影响包：${AFFECTED_TEST_PACKAGES}"
+              if [ -s /tmp/affected-changed-files.txt ]; then
+                python3 scripts/check-swift-packages.py \
+                  --changed-file /tmp/affected-changed-files.txt \
+                  --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput' \
+                  || status=1
+              else
+                echo "::warning::缺少受影响文件清单，包层测试按失败处理并回退全量 app 测试。"
+                status=1
+              fi
+            fi
+            if [ -n "${AFFECTED_TEST_SELECTORS:-}" ]; then
+              ARGS=()
+              for selector in ${AFFECTED_TEST_SELECTORS}; do ARGS+=("-only-testing:${selector}"); done
+              echo "只跑受影响的 suite：${AFFECTED_TEST_SELECTORS}"
+            elif [ -n "${AFFECTED_TEST_PACKAGES:-}" ] && [ "${status}" = "0" ]; then
+              RUN_APP=0
+            fi
+          fi
+
+          if [ "${RUN_APP}" = "1" ]; then
+            set +e
+            set -o pipefail
+            xcodebuild test-without-building \
+              -project cmux.xcodeproj \
+              -scheme cmux-unit \
+              -destination 'platform=macOS,arch=arm64' \
+              -derivedDataPath /tmp/cmux-unit-build \
+              -resultBundlePath /tmp/cmux-tests.xcresult \
+              "${ARGS[@]}" "${SKIP_ARGS[@]}" 2>&1 | tee -a /tmp/cmux-tests-raw.log
+            app_status=${PIPESTATUS[0]}
+            echo "xcodebuild（test-without-building）退出码：${app_status}"
+            if [ "${app_status}" -ne 0 ]; then status=1; fi
+          else
+            echo "本轮只有包层改动：app 的 cmuxTests 不跑（包测试结果：${status}）"
+          fi
+
           exit "${status}"
 
       # Issue #156：把「构建 / XCTest / Swift Testing」三段耗时写进 job summary。
@@ -806,7 +893,7 @@ jobs:
             rm -rf "/tmp/cmux-tests-rerun-${tag}.xcresult"
             echo "::group::二次调用（${tag}）"
             printf '  - %s\n' "$@"
-            xcodebuild test \
+            xcodebuild test-without-building \
               -project cmux.xcodeproj \
               -scheme cmux-unit \
               -destination 'platform=macOS,arch=arm64' \

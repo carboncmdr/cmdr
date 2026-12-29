@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [未发布] - 2026-12-29
+
+### 改进（CI 瘦身：测试编译一次跑多次、tag 只跑受影响的测试、文档 / CI-only 改动跳过 macOS 重型检查）
+
+- **为什么改**：合并后的单 job 每轮都要重编测试；tag 发版时跑全量 cmuxTests 要几个小时；纯文档 PR 也会占一台 macOS runner 跑包测试与 WKWebView 测试。上游 `manaflow-ai/cmux` 已有同类做法，这里挑三条最划算的落地。
+- **改了什么**：① `build.yml` 把 `xcodebuild test` 拆成 `build-for-testing`（编译一次，日志进 `/tmp/cmux-tests-raw.log`）+ `test-without-building`（跑测试、`-resultBundlePath` 输出 xcresult），失败用例二次调用也改用 `test-without-building`，不再重编；② 新增 `scripts/ci/select_affected_tests.py`，tag 构建按「上一个 tag → 本 tag」的 diff 收窄：改 `cmuxTests/<File>.swift` 只跑该文件声明的 suite、改 `Packages/.../{Sources,Tests}` 只跑对应包的测试，其它情况（Sources/、工程文件、`Package.swift`、`ghostty/`、docs-only、diff 解析失败）一律回退全量；③ `pr-checks.yml` 的 `checks-macos` 增加 docs/CI-only 判定，改动只有 `docs/`、`*.md`、`.github/` 时跳过包测试与 WKWebView 测试（必过的 `checks` 照跑）。
+- **怎么验证**：workflow YAML 解析、`test_unit_tests_workflow_cache.py` 等门禁 Python 测试通过；`select_affected_tests.py` 用临时 git 仓库验证了「测试文件→suite」「包源码→包」「其它→全量」「无效 base→全量」四条路径；下一次 tag 发版观察单个 run 的分段耗时与 Release 资产。
+- **边界**：受影响选择的唯一策略是「能确定才收窄」——解析不出、缺少上一个 tag、拉取失败、`git diff` 失败、空 diff 全部回退全量；`build-macos` 只由 tag / 手动 dispatch 触发，GitHub 的 `paths` 过滤对 tag push 不生效，所以第三条落在 PR 的 `checks-macos` 上。
+
 ## [0.65.2.2-r46] - 2026-12-29
 
 ### 修复（tag 构建与测试合并进同一个 job，消除抢 macOS runner 导致 unit-tests 被取消）
