@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [未发布] - 2026-12-29
+## [0.65.2.2-r47] - 2026-12-29
 
 ### 改进（CI 瘦身：测试编译一次跑多次、tag 只跑受影响的测试、文档 / CI-only 改动跳过 macOS 重型检查）
 
