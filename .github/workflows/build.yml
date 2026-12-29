@@ -372,7 +372,7 @@ jobs:
       - name: 校验产物不含构建机 home 路径
         run: |
           set -euo pipefail
-          # carboncmdr/light-cmux#46：reloads.sh 曾经把 "$HOME/Library/Application Support/cmux/..."
+          # carboncmdr/cmux#46：reloads.sh 曾经把 "$HOME/Library/Application Support/cmux/..."
           # 写进 Info.plist 的 LSEnvironment，CI 上 $HOME=/Users/runner，绝对路径被固化
           # 进产物、装到任何用户机器上都不存在。这里对最终产物再断言一次。
           APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
@@ -383,7 +383,7 @@ jobs:
           set -euo pipefail
           APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
           PLIST="${APP}/Contents/Info.plist"
-          EXPECTED_FEED="https://github.com/carboncmdr/light-cmux/releases/latest/download/appcast.xml"
+          EXPECTED_FEED="https://github.com/carboncmdr/cmux/releases/latest/download/appcast.xml"
           # 本分叉自己的 Sparkle EdDSA 公钥；对应私钥只放在 GitHub secret
           # SPARKLE_PRIVATE_KEY 里（本机备份在 macOS 钥匙串，见 DEVELOPMENT.md 第四节）。
           EXPECTED_SPARKLE_PUBLIC_KEY="rfbvt6jmbne/wfXun8IedZrnp4hR/iRFi9oCPtKsN4Q="
@@ -391,7 +391,7 @@ jobs:
           AUTO="$(/usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "${PLIST}" || true)"
           KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "${PLIST}" || true)"
           BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${PLIST}" || true)"
-          # 对外显示名必须是 LightCMUX；可执行名仍是 cmux（内部标识刻意不改）。
+          # 对外显示名必须是 Cmux；可执行名仍是 cmux（内部标识刻意不改）。
           DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "${PLIST}" || true)"
           BUNDLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "${PLIST}" || true)"
           EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${PLIST}" || true)"
@@ -411,8 +411,8 @@ jobs:
             echo "::error::CFBundleIdentifier=${BID}，应为 com.xhqing.cmux"
             exit 1
           fi
-          if [ "${DISPLAY_NAME}" != "LightCMUX" ] || [ "${BUNDLE_NAME}" != "LightCMUX" ]; then
-            echo "::error::CFBundleDisplayName=${DISPLAY_NAME} / CFBundleName=${BUNDLE_NAME}，都应为 LightCMUX"
+          if [ "${DISPLAY_NAME}" != "Cmux" ] || [ "${BUNDLE_NAME}" != "Cmux" ]; then
+            echo "::error::CFBundleDisplayName=${DISPLAY_NAME} / CFBundleName=${BUNDLE_NAME}，都应为 Cmux"
             exit 1
           fi
           if [ "${EXECUTABLE}" != "cmux" ]; then
@@ -479,20 +479,20 @@ jobs:
           set -euo pipefail
           APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
           VERSION="$(cat VERSION)"
-          # 对外显示名是 LightCMUX：把构建产物复制成 LightCMUX.app 再打包，
+          # 对外显示名是 Cmux：把构建产物复制成 Cmux.app 再打包，
           # 包内可执行仍是 cmux，bundle id 也不变。原路径留给后续校验步骤。
           STAGE_DIR="$(mktemp -d)"
-          STAGED_APP="${STAGE_DIR}/LightCMUX.app"
+          STAGED_APP="${STAGE_DIR}/Cmux.app"
           ditto "${APP}" "${STAGED_APP}"
           codesign --verify --deep --strict "${STAGED_APP}"
           # 产物名带上真实架构（从二进制里读，不猜输入参数）
           BIN="${STAGED_APP}/Contents/MacOS/cmux"
           ARCHS_PRESENT="$(lipo -archs "${BIN}" 2>/dev/null | tr ' ' '-' || echo unknown)"
           echo "app 内的架构：${ARCHS_PRESENT}"
-          OUT="LightCMUX-${VERSION}-macos-${ARCHS_PRESENT}.zip"
+          OUT="cmux-${VERSION}-macos-${ARCHS_PRESENT}.zip"
           ditto -c -k --sequesterRsrc --keepParent "${STAGED_APP}" "${OUT}"
           # 断言 zip 内的顶层目录与包内可执行名都符合预期，避免改名只改到一半。
-          unzip -l "${OUT}" | grep -q 'LightCMUX.app/Contents/MacOS/cmux'
+          unzip -l "${OUT}" | grep -q 'Cmux.app/Contents/MacOS/cmux'
           rm -rf "${STAGE_DIR}"
           ls -lh "${OUT}"
           shasum -a 256 "${OUT}" | tee "${OUT}.sha256"
@@ -520,9 +520,9 @@ jobs:
             echo "::error::SPARKLE_PRIVATE_KEY 对应的公钥（${DERIVED_KEY}）与 app 的 SUPublicEDKey（${EXPECTED_KEY}）不一致"
             exit 1
           fi
-          ZIP="$(find . -maxdepth 1 -name 'LightCMUX-*.zip' -type f -print -quit)"
+          ZIP="$(find . -maxdepth 1 -name 'cmux-*.zip' -type f -print -quit)"
           if [ -z "${ZIP}" ]; then
-            echo "::error::找不到要签名的 LightCMUX-*.zip"
+            echo "::error::找不到要签名的 cmux-*.zip"
             exit 1
           fi
           DOWNLOAD_URL_PREFIX="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/" \
@@ -530,19 +530,19 @@ jobs:
             ./scripts/sparkle_generate_appcast.sh "${ZIP}" "${TAG}" appcast.xml
           # 显示版本用 VERSION 原值（带 -rN），否则更新提示会把 r18 显示成旧基线版本号。
           python3 scripts/ci/set-appcast-version.py appcast.xml "${VERSION}"
-          # 频道标题是产品名：显示名改成 LightCMUX，appcast 的 <title> 也要跟上。
-          python3 scripts/ci/set-appcast-name.py appcast.xml LightCMUX
-          grep -qF '<title>LightCMUX' appcast.xml
+          # 频道标题是产品名：显示名改成 Cmux，appcast 的 <title> 也要跟上。
+          python3 scripts/ci/set-appcast-name.py appcast.xml Cmux
+          grep -qF '<title>Cmux' appcast.xml
           ls -lh appcast.xml
           grep -qF "releases/download/${TAG}/$(basename "${ZIP}")" appcast.xml
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: LightCMUX-xhqing-${{ github.run_number }}-${{ github.event.inputs.arch || 'arm64' }}
+          name: cmux-xhqing-${{ github.run_number }}-${{ github.event.inputs.arch || 'arm64' }}
           path: |
-            LightCMUX-*.zip
-            LightCMUX-*.zip.sha256
+            cmux-*.zip
+            cmux-*.zip.sha256
             appcast.xml
           if-no-files-found: error
           retention-days: 30
@@ -570,7 +570,7 @@ jobs:
           key: dd-${{ runner.os }}-${{ github.sha }}
 
       # cmuxTests 不在这里跑：它已拆到 .github/workflows/unit-tests.yml 独立执行
-      # （carboncmdr/light-cmux#93）。测试的 TestAction 是 Debug 配置，与这里 Release 构建不共用
+      # （carboncmdr/cmux#93）。测试的 TestAction 是 Debug 配置，与这里 Release 构建不共用
       # 产物，整套重编（90 分钟量级）再叠加 XCTest 与 Swift Testing，实测 200 分钟以上。
       # 拆出后两条 workflow 并行跑，但 `attach-release-asset` 要等**同一 tag 的
       # build-macos 与本 workflow 都 success** 才建 Release / 挂资产（测试是 Release 的

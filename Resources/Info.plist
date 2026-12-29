@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>LightCMUX</string>
+	<string>Cmux</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -90,7 +90,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>LightCMUX</string>
+	<string>Cmux</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CMUX_IROH_V2_ENVIRONMENT</key>
@@ -300,7 +300,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/carboncmdr/light-cmux/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/carboncmdr/cmux/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>$(SPARKLE_PUBLIC_KEY)</string>
 	<key>SUScheduledCheckInterval</key>
