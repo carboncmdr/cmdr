@@ -65,7 +65,7 @@ bash /tmp/cmux-install.sh
 ```
 
 By default it installs the latest release as `/Applications/Cmux.app` and asks before replacing
-an existing copy. Useful flags: `--tag v0.65.2.2-r46` pins a version, `--dest <dir>` changes
+an existing copy. Useful flags: `--tag v0.65.2.2-r47` pins a version, `--dest <dir>` changes
 the install location, `--no-launch` skips launching, `--yes` skips the confirmation
 (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in
 an emergency. An old `/Applications/LightCMUX.app` is never deleted automatically; the script
