@@ -58,7 +58,7 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/light-cmux/main/scripts/
 bash /tmp/cmux-install.sh
 ```
 
-脚本默认装最新版到 `/Applications/LightCMUX.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r43` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/cmux.app` 不会自动删除，检测到时会提示你手动清理。
+脚本默认装最新版到 `/Applications/LightCMUX.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r44` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/cmux.app` 不会自动删除，检测到时会提示你手动清理。
 
 ### 手工安装（兜底）
 
