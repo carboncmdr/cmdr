@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [未发布] - 2026-12-29
+## [0.65.2.2-r45] - 2026-12-29
 
 ### 变更（命名口径定稿：对外名称改回 Cmux，别名 LightCMUX；术语统一 Plugin；双语 README 重写）
 
