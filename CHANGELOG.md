@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [未发布] - 2026-12-29
+## [0.65.2.2-r46] - 2026-12-29
 
 ### 修复（tag 构建与测试合并进同一个 job，消除抢 macOS runner 导致 unit-tests 被取消）
 
