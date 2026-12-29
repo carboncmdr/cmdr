@@ -243,6 +243,13 @@ r17 及更早的 app 里装的是**上游的** `SUPublicEDKey`，我们手里没
 - **`unit-tests.yml` 只保留为手动 dispatch 的 Debug-only 通道**（不改缓存与耗时基线断言，`scripts/tests/test_unit_tests_workflow_cache.py` 继续守护）；tag 通道的 `cmuxTests` 以 `build.yml` 为准，两处 `SKIP` 列表与重跑逻辑同源，改动任一处时对照另一处。
 - `cmuxCLITests`（只测 CLI target，不依赖 app）目前仍未接入；如果要接，它才是有可能进 PR 门禁的候选——同样必须先实测耗时。
 
+### 4b. CI 瘦身（2026-12-29）
+
+- **测试编译一次、跑多次**：`build.yml` 的测试阶段拆成 `xcodebuild build-for-testing`（编出测试 bundle，日志写 `/tmp/cmux-tests-raw.log`）与 `xcodebuild test-without-building`（跑测试、输出 xcresult）；失败用例二次调用也走 `test-without-building`，不再重编。整套耗时里 Debug 编译只发生一次。
+- **tag 只跑受影响的测试**：`scripts/ci/select_affected_tests.py` 用「上一个 tag → 本 tag」的 diff 选子集——改 `cmuxTests/<File>.swift` 只跑该文件声明的 suite；改 `Packages/.../{Sources,Tests}` 只跑对应包的 SwiftPM 测试；其它任何改动（`Sources/`、工程文件、`Package.swift`、`ghostty/`、docs-only、diff 解析失败、找不到上一个 tag）一律回退全量。选择逻辑只做「能确定才收窄」，回退是全量。
+- **文档 / CI-only 改动跳过 macOS 重型检查**：`pr-checks.yml` 的 `checks-macos` 先判改动集合，只有 `docs/`、`*.md`、`.github/` 时跳过包测试与 WKWebView 测试；必需的 `checks`（ubuntu）照跑。`build-macos` 只由 tag / 手动 dispatch 触发，GitHub 的 `paths` 过滤对 tag push 不生效，因此这条只作用于 PR 的 macOS job。
+- **回退路径**：任一条选择逻辑异常都退回全量测试；不要为了提高命中率把「无法分类的改动」当受影响子集。
+
 ### 4a. CI 上哪些测试可信（2026-11-18 定稿，Issue #98）
 
 `unit-tests` 全量实测（`44085353974`，182 分钟）：XCTest 4112 条里 **137 失败**，Swift Testing 10029 个 test case 里 **211 issues**。失败几乎全部集中在一类：**需要真实窗口服务器 / 键盘事件 / 登录账号与 Cloud、模拟器环境**的用例。headless runner 上没有这些环境，它们红了不代表代码坏了。

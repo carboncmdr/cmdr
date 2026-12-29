@@ -238,15 +238,6 @@ jobs:
           submodules: false
           persist-credentials: false
 
-      # 包层测试需要 vendor/bonsplit：CmuxBrowser / CmuxPanes / CmuxRemoteSession /
-      # CmuxTerminal / CmuxWorkspaces 的 Package.swift 都用 path 依赖指向
-      # ../../../vendor/bonsplit。checkout 为了速度用了 submodules: false，
-      # 缺了它 `check-swift-packages.py` 会直接报路径不存在（改这五个包里任何一个的
-      # PR 都会红，2026-11-18 实测于 PR #111）。ghostty 子模块不需要：它只参与
-      # app target 的 Release 构建，不进包层测试。
-      - name: 初始化包测试需要的子模块
-        run: git submodule update --init --depth 1 vendor/bonsplit
-
       - name: Collect changed files
         run: |
           set -euo pipefail
@@ -262,7 +253,38 @@ jobs:
           echo "Changed files: $total"
           head -200 "$out"
 
+      # 文档 / CI-only 改动跳过 macOS 重型检查（2026-12-29，对齐上游 risk tier 的最小版）：
+      # 改动只落在 docs/、*.md、.github/ 时不跑 swift package 测试与 WKWebView 行为测试；
+      # 必需的 `checks` job 照常跑（见上面 ubuntu 的 checks）。
+      - name: Decide whether the heavy macOS checks are needed
+        id: scope
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/changed.txt"
+          if [ ! -s "$changed" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          heavy="$(grep -vE '(^docs/|\.md$|^\.github/)' "$changed" || true)"
+          if [ -z "$heavy" ]; then
+            echo "::notice::改动只有文档 / CI 配置，跳过 macOS 重型检查（checks 照跑）。"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 包层测试需要 vendor/bonsplit：CmuxBrowser / CmuxPanes / CmuxRemoteSession /
+      # CmuxTerminal / CmuxWorkspaces 的 Package.swift 都用 path 依赖指向
+      # ../../../vendor/bonsplit。checkout 为了速度用了 submodules: false，
+      # 缺了它 `check-swift-packages.py` 会直接报路径不存在（改这五个包里任何一个的
+      # PR 都会红，2026-11-18 实测于 PR #111）。ghostty 子模块不需要：它只参与
+      # app target 的 Release 构建，不进包层测试。
+      - name: 初始化包测试需要的子模块
+        if: steps.scope.outputs.skip != 'true'
+        run: git submodule update --init --depth 1 vendor/bonsplit
+
       - name: Swift package type check + tests
+        if: steps.scope.outputs.skip != 'true'
         # `swiftc -parse`（checks job）只查语法。包层类型错误曾经一路绿合并、最后
         # 才在 Release 构建里红。完整 Xcode 的 runner 上 `swift test` 可以跑；
         # CommandLineTools 机器只能用 --build-only（没有 Testing 模块）。
@@ -275,6 +297,7 @@ jobs:
             --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
 
       - name: Markdown editor in-place editing (real page in WKWebView)
+        if: steps.scope.outputs.skip != 'true'
         # 行为门禁：直接在离屏 WKWebView 里跑 Resources/markdown-viewer 的真实页面，
         # 断言「点击只出现光标、不出现编辑框 / 不漂移 / 只改被编辑的那一块」。
         # 约 10 秒，不需要 app target 构建，但依赖 AppKit / WebKit，只能跑在 macOS。
