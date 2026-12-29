@@ -12,7 +12,7 @@ enum RightSidebarTabPreferences {
 
     /// The tabs built into the mode bar. `RightSidebarMode` keeps the other
     /// cases (and their content views) for now, but the bar only exposes these
-    /// two until the LightCMUX feature trim removes the rest wholesale.
+    /// two until the Cmux feature trim removes the rest wholesale.
     nonisolated static let builtInModeBarModes: [RightSidebarMode] = [.files, .sessions]
 
     /// Posted after any mutation. Mutations also post

@@ -2,6 +2,19 @@
 
 All notable changes to cmux are documented here.
 
+## [未发布] - 2026-12-29
+
+### 变更（命名口径定稿：对外名称改回 Cmux，别名 LightCMUX；术语统一 Plugin；双语 README 重写）
+
+- **为什么改**：用户 2026-12-29 定稿命名口径——对外品牌名回到 **Cmux**（上游血统），额外保留 **LightCMUX** 作为别名（Light = 轻量化方向，CMUX = 上游血统），仓库名改回 `carboncmdr/cmux`；插件体系术语统一为 **Plugin**（不再用 extension），双语 README 按新口径重写。
+- **改了什么**：
+  - 品牌与产物：`Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmux`；`AboutPanelView.swift` 与 `Localizable.xcstrings` 的 `about.appName` → `Cmux`；`cmuxApp.swift` 与 `Localizable.xcstrings` 的 `menu.app.about` → `About Cmux`（各语言同步）；`reloads.sh` 的默认显示名 → `Cmux`；CI 产物改回 `cmux-<version>-macos-<arch>.zip`、app 包名 `Cmux.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认安装目标改回 `/Applications/Cmux.app`，旧名 `/Applications/LightCMUX.app` 只提醒不自动删。
+  - 仓库地址：`SUFeedURL`、`EXPECTED_FEED`、About 仓库链接、install 脚本、`DEVELOPMENT.md` / `PATCHES.md` / `SYNC.md` / `AGENTS.md` / `.pi/APPEND_SYSTEM.md`、测试夹具里的 `carboncmdr/light-cmux` 全部改回 `carboncmdr/cmux`（旧 fork 归档库名与历史 CHANGELOG 条目原样保留）。
+  - README：`README.md` / `README_cn.md` 双语重写——标题 Cmux、紧接别名说明、定位（上游 fork 修改版、主要自用 + 公开分享、不做商业化、沿用上游暗色 logo）、差异化两点（Light 轻量化 / Everything is Plugin 一切皆插件）、「为什么额外取一个 LightCMUX 的别名：」一节、极简内核（libghostty 终端 + 少数不适合做成插件的简单功能）。
+  - 术语：`docs/extensions.md` 改名 `docs/plugins.md` 并把正文措辞对齐为 Plugin；`AGENTS.md` / `.pi/APPEND_SYSTEM.md` 的引用与措辞同步。
+- **怎么验证**：`python3 scripts/generate-cmux-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/check-latency-guardrails.py`、纯 Python 测试与 PR 门禁 `checks`（ubuntu-24.04）全部通过；`swiftc -parse` 过改动的 Swift 文件。
+- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名 `cmux`、CLI 名、配置路径 `~/.config/cmux/`、`CmuxExtensionKit` 包名等）一律不改；上游 ExtensionKit 相关 SDK 文档里的 extension 指 Apple 的平台概念，不在本次术语改动范围。
+
 ## [0.65.2.2-r44] - 2026-12-28
 
 ### 变更（标题栏只保留 sidebar 开关按钮，移除铃铛 / 新建下拉 / 前进后退，2026-12-28）
