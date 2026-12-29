@@ -2,6 +2,15 @@
 
 All notable changes to cmux are documented here.
 
+## [未发布] - 2026-12-29
+
+### 修复（tag 构建与测试合并进同一个 job，消除抢 macOS runner 导致 unit-tests 被取消）
+
+- **为什么改**：v0.65.2.2-r44 / r45 两个 tag 上 `build-macos` 都 success，但 `unit-tests` 都是 job `cancelled` 且 0 step（run 结论 failure），`attach-release-asset` 因此不挂资产、Release 没建（Latest 仍 r43）。根因：tag push 同时起 `build-macos` 与 `unit-tests`（两者都 `runs-on: macos-26`），仓库同时只能拿到一台 macOS runner——build 先占住且要跑一段，unit-tests 在队列里等超过约 15 分钟就被取消。
+- **改了什么**：① `build.yml` 的 `build` job 末尾接上原 `unit-tests.yml` 的 `cmuxTests` steps（恢复 Debug 缓存 → `运行 cmuxTests` → 汇总分段耗时 → 失败用例二次调用 → 上传测试日志 → 保存 Debug 缓存），使用独立 DerivedData `/tmp/cmux-unit-build`，并开 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`；job `timeout-minutes` 保持 360（GitHub 托管 runner 的单 job 上限）。② `unit-tests.yml` 去掉 tag 触发，只留 `workflow_dispatch` 作为手动 Debug-only 通道（缓存 / 耗时基线断言保持不变）。③ `attach-release-asset.yml` 只由 `build-macos` 的 `workflow_run` 触发，门禁改为「该 run `completed/success` 且合并 job 的『上传产物』step success」；手动 dispatch 补挂路径不变。
+- **怎么验证**：workflow YAML 解析通过；`scripts/tests/test_unit_tests_workflow_cache.py` 等门禁 Python 测试通过；合并进 main 后发下一版（r46），观察单个 `build-macos` run 依次完成 Release 构建与 `cmuxTests`，且 `attach-release-asset` 挂上 zip / sha256 / appcast。
+- **边界**：r44 / r45 的 tag 保留不动（不删、不移动），它们的 Release 不会补建，由 r46 取代；`cmuxCLITests` 仍未接入 CI。
+
 ## [0.65.2.2-r45] - 2026-12-29
 
 ### 变更（命名口径定稿：对外名称改回 Cmux，别名 LightCMUX；术语统一 Plugin；双语 README 重写）

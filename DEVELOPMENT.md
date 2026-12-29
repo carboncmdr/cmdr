@@ -233,13 +233,14 @@ r17 及更早的 app 里装的是**上游的** `SUPublicEDKey`，我们手里没
 - 所以门禁守的是「**几分钟内能跑完、且真会因为问题变红**」这一类检查；**完整的编译 / 类型 / 链接正确性由 `build-macos`（tag 或手动 dispatch 触发）兜底**。也就是说：PR 门禁绿 ≠ 一定能编译过，发版前的 `build-macos` 才是那一层。
 - **大改动的抽样**：Swift 语法检查对超过 `MAX_SWIFT_PARSE`（当前 1500）的清单做等距抽样（覆盖整份清单，不是只看开头），日志里会打一条 `::notice::` 说明。上游同步这类一次改上千文件的 PR 因此不会把门禁拖成十几分钟；这类 PR 的编译正确性同样交给 `build-macos`。
 
-### 4. 测试套件接在哪儿（2026-11-13 落定，2026-11-16 拆为独立 workflow）
+### 4. 测试套件接在哪儿（2026-11-13 落定，2026-12-29 合并进 build job）
 
 - 仓库自带两个测试 target：`cmuxTests`（scheme `cmux-unit`）与 `cmuxCLITests`（scheme `cmux-cli-tests`）。
-- **`cmuxTests` 跑在独立的 `unit-tests.yml`，不进 PR 门禁、也不留在 `build-macos` 里**（Issue #93，2026-11-16 定稿）：它用 `@testable import cmux` 依赖整个 app target，跑一次等于再走一遍完整构建（Debug 配置，约 90 分钟）。实测全量：XCTest 4112 条约 20 分钟、Swift Testing 那套 87 分钟以上仍未跑完，整条 step 200 分钟量级。
-- **为什么必须独立成一个 workflow（而不只是同一 workflow 里的一个 step）**：`attach-release-asset` 由 `workflow_run: completed` 触发。只要测试还留在 build-macos 里，workflow 就要等测试跑完（或超时）才 `completed`，资产也就挂得晚。r24 的实测数据就是证据：构建 82 分钟、打包 + appcast + 上传 54 秒（共 85 分钟产物就绪），但资产要等测试结束才挂上。拆开后 build-macos 约 86 分钟结束、资产立即挂上；测试与它并行跑，失败只标红自己。
-- **挂资产只看「上传产物」step**：`attach-release-asset` 的判据是 build job 的「上传产物」step 结论，不是整个 run 的结论——构建或打包失败时该 step 不存在或 skipped，会明确拒绝；测试红不影响资产（测试不在这个 workflow 里）。
-- **`unit-tests.yml` 的 setup 与 `build.yml` 同源**（Xcode 26 / Metal / Zig 0.16 / Go / `scripts/setup.sh`）：改动任一处时对照另一处，避免两条流水线跑在不同工具链上。
+- **`cmuxTests` 现在跑在 `build.yml` 的同一个 job 里**（2026-12-29 合并，取代原来独立的 `unit-tests.yml` tag 通道）：它用 `@testable import cmux` 依赖整个 app target，跑一次等于再走一遍 Debug 构建（约 90 分钟）；XCTest 4112 条约 20 分钟、Swift Testing 87 分钟以上。顺序是：Release 构建 → 打包 → appcast → 上传产物 / Release 缓存 → 再跑 Debug 的 `cmuxTests`（独立 DerivedData `/tmp/cmux-unit-build`）。
+- **为什么必须合成一个 job**：tag push 曾同时启动 `build-macos` 与 `unit-tests` 两条 workflow，两者都 `runs-on: macos-26`，而仓库同时只能拿到一台 macOS runner——build 先占住、unit-tests 在队列里等约 15 分钟就被取消（0 step、cancelled）。v0.65.2.2-r44 / r45 两个 tag 因此都没能建出 Release。合并后只占一个并发槽，从根上消除「抢 runner 被取消」；job 上限 360 分钟（GitHub 托管 runner 的单 job 上限），构建 + 测试合计约 4~4.5 小时。
+- **测试是 Release 的前置门禁**（2026-12-27 用户立规）：测试失败 = job 失败，`attach-release-asset` 不会建 Release / 挂资产。
+- **`attach-release-asset` 的判据**：该 tag 的 `build-macos` run `completed/success`，且合并 job 的「上传产物」step 结论是 success——前者保证构建与测试都过，后者保证产物真实存在（构建 / 打包失败时该 step 不存在或 skipped，会明确拒绝）。
+- **`unit-tests.yml` 只保留为手动 dispatch 的 Debug-only 通道**（不改缓存与耗时基线断言，`scripts/tests/test_unit_tests_workflow_cache.py` 继续守护）；tag 通道的 `cmuxTests` 以 `build.yml` 为准，两处 `SKIP` 列表与重跑逻辑同源，改动任一处时对照另一处。
 - `cmuxCLITests`（只测 CLI target，不依赖 app）目前仍未接入；如果要接，它才是有可能进 PR 门禁的候选——同样必须先实测耗时。
 
 ### 4a. CI 上哪些测试可信（2026-11-18 定稿，Issue #98）
@@ -250,10 +251,10 @@ r17 及更早的 app 里装的是**上游的** `SUPublicEDKey`，我们手里没
 
 | 层 | 在哪跑 | 范围 |
 | --- | --- | --- |
-| **可信层（CI）** | `unit-tests` | 其余全部：纯逻辑、状态机、包层测试、Markdown 渲染、文件监视等 |
+| **可信层（CI）** | `build-macos` 的 `cmuxTests` step（合并 job） | 其余全部：纯逻辑、状态机、包层测试、Markdown 渲染、文件监视等 |
 | **本机层** | `./scripts/test-all-local.sh` | 全量，含 CI 跳过的 17 个分组 |
 
-CI 跳过的分组用 `-skip-testing:` 写在 `unit-tests.yml` 的 `SKIP` 数组里（不改测试代码、不动 `project.pbxproj`），当前 **56 条**（XCTest 分组 + Swift Testing suite / 单条用例，三轮实测后补全）：
+CI 跳过的分组用 `-skip-testing:` 写在 `build.yml`（手动通道 `unit-tests.yml` 同源）的 `SKIP` 数组里（不改测试代码、不动 `project.pbxproj`），当前 **56 条**（XCTest 分组 + Swift Testing suite / 单条用例，三轮实测后补全）：
 
 - 快捷键路由：`AppDelegateShortcutRoutingTests`
 - 窗口 / 标签页关闭确认：`MainWindowCloseConfirmationTests`、`TabManagerCloseCurrentPanelTests`、`TabManagerCloseDontAskAgainTests`、`TabManagerWarnBeforeClosingWorkspaceTests`、`TabManagerCloseCurrentTabSpamTests`、`MainWindowCloseTerminationRoutingTests`、`QuitConfirmationAlertPresenterTests`、`EmptyWindowStateTests`
