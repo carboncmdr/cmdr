@@ -12,12 +12,17 @@ name: PR Checks
 # 定位：**快、但真的会因为问题变红**。重量级 Release 构建仍然只在 `build-macos`
 # （`.github/workflows/build.yml`，tag / dispatch 触发）里跑。
 #
-# 为什么必过的 `checks` 跑在 ubuntu-latest（2026-12-29，Issue #201）：
+# 为什么必过的 `checks` 跑在 Ubuntu runner（当前 ubuntu-24.04，2026-12-29）：
 # 本仓库拿不到 GitHub 托管的 macOS runner——PR #198 / #200 的 `checks` 都是
 # 「排队 15 分钟、0 step、cancelled」，换成 macos-15 也一样，与 tag 构建抢 runner
 # 无关。于是把必须过的那一层拆成「不需要 macOS 的部分」（本 job，跑 ubuntu），
 # 「只能 macOS 的部分」放进非必需、允许失败的 `checks-macos`。
 # GitHub 的 Linux runner 不受这个限制，门禁不再被排队卡死。
+#
+# 为什么钉 ubuntu-24.04 而不是 ubuntu-latest（2026-12-29 实测）：ubuntu-latest 已经
+# 指向 Ubuntu 26.04，`swift-actions/setup-swift@v2` 还不支持这个版本（报
+# 「Version "26.04" of Ubuntu is not supported」），装不上 Swift 工具链就会整个
+# checks 红。24.04 是 setup-swift 支持的稳定标签；等它支持 26.04 再考虑回 latest。
 
 on:
   pull_request:
@@ -45,7 +50,7 @@ jobs:
   # 以及只做语法解析的 `swiftc -parse`（Linux 版 Swift 工具链就够，不需要 Xcode）。
   checks:
     name: checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout
