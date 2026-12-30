@@ -2,6 +2,19 @@
 
 All notable changes to cmux are documented here.
 
+## [未发布] - 2026-12-30
+
+### 变更（命名定稿：项目名 cmdr / 品牌名 Cmdr；去掉 LightCMUX 别名；双语 README 按新定位重写）
+
+- **为什么改**：用户 2026-12-30 再次定稿口径——产品名 **cmdr**、品牌名 **Cmdr**（此前的 cmux / Cmux / LightCMUX 品牌口径作废）；定位明确为「与 AI Agent 无关的终端产品」，libghostty 终端 + Plugin 提供给人类用的工具。
+- **改了什么**：
+  - 品牌与产物：`Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmdr`；About 面板 `about.appName` 与 `Localizable.xcstrings` 19 种语言 → `Cmdr`；`menu.app.about` → `About Cmdr`；`reloads.sh` 默认显示名 → `Cmdr`；CI 产物 `cmdr-<version>-macos-arm64.zip`、app 包 `Cmdr.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认目标 `/Applications/Cmdr.app`，旧名 `Cmux.app` 与 `LightCMUX.app` 只提醒不自动删。
+  - 仓库 URL：硬编码的 `carboncmdr/cmux` 全部改到 `carboncmdr/cmdr`（`SUFeedURL` / `EXPECTED_FEED` / About 链接 / install 脚本 / 文档 / 测试夹具）；仓库本体改名由用户侧执行。
+  - 双语 README 重写：定位（与 AI Agent 无关的终端产品；核心是 libghostty 终端；不直接用 Ghostty 是因为缺可视化工具）、「为什么不再叫 cmux」（cmux = coding-agent multiplexer）、插件化（Plugin 提供可视化与文本编辑等给人类用的工具，统一用 Plugin，口号 Everything is Plugin）、承诺（不在用户不知情的情况下改变 agent-workflow 或 project）；删掉 LightCMUX 别名相关文案。
+  - `AGENTS.md` / `.pi/APPEND_SYSTEM.md` / `docs/plugins.md` / `DEVELOPMENT.md` 同步新名称与旧安装路径说明。
+- **怎么验证**：配置 schema、pbxproj 测试接线、纯 Python 测试、`swiftc -parse` 改动的 Swift 文件、`plutil` / xcstrings JSON / workflow YAML / `bash -n` 全部通过；合并后发 r48 验证产物为 `Cmdr.app` 与 `cmdr-*.zip`、appcast 指向新仓库。
+- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名与 CLI 名 `cmux`、目录名 `cmux`、配置路径 `~/.config/cmux/`、`CmuxExtensionKit` 包名、`CMUX_*` 环境变量）一律不改；本地目录暂不改名。
+
 ## [0.65.2.2-r47] - 2026-12-29
 
 ### 改进（CI 瘦身：测试编译一次跑多次、tag 只跑受影响的测试、文档 / CI-only 改动跳过 macOS 重型检查）

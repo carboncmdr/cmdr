@@ -1,6 +1,6 @@
 name: unit-tests
 
-# 手动 / Debug-only 的 cmuxTests 通道（carboncmdr/cmux#93 的原始实现，2026-12-29 起
+# 手动 / Debug-only 的 cmuxTests 通道（carboncmdr/cmdr#93 的原始实现，2026-12-29 起
 # 只供 workflow_dispatch 手动验证，**不再随 tag 触发**）。
 #
 # 为什么不再随 tag 并行触发：tag push 曾同时启动 build-macos 与 unit-tests 两条

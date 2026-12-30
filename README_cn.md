@@ -1,16 +1,16 @@
 <h1 align="center">
-  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="Cmux" width="120" />
+  <img src="./Assets.xcassets/AppIconDark.imageset/AppIconDark.png" alt="Cmdr" width="120" />
   <br />
-  Cmux
+  Cmdr
 </h1>
 
-<p align="center">别名 <strong>LightCMUX</strong>（Light = 轻量化方向，CMUX = 上游血统）。</p>
+<p align="center">一个与 AI Agent 无关的终端产品。核心是 libghostty 终端，在其上通过 Plugin 提供可视化工具与文本编辑工具等给人类用的工具。</p>
 
 <p align="center">
-  <a href="https://github.com/carboncmdr/cmux/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/cmux?label=%E6%9C%80%E6%96%B0%E7%89%88" alt="最新版" /></a>
+  <a href="https://github.com/carboncmdr/cmdr/releases/latest"><img src="https://img.shields.io/github/v/release/carboncmdr/cmdr?label=%E6%9C%80%E6%96%B0%E7%89%88" alt="最新版" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-4c71f2" alt="许可证" /></a>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%2014%2B-000000?logo=apple" alt="平台" />
-  <a href="https://github.com/carboncmdr/cmux/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/carboncmdr/cmux/build.yml?label=%E6%9E%84%E5%BB%BA" alt="构建" /></a>
+  <a href="https://github.com/carboncmdr/cmdr/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/carboncmdr/cmdr/build.yml?label=%E6%9E%84%E5%BB%BA" alt="构建" /></a>
 </p>
 
 <p align="center">
@@ -21,58 +21,48 @@
 
 ## 这是什么
 
-Cmux 是上游 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的 fork 修改版：基线固定在上游 release tag **v0.65.2.2**，上面叠加少量自有补丁（清单见 [PATCHES.md](PATCHES.md)）。**主要自用，也公开分享**；不做商业化。Logo 沿用上游的暗色主题图标。
+**Cmdr 是一个与 AI Agent 无关的终端产品**：AI Agent 可以在任意终端里运行，本产品只是众多终端产品之一。
 
-## 为什么额外取一个 LightCMUX 的别名：
+它从上游 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的发布基线 **v0.65.2.2** 起步，做了大量精简与改造（补丁清单见 [PATCHES.md](PATCHES.md)）。
 
-与上游的差异就两点：
+## 为什么不再叫 cmux：
 
-- **Light（轻量化）**：砍掉上游的大部分功能，只留少数必需能力。
-- **Everything is Plugin（一切皆插件）**：极简核心只保留基于 libghostty 的终端，以及少数不适合做成插件的简单功能——pane / split、tabs（工作区容器）、会话恢复、agent 集成接缝、设置与命令行入口、插件宿主与其 API；其余功能全部通过接口以 **Plugin** 实现。
+cmux 是 **coding-agent multiplexer** 的缩写；而本产品本身与 coding-agent 没有直接关系。虽然目的是方便用 TUI 指挥 agent 干活，但本质上与 agent 本身无关——它只是一个终端，AI Agent 可以在任意终端里运行。
 
-口号：**Everything is Plugin / 一切皆插件**。「Light」代表轻量化方向，「CMUX」保留上游血统，所以 Cmux 与 LightCMUX 指的是同一个项目。
+## 核心与插件化
 
-## 仓库结构
+核心是 **libghostty 终端**。不直接用 Ghostty，是因为它没有集成可视化工具（如文本编辑器），用起来不方便。
 
-只保留 macOS app 需要的东西：
+libghostty 终端以外，主要通过 **Plugin** 提供可视化工具与文本编辑工具等**给人类用**的工具。术语统一叫 **Plugin**（不再用 extension）。
 
-| 路径 | 作用 |
-| --- | --- |
-| `Sources/` | app 源码（AppKit / SwiftUI 各 target） |
-| `Packages/macOS/`、`Packages/Shared/` | app 链接的本地 Swift 包 |
-| `Packages/iOS/CmuxMobile*` | Xcode 工程真正依赖的那 6 个 iPhone 包 |
-| `Resources/` | 随包资源（webview、本地化、terminfo 等） |
-| `CLI/` | `cmux` 命令行 target |
-| `docs/` | 项目文档（含插件路线图 [docs/plugins.md](docs/plugins.md)） |
-| `TunnelExtension/`、`Native/`、`vendor/` | 系统扩展、Rust FFI 辅助、第三方依赖 |
-| `cmuxTests/`、`cmuxCLITests/`、`cmuxUITests/`、`cmuxCLITestSupport/` | 测试 target |
-| `scripts/`、`config/`、`schemas/`、`skills/` | 构建脚本、配置骨架、随包 agent 技能 |
-| `ghostty/` | git 子模块：终端内核 |
+口号：**Everything is Plugin / 一切皆插件**。
 
-刻意删掉的：`web/`（官网）、`ios/`（iOS app）、`cmux-tui/`、`webviews/`、`daemon/`、`coderouter/`、`agent-chat/`、`services/`、`workers/`（只留一个辅助程序）、24 个语种的翻译 README，以及上游继承来的 145 个 workflow。剩下的部分全部是 GPL-3.0-or-later —— 采用 BUSL 许可的服务端代码已经随 `web/` 等目录一起删掉了。
+## 承诺
+
+产品本身**不会在用户不知情的情况下对用户的 agent-workflow 或 project 做出任何改变**。
 
 ## 安装
 
 推荐用安装脚本，一条命令完成「下载 → 校验 → 安装 → 去隔离 → 启动」（不需要 clone 本仓库）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmux/main/scripts/install-release.sh -o /tmp/cmux-install.sh
-bash /tmp/cmux-install.sh
+curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmdr/main/scripts/install-release.sh -o /tmp/cmdr-install.sh
+bash /tmp/cmdr-install.sh
 ```
 
-脚本默认装最新版到 `/Applications/Cmux.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r47` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/LightCMUX.app` 不会自动删除，检测到时会提示你手动清理。
+脚本默认装最新版到 `/Applications/Cmdr.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r47` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/Cmux.app`、`/Applications/LightCMUX.app` 不会自动删除，检测到时会提示你手动清理。
 
 ### 手工安装（兜底）
 
-从 [最新 Release](https://github.com/carboncmdr/cmux/releases/latest) 下载 zip：
+从 [最新 Release](https://github.com/carboncmdr/cmdr/releases/latest) 下载 zip：
 
 ```bash
-unzip cmux-<版本>-macos-arm64.zip -d /tmp/Cmux-install
-xattr -dr com.apple.quarantine "/tmp/Cmux-install/Cmux.app"
-cp -R "/tmp/Cmux-install/Cmux.app" /Applications/
+unzip cmdr-<版本>-macos-arm64.zip -d /tmp/Cmdr-install
+xattr -dr com.apple.quarantine "/tmp/Cmdr-install/Cmdr.app"
+cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 ```
 
-这份构建默认是 ad-hoc 签名、没有公证（两种签名方式都没有公证）。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 第十节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmux" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
+这份构建默认是 ad-hoc 签名、没有公证。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 第十节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmdr" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
 
 ## 构建
 
