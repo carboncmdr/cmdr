@@ -256,7 +256,7 @@ spindump -o /tmp/cmux-spindump.txt $(pgrep -f 'cmux.app/Contents/MacOS/cmux' | h
 
 - **上游记录**：采样显示 cmux 138% CPU、1.23 GB RSS，热点是 `beginWorkspaceGitMetadataProbeAttempt` → `initialWorkspaceGitMetadataSnapshot` → `gitIndexSnapshot`；建议四条修复方向（打字期间禁止 / 防抖 Git 刷新、换掉 `String(format:)` 十六进制循环、限制并发探测、休眠隐藏 renderer）；直接修复 PR `#4707` 已关闭未合并。
 - **本仓库证据**（四条建议逐条对上）：
-  1. **打字静默期让路**：`Packages/macOS/CmuxSidebarGit/Sources/CmuxSidebarGit/Service/SidebarGitMetadataService+Probe.swift` 定义 `terminalTypingQuietInterval = 0.65`，`beginWorkspaceGitMetadataProbeAttempt`（107 行）与 `applyWorkspaceGitMetadataSnapshotBatch`（232 行）两处都检查 `host?.terminalTypingIsActive(within:)`：正在打字就把探测推迟（reason `terminalTypingDeferred`），连「打字前已放行、打字中才读完」的快照也压住不发布侧栏状态；`Sources/TabManager+SidebarGitHosting.swift:196` 从 `AppDelegate.lastTypingActivityAt` 算剩余静默时间。这正是 `#4707` 的核心机制。
+  1. **打字静默期让路（瘦身已移除）**：基线原本在 `Packages/macOS/CmuxSidebarGit/Sources/CmuxSidebarGit/Service/SidebarGitMetadataService+Probe.swift` 定义 `terminalTypingQuietInterval = 0.65`，`beginWorkspaceGitMetadataProbeAttempt` 与 `applyWorkspaceGitMetadataSnapshotBatch` 两处都检查 `host?.terminalTypingIsActive(within:)`；`Sources/TabManager+SidebarGitHosting.swift` 从 `AppDelegate.lastTypingActivityAt` 算剩余静默时间。瘦身（#212 删 CmuxSidebarGit、#214 删 TabManager+SidebarGitHosting）后侧栏 Git 元数据探测整体不在树里，这条防护与对应守卫组一起移除。这正是 `#4707` 的核心机制（历史记录）。
   2. **无分配十六进制编码**：`Packages/macOS/CmuxGit/Sources/CmuxGit/Parsing/GitMetadataService+Index.swift:19` 的 `gitIndexHexAlphabet` 在 308 ~ 318 行直接按字节查表写缓冲区，没有 `String(format:)` 循环。
   3. **并发探测限流**：`.../Scheduling/WorkspaceGitMetadataProbeLimiter.swift` 是进程级 `actor` 许可池，`Sources/TabManager.swift:561` 以 `limit: 2` 注入每个窗口的服务，探测任务先 `probeLimiter.acquire()` 才读快照。
   4. **隐藏 renderer / 标题抖动**：CHANGELOG 里 `#5857`（离屏 renderer GPU 内存回收）、`#8998`（隐藏 Ghostty renderer 内存回收）、`#7496` / `#7050`（内存压力时协同回收隐藏 renderer）几条已合并 PR 的条目；`Sources/DockSplitStore.swift` 的 `enqueueTerminalTitleUpdate` 走 `NotificationBurstCoalescer`（`Sources/PanelTitleUpdateCoalescingSettings.swift` 控制延迟），高频标题变化不会每次都唤醒侧栏刷新。
@@ -315,10 +315,10 @@ spindump -o /tmp/cmux-spindump.txt $(pgrep -f 'cmux.app/Contents/MacOS/cmux' | h
 
 | 防护 | 代码位置 | 对应上游条目 |
 | --- | --- | --- |
-| 打字静默期推迟工作区 Git 探测（两处：探测开始前、快照发布前） | `Packages/macOS/CmuxSidebarGit/Sources/CmuxSidebarGit/Service/SidebarGitMetadataService+Probe.swift:10, 107, 232` | #4705 / PR #4707 |
+| ~~打字静默期推迟工作区 Git 探测（两处：探测开始前、快照发布前）~~ 瘦身 #212 / #214 已随侧栏 Git 元数据探测一起删除 | `Packages/macOS/CmuxSidebarGit/...` | #4705 / PR #4707 |
 | 进程级 Git 探测并发限流（`limit: 2`） | `.../Scheduling/WorkspaceGitMetadataProbeLimiter.swift`、`Sources/TabManager.swift:561` | #4705 建议 3 |
 | Git 索引对象 ID 的查表式十六进制编码 | `Packages/macOS/CmuxGit/Sources/CmuxGit/Parsing/GitMetadataService+Index.swift:19, 308` | #4705 建议 2 |
-| 输入时间戳（后台工作判断「正在打字」） | `Sources/SessionAutosaveCoordinator.swift:194`、`Sources/TabManager+SidebarGitHosting.swift:196` | #4705 / 打字静默期机制 |
+| 输入时间戳（后台工作判断「正在打字」） | `Sources/SessionAutosaveCoordinator.swift:194`（`TabManager+SidebarGitHosting` 一侧已随 #214 删除） | #4705 / 打字静默期机制 |
 | 终端标题高频变化合并、spinner 通知抑制 | `Sources/DockSplitStore.swift:1307`、`Sources/PanelTitleUpdateCoalescingSettings.swift` | #6599 / #8084 / PR #5665 顺带项 |
 | 远程终端预测性本地回显（默认开，排除本地 / alternate screen） | `Packages/Shared/CmuxTerminalPrediction/Sources/CmuxTerminalPrediction/TerminalPredictionEngine.swift` 的 `status(at:)`、`TerminalCatalogSection.swift:125` | #13914 / #13967 / #15217、#25089 |
 | TextBox 自动显示 / 聚焦（新建终端）与 Cmd+Shift+A 手动开关 | `TerminalCatalogSection.swift:220, 226`、`Sources/Workspace.swift:5093`、`Sources/Panels/TerminalPanel.swift:277, 286` | #25089 方案 2 的粗粒度版本 |
@@ -363,7 +363,7 @@ spindump -o /tmp/cmux-spindump.txt $(pgrep -f 'cmux.app/Contents/MacOS/cmux' | h
 
 ## 回归防护：守卫脚本
 
-`scripts/check-latency-guardrails.py` 在 PR 门禁 `checks` 里作为一步运行：静态检查上面「证据清单」里的关键守卫是否还在（打字静默期两处判断、Git 探测限流、查表编码、标题合并、预测回显的 alternate-screen 排除、TextBox 设置、shell 集成守卫、输入时间戳、滚动回写导出走有界格式化）。检查前会去掉注释，避免「注释里还写着、代码已经删了」造成假绿。
+`scripts/check-latency-guardrails.py` 在 PR 门禁 `checks` 里作为一步运行：静态检查上面「证据清单」里的关键守卫是否还在（Git 探测限流、查表编码、标题合并、预测回显的 alternate-screen 排除、TextBox 设置、shell 集成守卫、输入时间戳、滚动回写导出走有界格式化；打字静默期那组随瘦身 #212 / #214 删掉侧栏 Git 元数据探测一并移除）。检查前会去掉注释，避免「注释里还写着、代码已经删了」造成假绿。
 
 **它防的是什么**：按 [SYNC.md](SYNC.md) 同步上游新 tag 时，上游可能重构这些路径、把守卫悄悄换掉或删掉；这些防护本身不产生可见功能，回归了不会有人立刻发现，只会在「打字又变卡」时才被察觉。脚本让 PR 直接变红，把回归拦在合并前。
 

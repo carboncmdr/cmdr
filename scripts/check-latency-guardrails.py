@@ -121,15 +121,9 @@ GUARDS: tuple[Guard, ...] = (
         path="Sources/SessionAutosaveCoordinator.swift",
         required=("lastTypingActivityAt = ProcessInfo.processInfo.systemUptime",),
     ),
-    Guard(
-        title="Sidebar Git host exposes the typing quiet window",
-        path="Sources/TabManager+SidebarGitHosting.swift",
-        required=(
-            "func terminalTypingIsActive(within interval: TimeInterval) -> Bool",
-            "func terminalTypingQuietDelay(for interval: TimeInterval) -> TimeInterval",
-            "lastTypingActivityAt",
-        ),
-    ),
+    # 侧栏 Git 宿主这组守卫（terminalTypingIsActive / terminalTypingQuietDelay）已随
+    # 瘦身删除：CmuxSidebarGit（#212）与 Sources/TabManager+SidebarGitHosting.swift（#214）
+    # 都不在树里，侧栏 Git 元数据探测本身也没了，不再有可守卫的机制。
     Guard(
         title="Scrollback checkpoint exports format a bounded tail",
         path="Sources/AppDelegate+SessionScrollbackCheckpoint.swift",
