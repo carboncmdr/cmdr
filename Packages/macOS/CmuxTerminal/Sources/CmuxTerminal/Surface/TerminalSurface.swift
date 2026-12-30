@@ -190,6 +190,10 @@ public final class TerminalSurface: Identifiable, ObservableObject {
     /// The tmux bootstrap command captured for respawn, if any.
     public let tmuxStartCommand: String?
 
+    /// Whether this surface is being restored from persisted state rather than
+    /// freshly created (exposed to plugin spawn hooks for attach-vs-create).
+    public let isSessionRestore: Bool
+
     /// Startup text retained until the shell reports readiness.
     public let initialInput: String?
     var nextRuntimeInitialInput: String?
@@ -655,6 +659,7 @@ public final class TerminalSurface: Identifiable, ObservableObject {
         portOrdinal: Int = 0,
         initialCommand: String? = nil,
         tmuxStartCommand: String? = nil,
+        isSessionRestore: Bool = false,
         initialInput: String? = nil,
         initialEnvironmentOverrides: [String: String] = [:],
         additionalEnvironment: [String: String] = [:],
@@ -693,6 +698,7 @@ public final class TerminalSurface: Identifiable, ObservableObject {
         }
         let trimmedTmuxStartCommand = tmuxStartCommand?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.tmuxStartCommand = (trimmedTmuxStartCommand?.isEmpty == false) ? trimmedTmuxStartCommand : nil
+        self.isSessionRestore = isSessionRestore
         let trimmedInput = initialInput?.isEmpty == false ? initialInput : nil
         self.initialInput = trimmedInput
         self.initialEnvironmentOverrides = Self.mergedNormalizedEnvironment(base: [:], overrides: initialEnvironmentOverrides)

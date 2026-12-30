@@ -53,7 +53,7 @@ extension TerminalSurface {
                 Task { @MainActor in
                     callbackTarget.surface?.rendererFrameDidFail(token: token, status: status)
                 }
-            },
+            }
         ))
         surfaceConfig.userdata = callbackContext.toOpaque()
         surfaceConfig.renderer_event_cb = terminalRendererEventCallback
@@ -319,7 +319,29 @@ extension TerminalSurface {
                 environment: env,
                 managedShellReportsPromptReadiness: managedShellPlan.reportsPromptReadiness
             )
-        let createdSurface = withOptionalCString(resolvedCommand) { cCommand in
+        // Plugin spawn hook: core only asks the registry, which owns no plugin
+        // details. Providers may replace the resolved shell command (e.g. wrap
+        // it in tmux). Prompt-readiness gating above stays based on the
+        // unwrapped command so startup input admission is unchanged.
+        let hasExplicitLaunchCommand = configuredInitialCommand != nil
+            || tmuxStartCommand != nil
+            || !(baseConfig.command?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            || engine.hasUserGhosttyCommand
+        let spawnContext = CmuxTerminalSpawnContext(
+            workspaceId: tabId,
+            surfaceId: id,
+            isRestore: isSessionRestore,
+            hasExplicitCommand: hasExplicitLaunchCommand,
+            isRemoteTerminal: isRemoteTerminal
+        )
+        let commandForSurface = resolvedCommand.flatMap { command in
+            CmuxPluginHost.shared.wrapTerminalCommand(
+                cwd: resolvedWorkingDirectory,
+                command: command,
+                context: spawnContext
+            )
+        } ?? resolvedCommand
+        let createdSurface = withOptionalCString(commandForSurface) { cCommand in
             surfaceConfig.command = cCommand
             return withOptionalCString(resolvedWorkingDirectory) { cWorkingDir in
                 surfaceConfig.working_directory = cWorkingDir

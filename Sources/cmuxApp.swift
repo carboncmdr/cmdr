@@ -1,5 +1,6 @@
 import CmuxCloud
 import CmuxComputerUse
+import CmuxExtensionKit
 import AppKit
 import CmuxAppKitSupportUI
 import CmuxFoundation
@@ -59,6 +60,7 @@ struct cmuxApp: App {
     }
 
     init() {
+        CmuxBuiltinPlugins.register()
         // Gather settings package dependencies once. The runtime itself
         // is assigned after the saved language override below, because
         // it owns localized search-index text for the process lifetime.

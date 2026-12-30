@@ -56,6 +56,8 @@ public struct SettingCatalog: SettingCatalogSection {
     public let account = AccountCatalogSection()
     /// Appearance and scene options for Sleepy Mode.
     public let sleepyMode = SleepyModeCatalogSection()
+    /// Settings for the first-party tmux terminal plugin (`tmux.*`).
+    public let tmux = TmuxCatalogSection()
 
     public init() {}
 }
