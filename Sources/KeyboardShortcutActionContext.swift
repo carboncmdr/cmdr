@@ -1,5 +1,5 @@
-import CmuxCommandPalette
-import CmuxSettings
+import CmdrCommandPalette
+import CmdrSettings
 
 extension KeyboardShortcutSettings.Action {
     var allowsBareFirstStroke: Bool {

@@ -1,4 +1,4 @@
-import CmuxSettings
+import CmdrSettings
 
 /// Bridges the app target's legacy shortcut representation into the shared
 /// action-owned persistence policy.
@@ -6,12 +6,12 @@ extension KeyboardShortcutSettings.Action {
     func shortcutBindingPolicyRejection(
         for shortcut: StoredShortcut
     ) -> KeyboardShortcutSettings.ShortcutRecordingRejection? {
-        guard let settingsAction = CmuxSettings.ShortcutAction(rawValue: rawValue) else {
+        guard let settingsAction = CmdrSettings.ShortcutAction(rawValue: rawValue) else {
             return nil
         }
 
         switch settingsAction.shortcutBindingPolicyResult(
-            for: shortcut.cmuxSettingsStoredShortcut
+            for: shortcut.cmdrSettingsStoredShortcut
         ) {
         case .accepted:
             return nil
@@ -43,26 +43,26 @@ extension KeyboardShortcutSettings {
             return nil
         }
 
-        guard let settingsAction = CmuxSettings.ShortcutAction(rawValue: action.rawValue) else {
+        guard let settingsAction = CmdrSettings.ShortcutAction(rawValue: action.rawValue) else {
             return nil
         }
 
         return settingsAction.effectivePersistedShortcut(
-            candidate?.cmuxSettingsStoredShortcut,
-            defaultShortcut: action.defaultShortcut.cmuxSettingsStoredShortcut,
+            candidate?.cmdrSettingsStoredShortcut,
+            defaultShortcut: action.defaultShortcut.cmdrSettingsStoredShortcut,
             normalizing: { shortcut in
                 normalizedExecutableShortcut(
-                    StoredShortcut(cmuxSettingsStoredShortcut: shortcut),
+                    StoredShortcut(cmdrSettingsStoredShortcut: shortcut),
                     for: action
-                )?.cmuxSettingsStoredShortcut
+                )?.cmdrSettingsStoredShortcut
             },
             conflictsWithReservedShortcut: { shortcut in
                 conflictsWithConfiguredSystemWideHotkey(
-                    StoredShortcut(cmuxSettingsStoredShortcut: shortcut),
+                    StoredShortcut(cmdrSettingsStoredShortcut: shortcut),
                     action: action
                 )
             }
-        ).map(StoredShortcut.init(cmuxSettingsStoredShortcut:))
+        ).map(StoredShortcut.init(cmdrSettingsStoredShortcut:))
     }
 
     private static func normalizedExecutableShortcut(
@@ -122,23 +122,23 @@ extension SystemWideHotkeySettings {
 }
 
 extension StoredShortcut {
-    init(cmuxSettingsStoredShortcut shortcut: CmuxSettings.StoredShortcut) {
+    init(cmdrSettingsStoredShortcut shortcut: CmdrSettings.StoredShortcut) {
         self.init(
-            first: ShortcutStroke(cmuxSettingsShortcutStroke: shortcut.first),
-            second: shortcut.second.map(ShortcutStroke.init(cmuxSettingsShortcutStroke:))
+            first: ShortcutStroke(cmdrSettingsShortcutStroke: shortcut.first),
+            second: shortcut.second.map(ShortcutStroke.init(cmdrSettingsShortcutStroke:))
         )
     }
 
-    var cmuxSettingsStoredShortcut: CmuxSettings.StoredShortcut {
-        CmuxSettings.StoredShortcut(
-            first: firstStroke.cmuxSettingsShortcutStroke,
-            second: secondStroke?.cmuxSettingsShortcutStroke
+    var cmdrSettingsStoredShortcut: CmdrSettings.StoredShortcut {
+        CmdrSettings.StoredShortcut(
+            first: firstStroke.cmdrSettingsShortcutStroke,
+            second: secondStroke?.cmdrSettingsShortcutStroke
         )
     }
 }
 
 extension ShortcutStroke {
-    init(cmuxSettingsShortcutStroke stroke: CmuxSettings.ShortcutStroke) {
+    init(cmdrSettingsShortcutStroke stroke: CmdrSettings.ShortcutStroke) {
         self.init(
             key: stroke.key,
             command: stroke.command,
@@ -149,8 +149,8 @@ extension ShortcutStroke {
         )
     }
 
-    var cmuxSettingsShortcutStroke: CmuxSettings.ShortcutStroke {
-        CmuxSettings.ShortcutStroke(
+    var cmdrSettingsShortcutStroke: CmdrSettings.ShortcutStroke {
+        CmdrSettings.ShortcutStroke(
             key: key,
             command: command,
             shift: shift,

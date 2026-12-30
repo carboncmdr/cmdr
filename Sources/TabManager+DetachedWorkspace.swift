@@ -1,6 +1,6 @@
 import Foundation
-import CmuxSettings
-import CmuxTerminalCore
+import CmdrSettings
+import CmdrTerminalCore
 
 extension TabManager {
     struct WorkspaceCreationTabSnapshot {

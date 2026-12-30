@@ -1,4 +1,4 @@
-import CmuxFoundation
+import CmdrFoundation
 import CoreGraphics
 
 enum WindowChromeMetrics {

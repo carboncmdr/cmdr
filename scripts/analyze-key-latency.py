@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Attribute keystroke spikes to the background work that overlapped them.
 
-The app writes `~/.local/state/cmux/key-latency.log` while the key-latency probe
-is enabled (`defaults write com.xhqing.cmux cmuxKeyLatencyProbe -bool true`, or
-`CMUX_KEY_LATENCY_PROBE=1`). The log mixes two kinds of line:
+The app writes `~/.local/state/cmdr/key-latency.log` while the key-latency probe
+is enabled (`defaults write com.xhqing.cmdr cmdrKeyLatencyProbe -bool true`, or
+`CMDR_KEY_LATENCY_PROBE=1`). The log mixes two kinds of line:
 
     <unixTime> <phase> <delayMs> <keyCode> <isRepeat>   one per key event
     <unixTime> <activity> <durationMs> [detail]         one per background span
@@ -24,7 +24,7 @@ Activity spans answer "what was running then", and a span covers
     sessionAutosave     one session autosave tick (8 s schedule)
 
 A spike is the event instant `unixTime - delayMs / 1000` landing inside a span.
-If a spike has no overlapping span, the main thread was not busy with cmux work
+If a spike has no overlapping span, the main thread was not busy with cmdr work
 of its own when the event arrived: look outside the app (another process holding
 the CPU, or the window server) with `sample` / `spindump` instead of hunting for
 Swift code. See LATENCY.md for the collection procedure and acceptance limits.
@@ -49,7 +49,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_LOG = Path("~/.local/state/cmux/key-latency.log").expanduser()
+DEFAULT_LOG = Path("~/.local/state/cmdr/key-latency.log").expanduser()
 
 #: Phases written by `KeyLatencyProbe.record(event:phase:)`.
 KEY_PHASES = {"keyDown"}
@@ -289,7 +289,7 @@ def report(
         out(f"  {clock(key.timestamp)} {key.delay_ms:8.2f} ms  keyCode={key.key_code}"
             + ("  (repeat)" if key.is_repeat else ""))
         if not overlaps:
-            out("      no cmux background span overlapped this event instant")
+            out("      no cmdr background span overlapped this event instant")
             continue
         for span in sorted(overlaps, key=lambda item: item.start):
             detail = f" {span.detail}" if span.detail else ""
@@ -299,7 +299,7 @@ def report(
             )
     out("")
     out(
-        f"attributed: {attributed}/{len(spikes)} spikes overlapped a cmux background span"
+        f"attributed: {attributed}/{len(spikes)} spikes overlapped a cmdr background span"
     )
     if attributed < len(spikes):
         out(
@@ -307,7 +307,7 @@ def report(
             "(`handler` above): that key's `total=` is what this one waited behind"
         )
         out(
-            "otherwise it is not cmux main-thread work: capture `sample cmux` / "
+            "otherwise it is not cmdr main-thread work: capture `sample cmdr` / "
             "`spindump` while it happens before changing app code"
         )
     return 0
@@ -371,7 +371,7 @@ def self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Attribute keystroke spikes to overlapping cmux background spans."
+        description="Attribute keystroke spikes to overlapping cmdr background spans."
     )
     parser.add_argument("log", nargs="?", type=Path, default=DEFAULT_LOG)
     parser.add_argument("--threshold-ms", type=float, default=30.0)
@@ -386,8 +386,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.log.is_file():
         print(f"error: no log at {args.log}", file=sys.stderr)
         print(
-            "enable the probe first: defaults write com.xhqing.cmux "
-            "cmuxKeyLatencyProbe -bool true  (restart cmux, then use it normally)",
+            "enable the probe first: defaults write com.xhqing.cmdr "
+            "cmdrKeyLatencyProbe -bool true  (restart cmdr, then use it normally)",
             file=sys.stderr,
         )
         return 2

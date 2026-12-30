@@ -1,6 +1,6 @@
-import CmuxAppKitSupportUI
-import CmuxFoundation
-import CmuxWorkspaces
+import CmdrAppKitSupportUI
+import CmdrFoundation
+import CmdrWorkspaces
 import CoreGraphics
 import Foundation
 import SwiftUI

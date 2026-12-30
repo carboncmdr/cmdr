@@ -1,6 +1,6 @@
-import CmuxFoundation
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrFoundation
+import CmdrTerminal
+import CmdrTerminalCore
 import Foundation
 
 /// Predicts descendant font lineage while a bounded workspace request drains.

@@ -1,6 +1,6 @@
 import Bonsplit
-import CmuxPanes
-import CmuxWorkspaces
+import CmdrPanes
+import CmdrWorkspaces
 import Foundation
 
 /// `Workspace` is the tree-reading host for its `WorkspaceSurfaceListModel`.

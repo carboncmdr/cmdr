@@ -1,9 +1,9 @@
-import CmuxBrowser
-import CmuxFoundation
-import CmuxSettings
+import CmdrBrowser
+import CmdrFoundation
+import CmdrSettings
 import Foundation
 
-extension CmuxSettingsFileStore {
+extension CmdrSettingsFileStore {
     static func defaultTemplate() -> String {
         var lines: [String] = [
             "{",
@@ -13,7 +13,7 @@ extension CmuxSettingsFileStore {
             "  // This file uses JSON with comments (JSONC).",
             "  // Uncomment and edit any setting to make it file-managed.",
             "  // Remove a setting to fall back to the value saved in Settings.",
-            "  // cmux creates this template on launch when ~/.config/cmux/cmux.json is missing.",
+            "  // cmdr creates this template on launch when ~/.config/cmdr/cmdr.json is missing.",
             "  // Legacy settings.json files are read only as fallback for keys not present here.",
             "",
         ]
@@ -78,8 +78,8 @@ extension CmuxSettingsFileStore {
                     "equalizeSplitsOnCreate": SettingCatalog().app.equalizeSplitsOnCreate.defaultValue,
                     "preferredEditor": "",
                     "defaultWorkspacePath": AppCatalogSection().defaultWorkspacePath.defaultValue,
-                    "openSupportedFilesInCmux": AppCatalogSection().openSupportedFilesInCmux.defaultValue,
-                    "openMarkdownInCmuxViewer": AppCatalogSection().openMarkdownInCmuxViewer.defaultValue,
+                    "openSupportedFilesInCmdr": AppCatalogSection().openSupportedFilesInCmdr.defaultValue,
+                    "openMarkdownInCmdrViewer": AppCatalogSection().openMarkdownInCmdrViewer.defaultValue,
                     "reorderOnNotification": SettingCatalog().app.reorderOnNotification.defaultValue.encodeForJSON(),
                     "iMessageMode": IMessageModeSettings.defaultValue,
                     "sendAnonymousTelemetry": AppCatalogSection().sendAnonymousTelemetry.defaultValue,
@@ -174,8 +174,8 @@ extension CmuxSettingsFileStore {
                     "showPullRequests": SidebarWorkspaceDetailDefaults.showPullRequests,
                     "watchGitStatus": SidebarWorkspaceDetailDefaults.watchGitStatus,
                     "makePullRequestsClickable": SettingCatalog().sidebar.makePullRequestsClickable.defaultValue,
-                    "openPullRequestLinksInCmuxBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPullRequestLinksInCmuxBrowser,
-                    "openPortLinksInCmuxBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPortLinksInCmuxBrowser,
+                    "openPullRequestLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPullRequestLinksInCmdrBrowser,
+                    "openPortLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPortLinksInCmdrBrowser,
                     "showSSH": SidebarWorkspaceDetailDefaults.showSSH,
                     "showPorts": SidebarWorkspaceDetailDefaults.showPorts,
                     "showLog": SidebarWorkspaceDetailDefaults.showLog,
@@ -242,8 +242,8 @@ extension CmuxSettingsFileStore {
                     "autoRestoreUnloadedPages": BrowserHiddenWebViewDiscardPolicy.defaultAutoRestore,
                     "askWhereToSaveDownloads": SettingCatalog().browser.askWhereToSaveDownloads.defaultValue,
                     "showLinkHoverURL": SettingCatalog().browser.showLinkHoverURL.defaultValue,
-                    "openTerminalLinksInCmuxBrowser": BrowserLinkOpenSettings.defaultOpenTerminalLinksInCmuxBrowser,
-                    "interceptTerminalOpenCommandInCmuxBrowser": BrowserLinkOpenSettings.defaultInterceptTerminalOpenCommandInCmuxBrowser,
+                    "openTerminalLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenTerminalLinksInCmdrBrowser,
+                    "interceptTerminalOpenCommandInCmdrBrowser": BrowserLinkOpenSettings.defaultInterceptTerminalOpenCommandInCmdrBrowser,
                     "hostsToOpenInEmbeddedBrowser": [String](),
                     "urlsToAlwaysOpenExternally": [String](),
                     "insecureHttpHostsAllowedInEmbeddedBrowser": BrowserInsecureHTTPSettings.defaultAllowlistPatterns,

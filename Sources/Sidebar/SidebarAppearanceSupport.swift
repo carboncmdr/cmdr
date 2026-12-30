@@ -1,13 +1,13 @@
 import AppKit
-import CmuxAppKitSupportUI
-import CmuxFoundation
+import CmdrAppKitSupportUI
+import CmdrFoundation
 import Foundation
 import SwiftUI
-import CmuxSettings
+import CmdrSettings
 
 enum SidebarMatchTerminalBackgroundSettings {
     static let userDefaultsKey = "sidebarMatchTerminalBackground"
-    static let legacyAppliedSettingsFileDefaultKey = "cmux.settingsFile.sidebarMatchTerminalBackground.appliedDefault.v1"
+    static let legacyAppliedSettingsFileDefaultKey = "cmdr.settingsFile.sidebarMatchTerminalBackground.appliedDefault.v1"
 }
 
 enum SidebarTabItemFontScale {
@@ -17,10 +17,10 @@ enum SidebarTabItemFontScale {
     }
 }
 
-/// Resolves AppKit colors against cmux's concrete terminal light/dark scheme.
+/// Resolves AppKit colors against cmdr's concrete terminal light/dark scheme.
 ///
 /// AppKit semantic colors otherwise resolve against the window's effective
-/// appearance, which can differ from the active cmux theme. This value type is
+/// appearance, which can differ from the active cmdr theme. This value type is
 /// shared by the SwiftUI and pure-AppKit sidebar paths so they never ask
 /// AppKit to make an independent appearance decision.
 struct SidebarAppearanceColorResolver {
@@ -29,7 +29,7 @@ struct SidebarAppearanceColorResolver {
         GhosttyApp.shared.effectiveTerminalColorSchemePreference == .dark ? .dark : .light
     }
 
-    /// Resolves an AppKit semantic color against a concrete cmux scheme.
+    /// Resolves an AppKit semantic color against a concrete cmdr scheme.
     func resolvedColor(
         _ color: NSColor,
         for colorScheme: ColorScheme,
@@ -63,7 +63,7 @@ struct SidebarAppearanceColorResolver {
         )
     }
 
-    /// Returns the active-control foreground for a concrete cmux scheme.
+    /// Returns the active-control foreground for a concrete cmdr scheme.
     func activeForegroundColor(
         opacity: CGFloat,
         for colorScheme: ColorScheme
@@ -133,7 +133,7 @@ func titlebarControlAppearance() -> WindowAppearanceSnapshot {
 /// palette matches the icons instead of the window appearance.
 @MainActor
 func titlebarControlColorScheme() -> ColorScheme {
-    cmuxReadableColorScheme(for: titlebarControlAppearance().compositedTerminalBackgroundColor)
+    cmdrReadableColorScheme(for: titlebarControlAppearance().compositedTerminalBackgroundColor)
 }
 
 @MainActor
@@ -142,13 +142,13 @@ func titlebarControlForegroundNSColor(opacity: CGFloat) -> NSColor {
 }
 
 func titlebarControlForegroundNSColor(opacity: CGFloat, appearance: WindowAppearanceSnapshot) -> NSColor {
-    cmuxReadableForegroundNSColor(
+    cmdrReadableForegroundNSColor(
         on: appearance.compositedTerminalBackgroundColor,
         opacity: opacity
     )
 }
 
-extension CmuxAccentColor {
+extension CmdrAccentColor {
     /// The accent for a SwiftUI color scheme.
     func nsColor(for colorScheme: ColorScheme) -> NSColor {
         nsColor(isDark: colorScheme == .dark)
@@ -164,41 +164,41 @@ extension CmuxAccentColor {
 /// Fill for an unread notification badge: the Notification Badge color
 /// setting when it holds a valid hex, else `fallback`. Workspace rows and
 /// group headers both resolve through here so the setting reaches every badge.
-func cmuxNotificationBadgeNSColor(hex: String?, fallback: @autoclosure () -> NSColor) -> NSColor {
+func cmdrNotificationBadgeNSColor(hex: String?, fallback: @autoclosure () -> NSColor) -> NSColor {
     if let hex, let color = NSColor(hex: hex) {
         return color
     }
     return fallback()
 }
 
-func cmuxReadableColorScheme(for backgroundColor: NSColor) -> ColorScheme {
-    let backgroundLuminance = cmuxRelativeLuminance(backgroundColor)
-    let whiteContrast = cmuxContrastRatio(backgroundLuminance, 1.0)
-    let blackContrast = cmuxContrastRatio(backgroundLuminance, 0.0)
+func cmdrReadableColorScheme(for backgroundColor: NSColor) -> ColorScheme {
+    let backgroundLuminance = cmdrRelativeLuminance(backgroundColor)
+    let whiteContrast = cmdrContrastRatio(backgroundLuminance, 1.0)
+    let blackContrast = cmdrContrastRatio(backgroundLuminance, 0.0)
     return whiteContrast >= blackContrast ? .dark : .light
 }
 
-func cmuxReadableForegroundNSColor(on backgroundColor: NSColor, opacity: CGFloat) -> NSColor {
+func cmdrReadableForegroundNSColor(on backgroundColor: NSColor, opacity: CGFloat) -> NSColor {
     let clampedOpacity = max(0, min(opacity, 1))
-    return cmuxReadableForegroundBaseColor(on: backgroundColor)
+    return cmdrReadableForegroundBaseColor(on: backgroundColor)
         .withAlphaComponent(clampedOpacity)
 }
 
-func cmuxReadableForegroundNSColor(
+func cmdrReadableForegroundNSColor(
     preferred preferredColor: NSColor,
     on backgroundColor: NSColor,
     minimumContrast: CGFloat = 4.5
 ) -> NSColor {
     let foregroundForComparison = preferredColor.alphaComponent < 1
-        ? cmuxCompositedNSColor(preferredColor, over: backgroundColor)
+        ? cmdrCompositedNSColor(preferredColor, over: backgroundColor)
         : preferredColor
-    guard cmuxContrastRatio(foreground: foregroundForComparison, background: backgroundColor) < minimumContrast else {
+    guard cmdrContrastRatio(foreground: foregroundForComparison, background: backgroundColor) < minimumContrast else {
         return preferredColor
     }
-    return cmuxReadableForegroundNSColor(on: backgroundColor, opacity: preferredColor.alphaComponent)
+    return cmdrReadableForegroundNSColor(on: backgroundColor, opacity: preferredColor.alphaComponent)
 }
 
-func cmuxCompositedNSColor(_ foreground: NSColor, over background: NSColor) -> NSColor {
+func cmdrCompositedNSColor(_ foreground: NSColor, over background: NSColor) -> NSColor {
     let fg = foreground.usingColorSpace(.sRGB) ?? foreground
     let bg = background.usingColorSpace(.sRGB) ?? background
     var foregroundRed: CGFloat = 0
@@ -222,18 +222,18 @@ func cmuxCompositedNSColor(_ foreground: NSColor, over background: NSColor) -> N
     )
 }
 
-func cmuxContrastRatio(foreground: NSColor, background: NSColor) -> CGFloat {
-    cmuxContrastRatio(
-        cmuxRelativeLuminance(foreground),
-        cmuxRelativeLuminance(background)
+func cmdrContrastRatio(foreground: NSColor, background: NSColor) -> CGFloat {
+    cmdrContrastRatio(
+        cmdrRelativeLuminance(foreground),
+        cmdrRelativeLuminance(background)
     )
 }
 
-private func cmuxReadableForegroundBaseColor(on backgroundColor: NSColor) -> NSColor {
-    cmuxReadableColorScheme(for: backgroundColor) == .dark ? .white : .black
+private func cmdrReadableForegroundBaseColor(on backgroundColor: NSColor) -> NSColor {
+    cmdrReadableColorScheme(for: backgroundColor) == .dark ? .white : .black
 }
 
-private func cmuxRelativeLuminance(_ color: NSColor) -> CGFloat {
+private func cmdrRelativeLuminance(_ color: NSColor) -> CGFloat {
     let srgb = color.usingColorSpace(.sRGB) ?? color
     var red: CGFloat = 0
     var green: CGFloat = 0
@@ -253,7 +253,7 @@ private func cmuxRelativeLuminance(_ color: NSColor) -> CGFloat {
         + 0.0722 * linearized(blue)
 }
 
-private func cmuxContrastRatio(_ lhs: CGFloat, _ rhs: CGFloat) -> CGFloat {
+private func cmdrContrastRatio(_ lhs: CGFloat, _ rhs: CGFloat) -> CGFloat {
     let lighter = max(lhs, rhs)
     let darker = min(lhs, rhs)
     return (lighter + 0.05) / (darker + 0.05)
@@ -303,7 +303,7 @@ enum SidebarRemoteErrorCopySupport {
 /// window's selection. Increase Contrast strengthens both. Picked from a
 /// pairwise comparison of eight treatments across accents and sidebar themes
 /// (manaflow-ai/cmux#14890).
-struct CmuxSelectionFill: Equatable {
+struct CmdrSelectionFill: Equatable {
     let color: NSColor
     let edgeColor: NSColor?
 
@@ -312,7 +312,7 @@ struct CmuxSelectionFill: Equatable {
         isEmphasized: Bool,
         increaseContrast: Bool = false,
         isSecondary: Bool = false
-    ) -> CmuxSelectionFill {
+    ) -> CmdrSelectionFill {
         let isDark = colorScheme == .dark
         let base: NSColor
         let fillAlpha: CGFloat
@@ -330,7 +330,7 @@ struct CmuxSelectionFill: Equatable {
         // primary strength so the active row stays the clear anchor.
         let scale: CGFloat = isSecondary ? 0.55 : 1
         let resolver = SidebarAppearanceColorResolver()
-        return CmuxSelectionFill(
+        return CmdrSelectionFill(
             color: resolver.resolvedColor(base, for: colorScheme, opacity: fillAlpha * scale),
             edgeColor: resolver.resolvedColor(base, for: colorScheme, opacity: edgeAlpha * scale)
         )
@@ -349,7 +349,7 @@ func sidebarSelectedWorkspaceBackgroundNSColor(
     subtleSelection: Bool = false,
     isEmphasized: Bool = true,
     increaseContrast: Bool = false,
-    accent: CmuxAccentColor = CmuxAccentColor()
+    accent: CmdrAccentColor = CmdrAccentColor()
 ) -> NSColor {
     if let hex = sidebarSelectionColorHex,
        let parsed = NSColor(hex: hex) {
@@ -359,12 +359,12 @@ func sidebarSelectedWorkspaceBackgroundNSColor(
         return accent.nsColor(for: colorScheme)
     }
     let surface = NSColor(white: colorScheme == .dark ? 0.16 : 0.93, alpha: 1)
-    let fill = CmuxSelectionFill.resolve(
+    let fill = CmdrSelectionFill.resolve(
         colorScheme: colorScheme,
         isEmphasized: isEmphasized,
         increaseContrast: increaseContrast
     )
-    return cmuxCompositedNSColor(fill.color, over: surface)
+    return cmdrCompositedNSColor(fill.color, over: surface)
 }
 
 func sidebarSelectedWorkspaceForegroundNSColor(opacity: CGFloat) -> NSColor {
@@ -379,11 +379,11 @@ func sidebarSelectedWorkspaceForegroundNSColor(
     opacity: CGFloat
 ) -> NSColor {
     let clampedOpacity = max(0, min(opacity, 1))
-    let whiteContrast = cmuxContrastRatio(foreground: .white, background: backgroundColor)
+    let whiteContrast = cmdrContrastRatio(foreground: .white, background: backgroundColor)
     guard whiteContrast < 2.75 else {
         return NSColor.white.withAlphaComponent(clampedOpacity)
     }
-    return cmuxReadableForegroundNSColor(on: backgroundColor, opacity: clampedOpacity)
+    return cmdrReadableForegroundNSColor(on: backgroundColor, opacity: clampedOpacity)
 }
 
 /// Whether selected rows paint the subtle tint and hairline. Only the
@@ -415,7 +415,7 @@ func sidebarGroupHeaderAnchorActiveEdgeNSColor(
         subtleSelection: subtleSelection,
         sidebarSelectionColorHex: sidebarSelectionColorHex
     ) else { return nil }
-    return CmuxSelectionFill.resolve(
+    return CmdrSelectionFill.resolve(
         colorScheme: colorScheme,
         isEmphasized: false,
         increaseContrast: increaseContrast
@@ -457,7 +457,7 @@ func sidebarWorkspaceRowBackgroundStyle(
     brightenInDarkMode: Bool = true,
     isEmphasized: Bool = true,
     increaseContrast: Bool = false,
-    accent: CmuxAccentColor = CmuxAccentColor()
+    accent: CmdrAccentColor = CmdrAccentColor()
 ) -> SidebarWorkspaceRowBackgroundStyle {
     // Increase Contrast: the multi-selection wash is otherwise too faint to
     // read against the sidebar material.
@@ -478,7 +478,7 @@ func sidebarWorkspaceRowBackgroundStyle(
         sidebarSelectionColorHex: sidebarSelectionColorHex
     )
     func calmFill(isSecondary: Bool) -> SidebarWorkspaceRowBackgroundStyle {
-        let fill = CmuxSelectionFill.resolve(
+        let fill = CmdrSelectionFill.resolve(
             colorScheme: colorScheme,
             isEmphasized: isEmphasized,
             increaseContrast: increaseContrast,

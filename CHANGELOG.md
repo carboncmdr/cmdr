@@ -1,13 +1,21 @@
 # Changelog
 
-All notable changes to cmux are documented here.
+All notable changes to cmdr are documented here.
 
 ## [未发布]
+
+### 全量改名：旧名 → cmdr（含老用户一次性迁移）
+
+- **为什么改**：品牌已定为 Cmdr，本次把残留的内部标识（包名 / 模块名 / 文件 / 可执行名 / bundle id / 路径 / 文档）全部改成 cmdr，不再保留旧名例外。
+- **改了什么**：`Packages/macOS/`、`Packages/Shared/` 里以旧品牌为前缀的包与模块全部换成 `Cmdr*` / `CMDR*`；`Sources/` / `CLI/` / 测试目录（`cmdrTests`、`cmdrCLITests`、`cmdrCLITestSupport`）/ `scripts/` / `Resources/` / `Examples/` / `Native/` 下的旧名一并替换；工程文件与配置改为 `cmdr.xcodeproj` / `cmdr.xcworkspace` / `cmdr.*.entitlements` / `cmdr-Bridging-Header.h` / `cmdr.sdef`；`Info.plist` 与构建脚本的 bundle id 统一为 `com.xhqing.cmdr`（默认失败域 `com.cmdrterm.app`）、显示名 / 可执行名 / CLI 名 `Cmdr` / `cmdr`。
+- **老用户迁移（只执行一次、幂等）**：`LegacyIdentityMigration.runIfNeeded()` 在启动最早时调用（`Sources/CmdrConfig.swift`），把 `~/.config/` 下的旧产品名目录迁到 `~/.config/cmdr/`（含旧 `*.json` 改名为 `cmdr.json`、`settings.json`、`config.ghostty`）、`~/.local/state/` 旧目录迁到 `~/.local/state/cmdr/`（清掉旧 socket 文件，新 socket 名 `cmdr.sock`）、家目录下的旧点目录改到 `~/.cmdrterm`、`~/Library/Application Support|Caches|Logs` 旧目录迁到 `cmdr`、`Saved Application State` / `HTTPStorages` / `Preferences` 下的旧 bundle id 条目改到新 bundle id；旧 UserDefaults 域（`com.xhqing.*` 旧后缀、`com.*term.app`）里的键复制到新域（新域已有的不覆盖）。
+- **边界**：上游仓库名 / URL / issue 与 PR 号、`THIRD_PARTY_LICENSES.md`、`LICENSE` 与上游版权行、`vendor/`、上游基础设施域名（`cmux.dev`）保持原样；迁移代码里必须引用的旧名字符串只集中在 `LegacyIdentityMigration` 一处。
+- **口径更正**：本文件更早的历史条目中「内部标识不改」的描述已随本次改名失效（历史条目按现名显示，以本条目为准）。
 
 ### 插件仓库拆分：tmux 插件移出核心，只留 Plugin 宿主与 spawn hook
 
 - **为什么改**：第一方插件改放独立仓库 [`carboncmdr/cmdr-plugins`](https://github.com/carboncmdr/cmdr-plugins)，cmdr 核心只保留 Plugin 宿主与 hook 接缝，不随包提供具体插件。
-- **改了什么**：删除 `Packages/macOS/CmuxTmuxPlugin`（tmux 插件实现与 `tmux.*` 设置键、schema 条目、设置文件解析、workspace 引用）；保留 `CmuxPluginHost` / `CmuxPluginManifest` / `CmuxPlugin` / `CmuxTerminalCommandProvider` / `CmuxTerminalSpawnContext`（`CmuxFoundation`）、`TerminalSurface` 的 spawn hook 调用点与 `isSessionRestore` 透传、`CmuxBuiltinPlugins.register()` 加载入口（当前不注册任何插件）；`docs/plugins.md` 新增「八、进程内 Plugin 宿主与终端 spawn hook」说明宿主合约与插件所在仓库。
+- **改了什么**：删除 `Packages/macOS/CmdrTmuxPlugin`（tmux 插件实现与 `tmux.*` 设置键、schema 条目、设置文件解析、workspace 引用）；保留 `CmdrPluginHost` / `CmdrPluginManifest` / `CmdrPlugin` / `CmdrTerminalCommandProvider` / `CmdrTerminalSpawnContext`（`CmdrFoundation`）、`TerminalSurface` 的 spawn hook 调用点与 `isSessionRestore` 透传、`CmdrBuiltinPlugins.register()` 加载入口（当前不注册任何插件）；`docs/plugins.md` 新增「八、进程内 Plugin 宿主与终端 spawn hook」说明宿主合约与插件所在仓库。
 
 ## [0.65.2.2-r49] - 2026-12-30
 
@@ -18,28 +26,28 @@ All notable changes to cmux are documented here.
   - **feat #216**：终端会话通过 Plugin 的 spawn hook 在 tmux 里运行——`TmuxSpawnHook` 把新建会话的启动命令包进 tmux（会话名 / 前缀可配），关窗口不再等于杀进程，重连能接回；顺带修了 Swift 6.0 parser 不支持的尾随逗号。
   - **slim 批次 B~E5（#210~#215）**：删掉不属于「libghostty 终端 + 最小窗口 / 标签 / 会话骨架 + 设置 + Plugin 宿主」的一切——Vault、编辑器 / Markdown 预览 / 内置浏览器、Feed、Diff 侧栏、内置侧栏面板（#210）；Cloud、remote / SSH、mobile / account 层（#211）；agent 集成 / telemetry / 通知 / 更新器 / 命令面板 / computer-use / 内存压力诊断（#212）；Automation、Caffeine、端口扫描与进程诊断、录屏截图、工作区分组 / 待办清单、CLI 的 VM/VPN/tmux/zellij 子命令与旧 Examples（#213）；孤儿代码与延迟门禁残留（#214）；工程引用、本地化串、资源、脚本与文档同步裁剪（#215）。合计约 1500 个文件删除，仓库只剩终端内核与 Plugin 接口层。
   - 版本号载体：`VERSION`、双语 README 的 `--tag` 示例对齐本版。
-- **怎么验证**：PR 门禁 `checks`（Swift 语法、配置 schema、测试接线、gitleaks、签名身份）全绿；tag 构建 `build-macos` 跑完 Release 构建与 `cmuxTests`，`attach-release-asset` 挂上 `cmdr-0.65.2.2-r49-macos-arm64.zip`、sha256 与 `appcast.xml`。
-- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名与 CLI 名 `cmux`、目录名 `cmux`、配置路径 `~/.config/cmux/`、`CMUX_*` 环境变量）一律不改；r48 的 tag 保留原样、不补建 Release；替换 `/Applications/Cmdr.app` 那一步仍由用户本人决定。
+- **怎么验证**：PR 门禁 `checks`（Swift 语法、配置 schema、测试接线、gitleaks、签名身份）全绿；tag 构建 `build-macos` 跑完 Release 构建与 `cmdrTests`，`attach-release-asset` 挂上 `cmdr-0.65.2.2-r49-macos-arm64.zip`、sha256 与 `appcast.xml`。
+- **边界**：内部标识（bundle id `com.xhqing.cmdr`、可执行名与 CLI 名 `cmdr`、目录名 `cmdr`、配置路径 `~/.config/cmdr/`、`CMDR_*` 环境变量）一律不改；r48 的 tag 保留原样、不补建 Release；替换 `/Applications/Cmdr.app` 那一步仍由用户本人决定。
 
 ## [0.65.2.2-r48] - 2026-12-30
 
-### 变更（命名定稿：项目名 cmdr / 品牌名 Cmdr；去掉 LightCMUX 别名；双语 README 按新定位重写）
+### 变更（命名定稿：项目名 cmdr / 品牌名 Cmdr；去掉 LightCMDR 别名；双语 README 按新定位重写）
 
-- **为什么改**：用户 2026-12-30 再次定稿口径——产品名 **cmdr**、品牌名 **Cmdr**（此前的 cmux / Cmux / LightCMUX 品牌口径作废）；定位明确为「与 AI Agent 无关的终端产品」，libghostty 终端 + Plugin 提供给人类用的工具。
+- **为什么改**：用户 2026-12-30 再次定稿口径——产品名 **cmdr**、品牌名 **Cmdr**（此前的 cmdr / Cmdr / LightCMDR 品牌口径作废）；定位明确为「与 AI Agent 无关的终端产品」，libghostty 终端 + Plugin 提供给人类用的工具。
 - **改了什么**：
-  - 品牌与产物：`Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmdr`；About 面板 `about.appName` 与 `Localizable.xcstrings` 19 种语言 → `Cmdr`；`menu.app.about` → `About Cmdr`；`reloads.sh` 默认显示名 → `Cmdr`；CI 产物 `cmdr-<version>-macos-arm64.zip`、app 包 `Cmdr.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认目标 `/Applications/Cmdr.app`，旧名 `Cmux.app` 与 `LightCMUX.app` 只提醒不自动删。
-  - 仓库 URL：硬编码的 `carboncmdr/cmux` 全部改到 `carboncmdr/cmdr`（`SUFeedURL` / `EXPECTED_FEED` / About 链接 / install 脚本 / 文档 / 测试夹具）；仓库本体改名由用户侧执行。
-  - 双语 README 重写：定位（与 AI Agent 无关的终端产品；核心是 libghostty 终端；不直接用 Ghostty 是因为缺可视化工具）、「为什么不再叫 cmux」（cmux = coding-agent multiplexer）、插件化（Plugin 提供可视化与文本编辑等给人类用的工具，统一用 Plugin，口号 Everything is Plugin）、承诺（不在用户不知情的情况下改变 agent-workflow 或 project）；删掉 LightCMUX 别名相关文案。
+  - 品牌与产物：`Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmdr`；About 面板 `about.appName` 与 `Localizable.xcstrings` 19 种语言 → `Cmdr`；`menu.app.about` → `About Cmdr`；`reloads.sh` 默认显示名 → `Cmdr`；CI 产物 `cmdr-<version>-macos-arm64.zip`、app 包 `Cmdr.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认目标 `/Applications/Cmdr.app`，旧名 `Cmdr.app` 与 `LightCMDR.app` 只提醒不自动删。
+  - 仓库 URL：硬编码的 `carboncmdr/cmdr` 全部改到 `carboncmdr/cmdr`（`SUFeedURL` / `EXPECTED_FEED` / About 链接 / install 脚本 / 文档 / 测试夹具）；仓库本体改名由用户侧执行。
+  - 双语 README 重写：定位（与 AI Agent 无关的终端产品；核心是 libghostty 终端；不直接用 Ghostty 是因为缺可视化工具）、「为什么不再叫 cmdr」（cmdr = coding-agent multiplexer）、插件化（Plugin 提供可视化与文本编辑等给人类用的工具，统一用 Plugin，口号 Everything is Plugin）、承诺（不在用户不知情的情况下改变 agent-workflow 或 project）；删掉 LightCMDR 别名相关文案。
   - `AGENTS.md` / `.pi/APPEND_SYSTEM.md` / `docs/plugins.md` / `DEVELOPMENT.md` 同步新名称与旧安装路径说明。
 - **怎么验证**：配置 schema、pbxproj 测试接线、纯 Python 测试、`swiftc -parse` 改动的 Swift 文件、`plutil` / xcstrings JSON / workflow YAML / `bash -n` 全部通过；合并后发 r48 验证产物为 `Cmdr.app` 与 `cmdr-*.zip`、appcast 指向新仓库。
-- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名与 CLI 名 `cmux`、目录名 `cmux`、配置路径 `~/.config/cmux/`、`CmuxExtensionKit` 包名、`CMUX_*` 环境变量）一律不改；本地目录暂不改名。
+- **边界**：内部标识（bundle id `com.xhqing.cmdr`、可执行名与 CLI 名 `cmdr`、目录名 `cmdr`、配置路径 `~/.config/cmdr/`、`CmdrExtensionKit` 包名、`CMDR_*` 环境变量）一律不改；本地目录暂不改名。
 
 ## [0.65.2.2-r47] - 2026-12-29
 
 ### 改进（CI 瘦身：测试编译一次跑多次、tag 只跑受影响的测试、文档 / CI-only 改动跳过 macOS 重型检查）
 
-- **为什么改**：合并后的单 job 每轮都要重编测试；tag 发版时跑全量 cmuxTests 要几个小时；纯文档 PR 也会占一台 macOS runner 跑包测试与 WKWebView 测试。上游 `manaflow-ai/cmux` 已有同类做法，这里挑三条最划算的落地。
-- **改了什么**：① `build.yml` 把 `xcodebuild test` 拆成 `build-for-testing`（编译一次，日志进 `/tmp/cmux-tests-raw.log`）+ `test-without-building`（跑测试、`-resultBundlePath` 输出 xcresult），失败用例二次调用也改用 `test-without-building`，不再重编；② 新增 `scripts/ci/select_affected_tests.py`，tag 构建按「上一个 tag → 本 tag」的 diff 收窄：改 `cmuxTests/<File>.swift` 只跑该文件声明的 suite、改 `Packages/.../{Sources,Tests}` 只跑对应包的测试，其它情况（Sources/、工程文件、`Package.swift`、`ghostty/`、docs-only、diff 解析失败）一律回退全量；③ `pr-checks.yml` 的 `checks-macos` 增加 docs/CI-only 判定，改动只有 `docs/`、`*.md`、`.github/` 时跳过包测试与 WKWebView 测试（必过的 `checks` 照跑）。
+- **为什么改**：合并后的单 job 每轮都要重编测试；tag 发版时跑全量 cmdrTests 要几个小时；纯文档 PR 也会占一台 macOS runner 跑包测试与 WKWebView 测试。上游 `manaflow-ai/cmux` 已有同类做法，这里挑三条最划算的落地。
+- **改了什么**：① `build.yml` 把 `xcodebuild test` 拆成 `build-for-testing`（编译一次，日志进 `/tmp/cmdr-tests-raw.log`）+ `test-without-building`（跑测试、`-resultBundlePath` 输出 xcresult），失败用例二次调用也改用 `test-without-building`，不再重编；② 新增 `scripts/ci/select_affected_tests.py`，tag 构建按「上一个 tag → 本 tag」的 diff 收窄：改 `cmdrTests/<File>.swift` 只跑该文件声明的 suite、改 `Packages/.../{Sources,Tests}` 只跑对应包的测试，其它情况（Sources/、工程文件、`Package.swift`、`ghostty/`、docs-only、diff 解析失败）一律回退全量；③ `pr-checks.yml` 的 `checks-macos` 增加 docs/CI-only 判定，改动只有 `docs/`、`*.md`、`.github/` 时跳过包测试与 WKWebView 测试（必过的 `checks` 照跑）。
 - **怎么验证**：workflow YAML 解析、`test_unit_tests_workflow_cache.py` 等门禁 Python 测试通过；`select_affected_tests.py` 用临时 git 仓库验证了「测试文件→suite」「包源码→包」「其它→全量」「无效 base→全量」四条路径；下一次 tag 发版观察单个 run 的分段耗时与 Release 资产。
 - **边界**：受影响选择的唯一策略是「能确定才收窄」——解析不出、缺少上一个 tag、拉取失败、`git diff` 失败、空 diff 全部回退全量；`build-macos` 只由 tag / 手动 dispatch 触发，GitHub 的 `paths` 过滤对 tag push 不生效，所以第三条落在 PR 的 `checks-macos` 上。
 
@@ -48,22 +56,22 @@ All notable changes to cmux are documented here.
 ### 修复（tag 构建与测试合并进同一个 job，消除抢 macOS runner 导致 unit-tests 被取消）
 
 - **为什么改**：v0.65.2.2-r44 / r45 两个 tag 上 `build-macos` 都 success，但 `unit-tests` 都是 job `cancelled` 且 0 step（run 结论 failure），`attach-release-asset` 因此不挂资产、Release 没建（Latest 仍 r43）。根因：tag push 同时起 `build-macos` 与 `unit-tests`（两者都 `runs-on: macos-26`），仓库同时只能拿到一台 macOS runner——build 先占住且要跑一段，unit-tests 在队列里等超过约 15 分钟就被取消。
-- **改了什么**：① `build.yml` 的 `build` job 末尾接上原 `unit-tests.yml` 的 `cmuxTests` steps（恢复 Debug 缓存 → `运行 cmuxTests` → 汇总分段耗时 → 失败用例二次调用 → 上传测试日志 → 保存 Debug 缓存），使用独立 DerivedData `/tmp/cmux-unit-build`，并开 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`；job `timeout-minutes` 保持 360（GitHub 托管 runner 的单 job 上限）。② `unit-tests.yml` 去掉 tag 触发，只留 `workflow_dispatch` 作为手动 Debug-only 通道（缓存 / 耗时基线断言保持不变）。③ `attach-release-asset.yml` 只由 `build-macos` 的 `workflow_run` 触发，门禁改为「该 run `completed/success` 且合并 job 的『上传产物』step success」；手动 dispatch 补挂路径不变。
-- **怎么验证**：workflow YAML 解析通过；`scripts/tests/test_unit_tests_workflow_cache.py` 等门禁 Python 测试通过；合并进 main 后发下一版（r46），观察单个 `build-macos` run 依次完成 Release 构建与 `cmuxTests`，且 `attach-release-asset` 挂上 zip / sha256 / appcast。
-- **边界**：r44 / r45 的 tag 保留不动（不删、不移动），它们的 Release 不会补建，由 r46 取代；`cmuxCLITests` 仍未接入 CI。
+- **改了什么**：① `build.yml` 的 `build` job 末尾接上原 `unit-tests.yml` 的 `cmdrTests` steps（恢复 Debug 缓存 → `运行 cmdrTests` → 汇总分段耗时 → 失败用例二次调用 → 上传测试日志 → 保存 Debug 缓存），使用独立 DerivedData `/tmp/cmdr-unit-build`，并开 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`；job `timeout-minutes` 保持 360（GitHub 托管 runner 的单 job 上限）。② `unit-tests.yml` 去掉 tag 触发，只留 `workflow_dispatch` 作为手动 Debug-only 通道（缓存 / 耗时基线断言保持不变）。③ `attach-release-asset.yml` 只由 `build-macos` 的 `workflow_run` 触发，门禁改为「该 run `completed/success` 且合并 job 的『上传产物』step success」；手动 dispatch 补挂路径不变。
+- **怎么验证**：workflow YAML 解析通过；`scripts/tests/test_unit_tests_workflow_cache.py` 等门禁 Python 测试通过；合并进 main 后发下一版（r46），观察单个 `build-macos` run 依次完成 Release 构建与 `cmdrTests`，且 `attach-release-asset` 挂上 zip / sha256 / appcast。
+- **边界**：r44 / r45 的 tag 保留不动（不删、不移动），它们的 Release 不会补建，由 r46 取代；`cmdrCLITests` 仍未接入 CI。
 
 ## [0.65.2.2-r45] - 2026-12-29
 
-### 变更（命名口径定稿：对外名称改回 Cmux，别名 LightCMUX；术语统一 Plugin；双语 README 重写）
+### 变更（命名口径定稿：对外名称改回 Cmdr，别名 LightCMDR；术语统一 Plugin；双语 README 重写）
 
-- **为什么改**：用户 2026-12-29 定稿命名口径——对外品牌名回到 **Cmux**（上游血统），额外保留 **LightCMUX** 作为别名（Light = 轻量化方向，CMUX = 上游血统），仓库名改回 `carboncmdr/cmux`；插件体系术语统一为 **Plugin**（不再用 extension），双语 README 按新口径重写。
+- **为什么改**：用户 2026-12-29 定稿命名口径——对外品牌名回到 **Cmdr**（上游血统），额外保留 **LightCMDR** 作为别名（Light = 轻量化方向，CMDR = 上游血统），仓库名改回 `carboncmdr/cmdr`；插件体系术语统一为 **Plugin**（不再用 extension），双语 README 按新口径重写。
 - **改了什么**：
-  - 品牌与产物：`Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmux`；`AboutPanelView.swift` 与 `Localizable.xcstrings` 的 `about.appName` → `Cmux`；`cmuxApp.swift` 与 `Localizable.xcstrings` 的 `menu.app.about` → `About Cmux`（各语言同步）；`reloads.sh` 的默认显示名 → `Cmux`；CI 产物改回 `cmux-<version>-macos-<arch>.zip`、app 包名 `Cmux.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认安装目标改回 `/Applications/Cmux.app`，旧名 `/Applications/LightCMUX.app` 只提醒不自动删。
-  - 仓库地址：`SUFeedURL`、`EXPECTED_FEED`、About 仓库链接、install 脚本、`DEVELOPMENT.md` / `PATCHES.md` / `SYNC.md` / `AGENTS.md` / `.pi/APPEND_SYSTEM.md`、测试夹具里的 `carboncmdr/light-cmux` 全部改回 `carboncmdr/cmux`（旧 fork 归档库名与历史 CHANGELOG 条目原样保留）。
-  - README：`README.md` / `README_cn.md` 双语重写——标题 Cmux、紧接别名说明、定位（上游 fork 修改版、主要自用 + 公开分享、不做商业化、沿用上游暗色 logo）、差异化两点（Light 轻量化 / Everything is Plugin 一切皆插件）、「为什么额外取一个 LightCMUX 的别名：」一节、极简内核（libghostty 终端 + 少数不适合做成插件的简单功能）。
+  - 品牌与产物：`Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` → `Cmdr`；`AboutPanelView.swift` 与 `Localizable.xcstrings` 的 `about.appName` → `Cmdr`；`cmdrApp.swift` 与 `Localizable.xcstrings` 的 `menu.app.about` → `About Cmdr`（各语言同步）；`reloads.sh` 的默认显示名 → `Cmdr`；CI 产物改回 `cmdr-<version>-macos-<arch>.zip`、app 包名 `Cmdr.app`（`build.yml` / `attach-release-asset.yml` / `scripts/install-release.sh` / `scripts/ci/set-appcast-name.py`）；`install-release.sh` 默认安装目标改回 `/Applications/Cmdr.app`，旧名 `/Applications/LightCMDR.app` 只提醒不自动删。
+  - 仓库地址：`SUFeedURL`、`EXPECTED_FEED`、About 仓库链接、install 脚本、`DEVELOPMENT.md` / `PATCHES.md` / `SYNC.md` / `AGENTS.md` / `.pi/APPEND_SYSTEM.md`、测试夹具里的 `carboncmdr/light-cmdr` 全部改回 `carboncmdr/cmdr`（旧 fork 归档库名与历史 CHANGELOG 条目原样保留）。
+  - README：`README.md` / `README_cn.md` 双语重写——标题 Cmdr、紧接别名说明、定位（上游 fork 修改版、主要自用 + 公开分享、不做商业化、沿用上游暗色 logo）、差异化两点（Light 轻量化 / Everything is Plugin 一切皆插件）、「为什么额外取一个 LightCMDR 的别名：」一节、极简内核（libghostty 终端 + 少数不适合做成插件的简单功能）。
   - 术语：`docs/extensions.md` 改名 `docs/plugins.md` 并把正文措辞对齐为 Plugin；`AGENTS.md` / `.pi/APPEND_SYSTEM.md` 的引用与措辞同步。
-- **怎么验证**：`python3 scripts/generate-cmux-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/check-latency-guardrails.py`、纯 Python 测试与 PR 门禁 `checks`（ubuntu-24.04）全部通过；`swiftc -parse` 过改动的 Swift 文件。
-- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名 `cmux`、CLI 名、配置路径 `~/.config/cmux/`、`CmuxExtensionKit` 包名等）一律不改；上游 ExtensionKit 相关 SDK 文档里的 extension 指 Apple 的平台概念，不在本次术语改动范围。
+- **怎么验证**：`python3 scripts/generate-cmdr-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/check-latency-guardrails.py`、纯 Python 测试与 PR 门禁 `checks`（ubuntu-24.04）全部通过；`swiftc -parse` 过改动的 Swift 文件。
+- **边界**：内部标识（bundle id `com.xhqing.cmdr`、可执行名 `cmdr`、CLI 名、配置路径 `~/.config/cmdr/`、`CmdrExtensionKit` 包名等）一律不改；上游 ExtensionKit 相关 SDK 文档里的 extension 指 Apple 的平台概念，不在本次术语改动范围。
 
 ## [0.65.2.2-r44] - 2026-12-28
 
@@ -78,17 +86,17 @@ All notable changes to cmux are documented here.
 
 ### 变更（工具栏顶部只留 Files 与 Vault 两个 tab，移除「打开为 pane」与关闭按钮，2026-12-28）
 
-- **为什么改**：用户在截图里指定：工具栏（右侧边栏）顶部那排图标只留 **Files** 和 **Vault**，其余全部删掉——包括 Find（放大镜）、Dock、Cloud，以及「打开为 pane」的方形按钮和最右侧关闭按钮（X）。精简后的内核只保留两条最常用的入口，其余能力等 LightCMUX 插件层再做。
+- **为什么改**：用户在截图里指定：工具栏（右侧边栏）顶部那排图标只留 **Files** 和 **Vault**，其余全部删掉——包括 Find（放大镜）、Dock、Cloud，以及「打开为 pane」的方形按钮和最右侧关闭按钮（X）。精简后的内核只保留两条最常用的入口，其余能力等 LightCMDR 插件层再做。
 - **改了什么**：① `RightSidebarTabPreferences` 新增 `builtInModeBarModes = [.files, .sessions]`，作为 mode bar 的内置可见集合；`RightSidebarPanelView` 的 `availableModes` / `customizableModes` 都只从集合内取（用户即使把 Find/Dock/Cloud 的隐藏改回来、或通过 CLI 选中它们，也不会再出现在栏里），其他模式的视图代码与 `RightSidebarMode` 枚举保留不动；② `RightSidebarPanelView` 删除 `openAsPaneButton(mode:)` 与最右侧 `closeButton` 及其调用点，连同仅供关闭按钮使用的快捷键提示监视器与偏移常量一起清理；`onOpenAsPane` / `onClose` 两个构造参数仍在（测试与调用点兼容），但 mode bar 不再使用；③ tab 右键菜单只剩 Files / Vault 两项可切显示与隐藏。
 - **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过两个改动的 Swift 文件；左置 / 右置两种布局下 mode bar 变窄由现有 `RightSidebarModeBarTabWidths` / `RightSidebarPlacement` 逻辑覆盖，真实编译与 `unit-tests` 由 CI 执行；UI 上应只剩 Files、Vault 两个图标，工具栏右侧不再有方形与 X 按钮。
 - **边界**：① 只改 mode bar 的可见入口与按钮，`RightSidebarMode` 的 Find / Dock / Cloud 内容视图、命令面板、CLI（`right_sidebar`）与快捷键都保留，等后续功能裁剪再整块删；② `cmd+opt+B` 的显示 / 隐藏与工作区栏语义不变；③ 测试文件一律未改。
 
-### 变更（GitHub 仓库改名 light-cmux，硬编码 URL 同步，2026-12-28）
+### 变更（GitHub 仓库改名 light-cmdr，硬编码 URL 同步，2026-12-28）
 
-- **为什么改**：用户 2026-12-28 定：GitHub 仓库 `carboncmdr/cmux` 改名为 **`carboncmdr/light-cmux`**（GitHub 端已完成，旧 URL 由 GitHub 自动 302）。仓库里写死 `carboncmdr/cmux` 的地方（appcast 地址、更新检查、安装脚本、CI 断言、About 面板链接、文档与测试夹具）要跟上，否则断言与实际不一致、以后排查会被旧地址误导。
-- **改了什么**：18 个文件把 `carboncmdr/cmux` 换成 `carboncmdr/light-cmux`——`Resources/Info.plist` 的 `SUFeedURL`、`.github/workflows/build.yml` 的 `EXPECTED_FEED`、`scripts/install-release.sh` 的 `REPO` 与帮助文案、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、`Sources/App/About/AboutPanelView.swift` 的仓库链接、三处包测试与 `cmuxTests/EmptyWindowStateTests.swift` 的 URL 夹具、`README*.md` / `DEVELOPMENT.md` / `SYNC.md` / `PATCHES.md` / `TODO.md` / `.pi/APPEND_SYSTEM.md` 的引用与历史 issue 号前缀。
-- **边界**：**内部标识一律不改**——bundle id 仍 `com.xhqing.cmux`、可执行文件与 CLI 仍叫 `cmux`、配置仍 `~/.config/cmux/`、本地目录仍 `~/Developer/cmux`、tag 与版本号格式不变。已安装的旧版本（r39 等）`SUFeedURL` 仍指旧地址，由 GitHub 302 到新仓库，实测 `releases/latest/download/appcast.xml` 旧地址返回 200。
-- **回归检查**：纯字符串替换，无逻辑改动；`swiftc -parse` 过改动的 Swift、`bash -n` 过改动的 shell、`python3 scripts/generate-cmux-config-schema.py --check` 通过；CI 门禁照常。
+- **为什么改**：用户 2026-12-28 定：GitHub 仓库 `carboncmdr/cmdr` 改名为 **`carboncmdr/light-cmdr`**（GitHub 端已完成，旧 URL 由 GitHub 自动 302）。仓库里写死 `carboncmdr/cmdr` 的地方（appcast 地址、更新检查、安装脚本、CI 断言、About 面板链接、文档与测试夹具）要跟上，否则断言与实际不一致、以后排查会被旧地址误导。
+- **改了什么**：18 个文件把 `carboncmdr/cmdr` 换成 `carboncmdr/light-cmdr`——`Resources/Info.plist` 的 `SUFeedURL`、`.github/workflows/build.yml` 的 `EXPECTED_FEED`、`scripts/install-release.sh` 的 `REPO` 与帮助文案、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、`Sources/App/About/AboutPanelView.swift` 的仓库链接、三处包测试与 `cmdrTests/EmptyWindowStateTests.swift` 的 URL 夹具、`README*.md` / `DEVELOPMENT.md` / `SYNC.md` / `PATCHES.md` / `TODO.md` / `.pi/APPEND_SYSTEM.md` 的引用与历史 issue 号前缀。
+- **边界**：**内部标识一律不改**——bundle id 仍 `com.xhqing.cmdr`、可执行文件与 CLI 仍叫 `cmdr`、配置仍 `~/.config/cmdr/`、本地目录仍 `~/Developer/cmdr`、tag 与版本号格式不变。已安装的旧版本（r39 等）`SUFeedURL` 仍指旧地址，由 GitHub 302 到新仓库，实测 `releases/latest/download/appcast.xml` 旧地址返回 200。
+- **回归检查**：纯字符串替换，无逻辑改动；`swiftc -parse` 过改动的 Swift、`bash -n` 过改动的 shell、`python3 scripts/generate-cmdr-config-schema.py --check` 通过；CI 门禁照常。
 
 ### 修复（Release 门禁把 build-macos 认成 missing：`--workflow` 传了界面名而不是文件名，r42 被误跳过，2026-12-27）
 
@@ -121,12 +129,12 @@ All notable changes to cmux are documented here.
 - **改了什么**：版本号递进到 `0.65.2.2-r41`，代码内容在 r40 基础上多了两条修复——#181（`RightSidebarPanelView` 测试构造点补 `leadingChromeInset`，修 r39 起 `unit-tests` 编译失败）与 #182（Release 前置门禁）；r41 不再手动提前建 Release，等 tag 的 `build-macos` 与 `unit-tests` **都 success** 后由新版 `attach-release-asset` 自动创建 Release 并挂 zip / sha256 / appcast.xml，避免「Release 已是最新但没有资产」的窗口再次出现。
 - **边界**：① r40 的 tag 与 Release 保持原样，不删除、不改写；② r40 两条 tag run 是在排队阶段因未分配到 GitHub 托管 macOS runner 被系统取消（steps 为空，未编译、未跑测试，与 r39 的 `unit-tests` 编译失败是两回事）；r41 若同样被取消需重跑 tag run 直到拿到 runner；③ 安装到本机 /Applications 仍由用户单独决定。
 
-### 变更（项目更名 LightCMUX + 内核/插件方向，2026-12-27）
+### 变更（项目更名 LightCMDR + 内核/插件方向，2026-12-27）
 
-- **为什么改**：用户 2026-12-27 定下项目方向——砍掉上游大部分功能，只留少数必需能力，更名 **LightCMUX**；核心思想改为「极简内核 + Plugin / Extension 生态」，以后新功能尽量通过插件加，不轻易动源码。
-- **改了什么**：① `AGENTS.md` 标题改 `LightCMUX` 并新增「项目方向」节（命名口径、内核边界、插件优先）；② `.pi/APPEND_SYSTEM.md` 新增同名节（子项目会话启动即加载）；③ 双语 README 标题与简介改 `LightCMUX`（英文版用英文表达，语义对齐）。
-- **边界**：本轮只改名与记录方向，**内部标识一律不动**（代码/目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）；GitHub 仓库改名、发布 App 名 `LightCMUX.app`、产物文件名、功能裁剪与插件宿主设计另开 PR。
-- **补充（同日）**：用户要求「现有功能能移到 extension 层就移」，新增 `docs/extensions.md`——盘清现有扩展点（ExtensionKit 侧栏 / custom sidebar / Dock / cmux.json actions / hooks / CLI）、逐功能标注归属（内核保留 / 迁移到 extension / 砍）与迁移顺序；`AGENTS.md` 与 `.pi/APPEND_SYSTEM.md` 同步补上这条规则。
+- **为什么改**：用户 2026-12-27 定下项目方向——砍掉上游大部分功能，只留少数必需能力，更名 **LightCMDR**；核心思想改为「极简内核 + Plugin / Extension 生态」，以后新功能尽量通过插件加，不轻易动源码。
+- **改了什么**：① `AGENTS.md` 标题改 `LightCMDR` 并新增「项目方向」节（命名口径、内核边界、插件优先）；② `.pi/APPEND_SYSTEM.md` 新增同名节（子项目会话启动即加载）；③ 双语 README 标题与简介改 `LightCMDR`（英文版用英文表达，语义对齐）。
+- **边界**：本轮只改名与记录方向，**内部标识一律不动**（代码/目录里的 `cmdr`、bundle id `com.xhqing.cmdr`、CLI 命令名、配置路径 `~/.config/cmdr/`）；GitHub 仓库改名、发布 App 名 `LightCMDR.app`、产物文件名、功能裁剪与插件宿主设计另开 PR。
+- **补充（同日）**：用户要求「现有功能能移到 extension 层就移」，新增 `docs/extensions.md`——盘清现有扩展点（ExtensionKit 侧栏 / custom sidebar / Dock / cmdr.json actions / hooks / CLI）、逐功能标注归属（内核保留 / 迁移到 extension / 砍）与迁移顺序；`AGENTS.md` 与 `.pi/APPEND_SYSTEM.md` 同步补上这条规则。
 - **回归检查**：纯文档改动，不动版本号、不触发发版。
 
 ### 修复（工具栏左置时顶部条重叠、标题残留与边界不清，Issue #184 / PR #185，2026-12-27）
@@ -139,24 +147,24 @@ All notable changes to cmux are documented here.
 ### 新增（工具栏左置时取代工作区栏，原工作区栏开关改为控制工具栏，Issue #184 / PR #185，2026-12-27）
 
 - **为什么改**：r39 把工具栏放到左侧后，工作区栏仍并排在更左边、占着一列，用户明确要求「左边栏不需要存在」「原来控制左边栏的按钮改为控制右边栏」（Issue #184）——工具栏左置时直接占住最左一列，原控制工作区栏的开关（标题栏按钮 / 菜单项 / 快捷键 / 命令面板）改为控制这块工具栏。
-- **改了什么**：① `CmuxSettings.RightSidebarPlacement` 新增 `effectiveWorkspacesSidebarVisible(requested:)`（左置恒 `false`、右置原样返回）、`sidebarToggleTarget` 与 `SidebarToggleTarget`（左置 `.toolSidebar`、右置 `.workspacesSidebar`），`panelOrder` 左置且工具栏显示时不再列出 `.workspacesSidebar`；② `ContentView` 引入 `workspacesSidebarVisible`（有效可见性），三条布局分支（标准 HStack / `useWithinWindow` overlay / `retainsDefaultAppKitSidebarWhenHidden`）、宽度扣减、标题栏左右内边距与热区、分界线 `leadingInset`（左置恒 0）、遮挡判定 `isLeftSidebarVisible`、`SidePanelWidthFit` 入参均改用有效可见性；`applySidePanelFit` 在左置时不回写 `sidebarState`，保留用户开关意图以便切回右置时恢复；③ 开关分派：`AppDelegate.toggleSidebarInActiveMainWindow` 在左置时委托现有的 `toggleRightSidebarInActiveMainWindow`，`ContentView` 的标题栏 / 全屏控件 / 命令面板与 `WindowDecorationsController`、最小化模式标题栏控件统一走同一分派；④ 菜单项与命令面板标题跟随位置切换为「Toggle Tool Sidebar / 切换工具栏」（新增 `menu.view.toggleToolSidebar`、`command.toggleToolSidebar.title` 本地化键，en / zh-Hans）。
-- **怎么验证**：`RightSidebarPlacementTests` 新增 3 项（左置区域顺序、有效可见性、开关目标）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 过改动 Swift 文件；`generate-cmux-config-schema.py --check`、`lint-pbxproj-test-wiring.sh`、`check-latency-guardrails.py`、`lint-xcstrings.py`、`localization_defaults.py` 全绿；包测试与真编译由 CI `checks` / `unit-tests` / `build-macos` 负责。真机验收清单见 `PATCHES.md` P25。
-- **边界**：默认 `right` 行为不变；`sidebarState.isVisible` 仍是用户意图，切回右置按原值恢复；左置时不参与 `SidePanelWidthFit` 自适应收起；`cmux sidebar-state` 等只读接口保持原值；「Focus Sidebar」动作未改。
+- **改了什么**：① `CmdrSettings.RightSidebarPlacement` 新增 `effectiveWorkspacesSidebarVisible(requested:)`（左置恒 `false`、右置原样返回）、`sidebarToggleTarget` 与 `SidebarToggleTarget`（左置 `.toolSidebar`、右置 `.workspacesSidebar`），`panelOrder` 左置且工具栏显示时不再列出 `.workspacesSidebar`；② `ContentView` 引入 `workspacesSidebarVisible`（有效可见性），三条布局分支（标准 HStack / `useWithinWindow` overlay / `retainsDefaultAppKitSidebarWhenHidden`）、宽度扣减、标题栏左右内边距与热区、分界线 `leadingInset`（左置恒 0）、遮挡判定 `isLeftSidebarVisible`、`SidePanelWidthFit` 入参均改用有效可见性；`applySidePanelFit` 在左置时不回写 `sidebarState`，保留用户开关意图以便切回右置时恢复；③ 开关分派：`AppDelegate.toggleSidebarInActiveMainWindow` 在左置时委托现有的 `toggleRightSidebarInActiveMainWindow`，`ContentView` 的标题栏 / 全屏控件 / 命令面板与 `WindowDecorationsController`、最小化模式标题栏控件统一走同一分派；④ 菜单项与命令面板标题跟随位置切换为「Toggle Tool Sidebar / 切换工具栏」（新增 `menu.view.toggleToolSidebar`、`command.toggleToolSidebar.title` 本地化键，en / zh-Hans）。
+- **怎么验证**：`RightSidebarPlacementTests` 新增 3 项（左置区域顺序、有效可见性、开关目标）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 过改动 Swift 文件；`generate-cmdr-config-schema.py --check`、`lint-pbxproj-test-wiring.sh`、`check-latency-guardrails.py`、`lint-xcstrings.py`、`localization_defaults.py` 全绿；包测试与真编译由 CI `checks` / `unit-tests` / `build-macos` 负责。真机验收清单见 `PATCHES.md` P25。
+- **边界**：默认 `right` 行为不变；`sidebarState.isVisible` 仍是用户意图，切回右置按原值恢复；左置时不参与 `SidePanelWidthFit` 自适应收起；`cmdr sidebar-state` 等只读接口保持原值；「Focus Sidebar」动作未改。
 
 
 
-### 变更（对外名称改为 LightCMUX：显示名 + 构建 / 安装产物，2026-12-27）
+### 变更（对外名称改为 LightCMDR：显示名 + 构建 / 安装产物，2026-12-27）
 
-- **为什么改**：用户 2026-12-27 定了项目新方向，对外品牌名改为 **LightCMUX**；但代码、目录、bundle id、CLI 命令名、配置目录、环境变量等内部标识一律不改，避免破坏已有安装、脚本和用户配置。本轮只改「显示名 + 产物名 + 安装链路」。
-- **改了什么**：① `Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` 写成 `LightCMUX`（`CFBundleExecutable` 保持 `cmux`，bundle id 仍为 `com.xhqing.cmux`）；② `.github/workflows/build.yml` 打包前用 `ditto` 把 `cmux.app` 复制为 `LightCMUX.app`（包内可执行仍是 `Contents/MacOS/cmux`），产物改名 `LightCMUX-<版本>-macos-<arch>.zip` / `.sha256`，Actions artifact 名同步；校验 step 新增断言显示名 / bundle name / 可执行名 / bundle id，打包 step 复验签名并断言 zip 内是 `LightCMUX.app/Contents/MacOS/cmux`；③ 新增 `scripts/ci/set-appcast-name.py`，把 appcast 频道 `<title>` 改成 `LightCMUX`（`set-appcast-version.py` 继续管 item 显示版本，`sparkle:shortVersionString` 格式不变），`.github/workflows/attach-release-asset.yml` 的产物匹配改成 `LightCMUX-*.zip` / `.sha256`；④ `scripts/install-release.sh` 默认目标改 `/Applications/LightCMUX.app`、资产名改 `LightCMUX-…`，检测到旧 `${dest}/cmux.app` 时只打印可手动删除的提示（绝不自动删），运行实例保护与 `--dest` 语义不变；⑤ 双语 README、`DEVELOPMENT.md`、`.pi/APPEND_SYSTEM.md` 的用户可见安装路径与示例同步改为 `LightCMUX.app`。
-- **构建脚本身份改写**：`scripts/reloads.sh` 应用身份时把 `CFBundleName` / `CFBundleDisplayName` 写成 `LightCMUX`（默认构建与 `--tag` 构建为 `LightCMUX <tag>`，`--name` 显式指定时跟随用户值）；可执行名与产物路径仍用 `cmux`。
-- **刻意没改的内部标识**：可执行名 `cmux`（`CMUX_BUNDLED_CLI_PATH` / shell integration / 大量脚本依赖它）、CLI 命令 `cmux`、bundle id `com.xhqing.cmux`、配置目录 `~/.config/cmux/`、`CMUX_*` 环境变量、socket 与日志路径、Sparkle 公钥与签名 key、GitHub 仓库名 `carboncmdr/cmux`（仓库改名另行处理，PR 里附待同步硬编码清单）。内部构建路径（`/tmp/cmux-build/Build/Products/Release/cmux.app`、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、签名脚本等）也保持原样。
-- **怎么验证**：`bash -n scripts/install-release.sh`、`bash -n scripts/reloads.sh`、`python3 -m py_compile scripts/ci/set-appcast-name.py`、`python3 scripts/generate-cmux-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh` 全过；`Resources/Info.plist` 用 `plutil -lint` 校验；CI 的 `checks` 与完整 `build-macos` 验证「zip 里是 `LightCMUX.app`、包内 executable 仍是 `cmux`、`CFBundleDisplayName=LightCMUX`、bundle id 未变」。
+- **为什么改**：用户 2026-12-27 定了项目新方向，对外品牌名改为 **LightCMDR**；但代码、目录、bundle id、CLI 命令名、配置目录、环境变量等内部标识一律不改，避免破坏已有安装、脚本和用户配置。本轮只改「显示名 + 产物名 + 安装链路」。
+- **改了什么**：① `Resources/Info.plist` 的 `CFBundleDisplayName` / `CFBundleName` 写成 `LightCMDR`（`CFBundleExecutable` 保持 `cmdr`，bundle id 仍为 `com.xhqing.cmdr`）；② `.github/workflows/build.yml` 打包前用 `ditto` 把 `cmdr.app` 复制为 `LightCMDR.app`（包内可执行仍是 `Contents/MacOS/cmdr`），产物改名 `LightCMDR-<版本>-macos-<arch>.zip` / `.sha256`，Actions artifact 名同步；校验 step 新增断言显示名 / bundle name / 可执行名 / bundle id，打包 step 复验签名并断言 zip 内是 `LightCMDR.app/Contents/MacOS/cmdr`；③ 新增 `scripts/ci/set-appcast-name.py`，把 appcast 频道 `<title>` 改成 `LightCMDR`（`set-appcast-version.py` 继续管 item 显示版本，`sparkle:shortVersionString` 格式不变），`.github/workflows/attach-release-asset.yml` 的产物匹配改成 `LightCMDR-*.zip` / `.sha256`；④ `scripts/install-release.sh` 默认目标改 `/Applications/LightCMDR.app`、资产名改 `LightCMDR-…`，检测到旧 `${dest}/cmdr.app` 时只打印可手动删除的提示（绝不自动删），运行实例保护与 `--dest` 语义不变；⑤ 双语 README、`DEVELOPMENT.md`、`.pi/APPEND_SYSTEM.md` 的用户可见安装路径与示例同步改为 `LightCMDR.app`。
+- **构建脚本身份改写**：`scripts/reloads.sh` 应用身份时把 `CFBundleName` / `CFBundleDisplayName` 写成 `LightCMDR`（默认构建与 `--tag` 构建为 `LightCMDR <tag>`，`--name` 显式指定时跟随用户值）；可执行名与产物路径仍用 `cmdr`。
+- **刻意没改的内部标识**：可执行名 `cmdr`（`CMDR_BUNDLED_CLI_PATH` / shell integration / 大量脚本依赖它）、CLI 命令 `cmdr`、bundle id `com.xhqing.cmdr`、配置目录 `~/.config/cmdr/`、`CMDR_*` 环境变量、socket 与日志路径、Sparkle 公钥与签名 key、GitHub 仓库名 `carboncmdr/cmdr`（仓库改名另行处理，PR 里附待同步硬编码清单）。内部构建路径（`/tmp/cmdr-build/Build/Products/Release/cmdr.app`、`scripts/reloads.sh`、`scripts/check-bundle-home-paths.sh`、签名脚本等）也保持原样。
+- **怎么验证**：`bash -n scripts/install-release.sh`、`bash -n scripts/reloads.sh`、`python3 -m py_compile scripts/ci/set-appcast-name.py`、`python3 scripts/generate-cmdr-config-schema.py --check`、`bash scripts/lint-pbxproj-test-wiring.sh` 全过；`Resources/Info.plist` 用 `plutil -lint` 校验；CI 的 `checks` 与完整 `build-macos` 验证「zip 里是 `LightCMDR.app`、包内 executable 仍是 `cmdr`、`CFBundleDisplayName=LightCMDR`、bundle id 未变」。
 
 ### 修复（r39 起 `unit-tests` 编译失败：`RightSidebarPanelView` 新增 `leadingChromeInset` 未补进两个测试构造点，2026-12-27）
 
-- **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmuxTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmuxTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。
-- **改了什么**：`cmuxTests/HiddenRightSidebarContentMountingTests.swift` 与 `cmuxTests/WindowAndDragTests.swift` 两处 `RightSidebarPanelView(...)` 构造补 `leadingChromeInset: 0`（测试不涉及左置工具栏，0 即默认布局）；生产代码一行未改。
+- **为什么改**：r39（`sidebar.rightPosition`）给 `RightSidebarPanelView` 新增了必填属性 `leadingChromeInset`（左置时工具栏为交通灯让位），`ContentView` 的调用点已补，但 `cmdrTests/` 里两个手工构造 `RightSidebarPanelView` 的测试没补，于是 `unit-tests` 在编译阶段就失败：`HiddenRightSidebarContentMountingTests.swift:70:31: error: missing argument for parameter 'leadingChromeInset' in call`。`build-macos` 不编译 `cmdrTests`，所以 r39 / r40 的安装产物不受影响，但 CI 的 `unit-tests` 红点会挡住后续所有 tag 构建的测试结论。
+- **改了什么**：`cmdrTests/HiddenRightSidebarContentMountingTests.swift` 与 `cmdrTests/WindowAndDragTests.swift` 两处 `RightSidebarPanelView(...)` 构造补 `leadingChromeInset: 0`（测试不涉及左置工具栏，0 即默认布局）；生产代码一行未改。
 - **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过两个改动的测试文件；两处构造点已与 `Sources/RightSidebarPanelView.swift` 的属性清单逐项对齐。真实编译与测试由 CI 的 `unit-tests` 执行（下一次 tag 构建即可确认红点消失）。
 - **边界**：只修测试构造参数，不动 `leadingChromeInset` 的计算逻辑（左置时 `leadingInset` 的取值仍由 `ContentView` 决定），也不改 `build-macos` 是否编译测试的取舍。
 
@@ -171,15 +179,15 @@ All notable changes to cmux are documented here.
 
 ### 文档（改功能前先查上游，2026-12-27）
 
-- **为什么改**：用户 2026-12-27 立规：以后提 cmux 改动需求，先去上游 `manaflow-ai/cmux` 的 Issues / PR / 分支 / 提交里找现成或类似方案，有就参考 / 移植。本次「工具栏可放到左侧」上线后才发现上游早有三个相关 Open issue（`#2919` configurable sidebar position、`#17304` 左右两栏变通用容器、`#27270` 面板可停靠任意边），教训是没先查。
+- **为什么改**：用户 2026-12-27 立规：以后提 cmdr 改动需求，先去上游 `manaflow-ai/cmux` 的 Issues / PR / 分支 / 提交里找现成或类似方案，有就参考 / 移植。本次「工具栏可放到左侧」上线后才发现上游早有三个相关 Open issue（`#2919` configurable sidebar position、`#17304` 左右两栏变通用容器、`#27270` 面板可停靠任意边），教训是没先查。
 - **改了什么**：`.pi/APPEND_SYSTEM.md` 新增「改功能前先查上游」节（查法命令、有 / 无现成方案的处理、`gh` 必须带 `-R manaflow-ai/cmux` 的坑）；`DEVELOPMENT.md` 九.1 加「先查上游」一条并写上本次实例。
 - **回归检查**：纯文档改动，版本号不动、不触发 bump / 发版。
 
-### 新增（原生 CLI 子命令 `cmux split-move`：把已有 tab 搬到指定方向的新分屏，2026-12-27）
+### 新增（原生 CLI 子命令 `cmdr split-move`：把已有 tab 搬到指定方向的新分屏，2026-12-27）
 
-- **为什么改**：用户 2026-12-27 决定弃用 Orca、回到 Ghostty + cmux，并要求工作流与 cmux 完全解耦——cmux 专属的分屏 / 布局操作做成 cmux 自己的 CLI 子命令。原先是 `~/.pi/agent/extensions/split-move.ts`（pi 斜杠命令）+ `~/.pi/agent/patch/split-move/move.sh`（bash 封装 `cmux split-off`），逻辑依赖外部脚本与 jq；现在把这层逻辑原样搬进 CLI，成为 `cmux split-move`。
-- **改了什么**：新增 `CLI/CMUXCLI+SplitMove.swift`（参数解析、搬前校验、执行与回读），在 `CLI/cmux.swift` 增加子命令分发、连接 socket 前的参数校验与 `--help` 文案，并补进 `cmux help navigate` 与命令补全清单。语义照搬 move.sh：方向默认 `right`；选项 `--surface <id|ref>`（默认 `$CMUX_SURFACE_ID`）、`--workspace <id|ref>`（默认 `$CMUX_WORKSPACE_ID`，仅显式指定时传给 split-off）、`--focus <true|false>`（默认 true）、`--dry-run`、`-h/--help`；未知参数退出 2。搬前用 `pane.list` 解析 surface 所在 pane，找不到退出 3；源 pane 只有 1 个 tab 时拒绝搬走并给出两条出路（先 `cmux new-surface --type terminal --pane <pane>` 或改用内置快捷键 ⌥⇧⌘→），退出 4；`surface.split_off` 失败退出 5；成功后回读 `pane.list`，按 index 打印 `  <ref>  tabs=N  selected=<ref>` 布局摘要。纯数字索引仍交给 cmux 自己解析，不做搬前匹配。
-- **怎么验证**：新增 `cmuxCLITests/CLISplitMoveCommandTests.swift`（11 项：帮助文案、未知参数 / 非法 focus 退出 2、缺 surface 退出 3、surface 不在 workspace 退出 3、单 tab pane 退出 4 与两条出路、dry-run 命令与校验输出且不发 split_off、只有显式 `--workspace` 才进命令行、数字索引跳过搬前校验、成功路径回读并按 index 排序、split_off 失败退出 5）；`swiftc -parse -enable-bare-slash-regex` 过改动的 Swift 文件（与 PR `checks` 同口径）；`plutil -lint` 校验 `project.pbxproj` 结构、`scripts/lint-pbxproj-test-wiring.sh` 通过；真实编译与测试由 CI 的 `build-macos` / `unit-tests` 执行。
+- **为什么改**：用户 2026-12-27 决定弃用 Orca、回到 Ghostty + cmdr，并要求工作流与 cmdr 完全解耦——cmdr 专属的分屏 / 布局操作做成 cmdr 自己的 CLI 子命令。原先是 `~/.pi/agent/extensions/split-move.ts`（pi 斜杠命令）+ `~/.pi/agent/patch/split-move/move.sh`（bash 封装 `cmdr split-off`），逻辑依赖外部脚本与 jq；现在把这层逻辑原样搬进 CLI，成为 `cmdr split-move`。
+- **改了什么**：新增 `CLI/CMDRCLI+SplitMove.swift`（参数解析、搬前校验、执行与回读），在 `CLI/cmdr.swift` 增加子命令分发、连接 socket 前的参数校验与 `--help` 文案，并补进 `cmdr help navigate` 与命令补全清单。语义照搬 move.sh：方向默认 `right`；选项 `--surface <id|ref>`（默认 `$CMDR_SURFACE_ID`）、`--workspace <id|ref>`（默认 `$CMDR_WORKSPACE_ID`，仅显式指定时传给 split-off）、`--focus <true|false>`（默认 true）、`--dry-run`、`-h/--help`；未知参数退出 2。搬前用 `pane.list` 解析 surface 所在 pane，找不到退出 3；源 pane 只有 1 个 tab 时拒绝搬走并给出两条出路（先 `cmdr new-surface --type terminal --pane <pane>` 或改用内置快捷键 ⌥⇧⌘→），退出 4；`surface.split_off` 失败退出 5；成功后回读 `pane.list`，按 index 打印 `  <ref>  tabs=N  selected=<ref>` 布局摘要。纯数字索引仍交给 cmdr 自己解析，不做搬前匹配。
+- **怎么验证**：新增 `cmdrCLITests/CLISplitMoveCommandTests.swift`（11 项：帮助文案、未知参数 / 非法 focus 退出 2、缺 surface 退出 3、surface 不在 workspace 退出 3、单 tab pane 退出 4 与两条出路、dry-run 命令与校验输出且不发 split_off、只有显式 `--workspace` 才进命令行、数字索引跳过搬前校验、成功路径回读并按 index 排序、split_off 失败退出 5）；`swiftc -parse -enable-bare-slash-regex` 过改动的 Swift 文件（与 PR `checks` 同口径）；`plutil -lint` 校验 `project.pbxproj` 结构、`scripts/lint-pbxproj-test-wiring.sh` 通过；真实编译与测试由 CI 的 `build-macos` / `unit-tests` 执行。
 - **边界**：① 拒绝搬走唯一 tab 的规则不变（原 pane 会变空），需要搬走时仍用 ⌥⇧⌘→；② `--json` / `--id-format` 沿用 CLI 全局选项，success 时先打印 split-off 结果再打印布局摘要（与 move.sh 的输出顺序一致）；③ 未在 Python / pi 侧做任何改动，`~/.pi/agent/patch/split-move/move.sh` 暂不删除，待确认后由维护方移除。
 
 ## [0.65.2.2-r39] - 2026-12-27
@@ -187,8 +195,8 @@ All notable changes to cmux are documented here.
 ### 新增（右侧边栏可切到窗口左侧：`sidebar.rightPosition`，2026-12-26）
 
 - **为什么改**：用户想把右边那块工具栏（Files / Find / Vault / Dock / Cloud）放到窗口左边；选定的做法是只加位置开关（默认右侧，行为不变），面板的概念名、快捷键、宽度语义都不动。
-- **改了什么**：① `CmuxSettings` 新增枚举 `RightSidebarPosition`（`right` / `left`，catalog 键 `sidebar.rightPosition`，`UserDefaults` 键 `sidebarRightPosition`，默认 `right`）与纯策略 `RightSidebarPlacement`（分界线位置 `dividerX(totalWidth:sidebarWidth:leadingInset:)`、拖拽增长方向 `resizedWidth`、从左到右的区域顺序 `panelOrder`）；② `ContentView`：终端 + 工具栏的 HStack 按位置决定先后、面板对齐与分界线翻转、分界线与遮挡判定在左置时加上工作区栏宽作 `leadingInset`、拖拽与遮挡判定改用策略、overlay 模式给左栏让位、标题栏拖拽热区避让左侧那块（左栏宽 + 工具栏宽）、左置且工作区栏隐藏且非 minimal 模式时工具栏模式栏加 `titlebarLeadingInset` 避开交通灯、`sidebar.rightPosition` 变化时重排并同步 portal 几何；③ `SidebarResizerOcclusionResolver.dividerBandContains` 多一个 `rightEdge` 参数（默认 `.trailing`，旧调用与测试不变）；④ `BrowserWindowPortal` / `TerminalWindowPortal` 分界线事件透传在 Dock 位于内容左侧时改按 `dock.maxX` + `.leading` 命中区间；⑤ 设置页 Sidebar 区新增 segmented 控件（Left / Right）、设置搜索条目 `right-position`、`cmux.json` schema（含内嵌生成物）与解析、`cmux-settings` 键参考表、本地化（en / zh-Hans）。
-- **怎么验证**：`RightSidebarPlacementTests`（14 项）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 逐个过改动的 Swift 文件；`python3 scripts/generate-cmux-config-schema.py --check`、`scripts/lint-pbxproj-test-wiring.sh`、`scripts/check-latency-guardrails.py`、`scripts/lint-xcstrings.py`、`scripts/localization_defaults.py` 全绿；单元测试与真编译由 CI 的 `checks` / `build-macos` 负责。真机验收（装新版后走）：设置 → Sidebar → Right Sidebar Position 切到 Left，工具栏立刻出现在左侧工作区栏右边、拖动分界线方向正确、标题栏按钮可点；切回 Right 与旧布局一致。
+- **改了什么**：① `CmdrSettings` 新增枚举 `RightSidebarPosition`（`right` / `left`，catalog 键 `sidebar.rightPosition`，`UserDefaults` 键 `sidebarRightPosition`，默认 `right`）与纯策略 `RightSidebarPlacement`（分界线位置 `dividerX(totalWidth:sidebarWidth:leadingInset:)`、拖拽增长方向 `resizedWidth`、从左到右的区域顺序 `panelOrder`）；② `ContentView`：终端 + 工具栏的 HStack 按位置决定先后、面板对齐与分界线翻转、分界线与遮挡判定在左置时加上工作区栏宽作 `leadingInset`、拖拽与遮挡判定改用策略、overlay 模式给左栏让位、标题栏拖拽热区避让左侧那块（左栏宽 + 工具栏宽）、左置且工作区栏隐藏且非 minimal 模式时工具栏模式栏加 `titlebarLeadingInset` 避开交通灯、`sidebar.rightPosition` 变化时重排并同步 portal 几何；③ `SidebarResizerOcclusionResolver.dividerBandContains` 多一个 `rightEdge` 参数（默认 `.trailing`，旧调用与测试不变）；④ `BrowserWindowPortal` / `TerminalWindowPortal` 分界线事件透传在 Dock 位于内容左侧时改按 `dock.maxX` + `.leading` 命中区间；⑤ 设置页 Sidebar 区新增 segmented 控件（Left / Right）、设置搜索条目 `right-position`、`cmdr.json` schema（含内嵌生成物）与解析、`cmdr-settings` 键参考表、本地化（en / zh-Hans）。
+- **怎么验证**：`RightSidebarPlacementTests`（14 项）由 Leader 测试覆盖；`swiftc -parse -enable-bare-slash-regex` 逐个过改动的 Swift 文件；`python3 scripts/generate-cmdr-config-schema.py --check`、`scripts/lint-pbxproj-test-wiring.sh`、`scripts/check-latency-guardrails.py`、`scripts/lint-xcstrings.py`、`scripts/localization_defaults.py` 全绿；单元测试与真编译由 CI 的 `checks` / `build-macos` 负责。真机验收（装新版后走）：设置 → Sidebar → Right Sidebar Position 切到 Left，工具栏立刻出现在左侧工作区栏右边、拖动分界线方向正确、标题栏按钮可点；切回 Right 与旧布局一致。
 - **边界**：① 默认 `right`，老用户行为不变；② 宽度夹紧与自适应收起（`SidePanelWidthFit`）按逻辑面板名计算，不随物理位置变化；③ `WindowBackdropRole`（材质）与面板名称、快捷键均不改；④ 设置搜索锚点契约清单 `SettingsRowAnchorResolutionTests.rowConfigPaths` 已由 Leader 补一行 `sidebar.rightPosition`；⑤ 材质接缝、Dock 拖成 pane 坐标、焦点与快捷键、minimal 模式交通灯避让等只做了推演与静态核对，真机清单见 `PATCHES.md` P23。
 
 ### 变更（AGENTS.md 角色口径改为四级 agentLeader / projLeader / agentWorker / projWorker，2026-12-18）
@@ -203,17 +211,17 @@ All notable changes to cmux are documented here.
 
 - **为什么改**：用户装 r37 后按 ⌘L 毫无反应，Sleepy Mode 的「Lock Mac」按钮同样是死的。根因不在 r37 的分派逻辑：`SleepyPowerControls.lockMacNow()` 调的是 `/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession -suspend`，本机 macOS 26.5.2（25F84）上该二进制**已被彻底删除**（不是搬家：`find /System/Library /usr/bin -maxdepth 5 -name CGSession` 无结果）；`SystemCommandRunner` 对启动失败静默（`try? process.run()`），所以表现是「按了没反应」而不是报错。旧系统上 `CGSession` 仍然存在，只是 macOS 26 起没了。
 - **改了什么**：① `Sources/SleepyPowerControls.swift` 新增 `SystemLoginLock`（实现 `SleepyLoginLocking`），锁屏改为三级回退——先 `dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/A/login")` + `dlsym("SACLockScreenImmediate")` 同步调用（macOS 26 上符号仍在，无需 sudo、无需辅助功能权限；返回 0 视为已处理，不再叠加后面的机制，非 0 才继续回退）；取不到符号 → 旧系统的 `CGSession -suspend`（先 `isExecutableFile` 探测，避免又一次静默失败）；再兜底 `/usr/bin/pmset displaysleepnow`（只有配了「睡眠后立即要求密码」才有锁屏语义，故放最后）；② `Sources/SleepyPowerControlling.swift` 新增 `SleepyLoginLocking` 协议作为注入接缝（`lockThroughLoginFramework()` / `hasLegacySessionHelper()`），`SleepyPowerControls.init` 多一个 `loginLock:` 参数（默认 `SystemLoginLock()`），两级机制都能用假实现驱动。
-- **怎么验证**：`swiftc -typecheck` 过 `SystemLoginLock` 独立片段（`dlopen` / `dlsym` / `@convention(c)` 转换）；`swiftc -parse -enable-bare-slash-regex` 过全部改动 Swift 文件（与 PR `checks` 同口径）；本机 macOS 26.5.2 实测 `login.framework` 的 `SACLockScreenImmediate` 符号存在、`CGSession` 路径不存在；真编译与单元测试由 CI 的 `build-macos` / `unit-tests` 执行。功能验证待装 r38：⌘L、菜单「cmux → Lock Screen」、命令面板同名项都应立刻进登录锁屏；Sleepy Mode 的「Lock Mac」同样恢复。
+- **怎么验证**：`swiftc -typecheck` 过 `SystemLoginLock` 独立片段（`dlopen` / `dlsym` / `@convention(c)` 转换）；`swiftc -parse -enable-bare-slash-regex` 过全部改动 Swift 文件（与 PR `checks` 同口径）；本机 macOS 26.5.2 实测 `login.framework` 的 `SACLockScreenImmediate` 符号存在、`CGSession` 路径不存在；真编译与单元测试由 CI 的 `build-macos` / `unit-tests` 执行。功能验证待装 r38：⌘L、菜单「cmdr → Lock Screen」、命令面板同名项都应立刻进登录锁屏；Sleepy Mode 的「Lock Mac」同样恢复。
 - **边界**：① `SACLockScreenImmediate` 是私有 API（`login.framework`），Apple 若在后续系统移除该符号会自动落到后两级，不会静默失效（三级都失败才无声，且此时 `pmset` 兜底仍有可见反馈——屏幕熄灭）；② 只改锁屏机制，不动 r37 的快捷键分派、配置与命令面板；③ 不改 `SystemCommandRunner` 的静默语义（影响面太大，另评）。
 
 ## [0.65.2.2-r37] - 2026-12-16
 
 ### 新增（App 内置「锁屏」动作，`shortcuts.bindings.lockScreen` 可绑定，2026-12-16）
 
-- **为什么改**：用户把系统锁屏快捷键设成 ⌘L（`NSGlobalDomain` 的 `NSUserKeyEquivalents` 里 `"Lock Screen" = "@l"`），在 Ghostty 等 App 里有效，在 cmux 终端里无效。根因不是配置：终端聚焦时 `AppDelegate.cmux_performKeyEquivalent` 先把带 Cmd 的键交给主菜单，未命中再交给 Ghostty 的 `performKeyEquivalentAfterMenuMiss`，该方法对「无 Ghostty 绑定」的 Cmd 组合 `keyDown` 后直接返回 true——事件被吞，App 层菜单等效键（用户自定义的 Lock Screen）再也收不到。凡依赖 App 层菜单等效键的全局快捷键，在 cmux 终端里都会失效。
-- **改了什么**：① `KeyboardShortcutSettings.Action` 新增 `lockScreen`（默认未绑定），`AppDelegate.handleCustomShortcut` 在 App 级分派里处理它，执行 `SleepyModeController.shared.powerControls.lockMacNow()`（`CGSession -suspend`，与 Sleepy Mode 的「Lock Mac」同一路径）——不经终端，前台跑 pi / vim 也照常锁屏；② `CmuxSettings.ShortcutAction` 同步新增 `lockScreen`（App 组、显示名、默认无快捷键），设置页快捷键列表与 `cmux.json` 的 `shortcuts.bindings` 都能认；③ 命令面板新增 `palette.lockScreen`（含快捷键提示映射），App 菜单新增「Lock Screen」项（显示用户配置的快捷键）；④ `schemas/config/cmux.schema.json` 的 `shortcuts.bindings` 允许值加 `lockScreen`，并重新生成内嵌 schema；⑤ 本地化补 `menu.app.lockScreen` / `shortcut.lockScreen.label` / `command.lockScreen.*` 三条文案（英 / 日 / 简体中文）。
-- **怎么验证**：`swiftc -parse` 过全部改动 Swift 文件（与 PR `checks` 同口径）；`python3 scripts/generate-cmux-config-schema.py --check` 通过；`Resources/Localizable.xcstrings` 解析无重复键。**功能验证待装新版走一遍**（本机不替换正在运行的 cmux）：`~/.config/cmux/cmux.json` 写入 `{"shortcuts": {"bindings": {"lockScreen": "cmd+l"}}}`，在终端（pi / vim 等 TUI 前台）按 ⌘L 应立刻进入登录锁屏；菜单「cmux → Lock Screen」与命令面板同名项同样生效；旧版本按同样的键不锁屏。编译与单元测试由 CI 的 `build-macos` / `unit-tests` 执行，`cmuxTests/SystemWideHotkeyShortcutPolicyTests.swift` 的 sharedShortcutCatalogCoversEveryAppActionAndPreservesDefaults 会强制两个枚举的 action id 集合一致。
-- **边界**：① 默认未绑定，不动任何现有键位，⌘L 要用户在 `cmux.json` 显式绑定后才由 cmux 接管；② 只做锁屏，不附带任何改动系统快捷键的行为；③ 不改 Ghostty「未绑定 Cmd 组合吞键」的通用行为（影响所有未绑定 Cmd 组合，风险另评）；④ 锁的是本机登录会话，终端里的 SSH 远端不感知该快捷键。
+- **为什么改**：用户把系统锁屏快捷键设成 ⌘L（`NSGlobalDomain` 的 `NSUserKeyEquivalents` 里 `"Lock Screen" = "@l"`），在 Ghostty 等 App 里有效，在 cmdr 终端里无效。根因不是配置：终端聚焦时 `AppDelegate.cmdr_performKeyEquivalent` 先把带 Cmd 的键交给主菜单，未命中再交给 Ghostty 的 `performKeyEquivalentAfterMenuMiss`，该方法对「无 Ghostty 绑定」的 Cmd 组合 `keyDown` 后直接返回 true——事件被吞，App 层菜单等效键（用户自定义的 Lock Screen）再也收不到。凡依赖 App 层菜单等效键的全局快捷键，在 cmdr 终端里都会失效。
+- **改了什么**：① `KeyboardShortcutSettings.Action` 新增 `lockScreen`（默认未绑定），`AppDelegate.handleCustomShortcut` 在 App 级分派里处理它，执行 `SleepyModeController.shared.powerControls.lockMacNow()`（`CGSession -suspend`，与 Sleepy Mode 的「Lock Mac」同一路径）——不经终端，前台跑 pi / vim 也照常锁屏；② `CmdrSettings.ShortcutAction` 同步新增 `lockScreen`（App 组、显示名、默认无快捷键），设置页快捷键列表与 `cmdr.json` 的 `shortcuts.bindings` 都能认；③ 命令面板新增 `palette.lockScreen`（含快捷键提示映射），App 菜单新增「Lock Screen」项（显示用户配置的快捷键）；④ `schemas/config/cmdr.schema.json` 的 `shortcuts.bindings` 允许值加 `lockScreen`，并重新生成内嵌 schema；⑤ 本地化补 `menu.app.lockScreen` / `shortcut.lockScreen.label` / `command.lockScreen.*` 三条文案（英 / 日 / 简体中文）。
+- **怎么验证**：`swiftc -parse` 过全部改动 Swift 文件（与 PR `checks` 同口径）；`python3 scripts/generate-cmdr-config-schema.py --check` 通过；`Resources/Localizable.xcstrings` 解析无重复键。**功能验证待装新版走一遍**（本机不替换正在运行的 cmdr）：`~/.config/cmdr/cmdr.json` 写入 `{"shortcuts": {"bindings": {"lockScreen": "cmd+l"}}}`，在终端（pi / vim 等 TUI 前台）按 ⌘L 应立刻进入登录锁屏；菜单「cmdr → Lock Screen」与命令面板同名项同样生效；旧版本按同样的键不锁屏。编译与单元测试由 CI 的 `build-macos` / `unit-tests` 执行，`cmdrTests/SystemWideHotkeyShortcutPolicyTests.swift` 的 sharedShortcutCatalogCoversEveryAppActionAndPreservesDefaults 会强制两个枚举的 action id 集合一致。
+- **边界**：① 默认未绑定，不动任何现有键位，⌘L 要用户在 `cmdr.json` 显式绑定后才由 cmdr 接管；② 只做锁屏，不附带任何改动系统快捷键的行为；③ 不改 Ghostty「未绑定 Cmd 组合吞键」的通用行为（影响所有未绑定 Cmd 组合，风险另评）；④ 锁的是本机登录会话，终端里的 SSH 远端不感知该快捷键。
 
 ## [0.65.2.2-r36] - 2026-12-11
 
@@ -221,7 +229,7 @@ All notable changes to cmux are documented here.
 
 - **为什么改**：用户打开一个 `.py` 文件（FilePreviewPanel 的 text 模式）按 Cmd+F 没反应。现状是 `TabManager.startSearch()` 只分派 terminal / browser / markdown 三类面板，file preview 一律返回 false——菜单项把快捷键吃掉后什么都不做；`findNext` / `findPrevious` / `hideFind` / `canUseSelectionForFind` 同样没有 file preview 分支，Find 菜单的可用状态也不跟文本预览的真实查找栏走。
 - **改了什么**（上游 commit `eba70e732` 的移植，实现逐行一致）：① `Sources/Panels/FilePreviewTextEditor.swift`：`makeFilePreviewTextView()` 增加 `usesFindBar = true`；新增 `extension FilePreviewPanel` 暴露 `isTextFindBarVisible` / `canUseSelectionForFind` / `startFind` / `findNext` / `findPrevious` / `useSelectionForFind` / `hideFind` / `performTextFindAction`，走 NSTextFinder 原生内联查找栏；隐藏时若焦点在查找栏就还给文档。② `Sources/TabManager.swift`：`isFindVisible` 与 `canUseSelectionForFind` 各加文本预览项；`startSearch` / `searchSelection` / `findNext` / `findPrevious` / `hideFind` 按 MarkdownPanel 的写法补 `focusedTextFilePreviewPanel` 分支，非 text 预览模式返回 false 继续穿透。
-- **怎么验证**：`cmuxTests/PaneFocusFindResponderTests.swift` 新增两个上游 suite——`FilePreviewTextFindRoutingTests` 覆盖文本模式 Cmd+F 被处理、查找栏显示、`isFindVisible` 跟随真实可见性、隐藏后焦点回文档、Cmd+E 选中内容可用、非文本（Quick Look / 二进制）预览继续穿透；`FilePreviewTextFindBarTests` 覆盖查找栏显示与搜索框焦点、下一个 / 上一个、用选中内容作查找串。`swiftc -parse` 过改动文件（与 PR `checks` 同口径），单元测试与完整编译由 CI 的 `unit-tests` / `build-macos` 验证。
+- **怎么验证**：`cmdrTests/PaneFocusFindResponderTests.swift` 新增两个上游 suite——`FilePreviewTextFindRoutingTests` 覆盖文本模式 Cmd+F 被处理、查找栏显示、`isFindVisible` 跟随真实可见性、隐藏后焦点回文档、Cmd+E 选中内容可用、非文本（Quick Look / 二进制）预览继续穿透；`FilePreviewTextFindBarTests` 覆盖查找栏显示与搜索框焦点、下一个 / 上一个、用选中内容作查找串。`swiftc -parse` 过改动文件（与 PR `checks` 同口径），单元测试与完整编译由 CI 的 `unit-tests` / `build-macos` 验证。
 - **边界**：只影响 FilePreviewPanel 的 text 模式；PDF / 图片 / Quick Look 等非文本预览不响应查找、路由穿透不变；终端 / 浏览器 / Markdown 面板的查找行为不变。
 
 ## [0.65.2.2-r35] - 2026-12-08
@@ -229,38 +237,38 @@ All notable changes to cmux are documented here.
 ### 移除（Phone 功能与 Devices 设备联动，Issue #160 / #101，2026-12-06）
 
 - **为什么改**：用户明确「Phone 那部分功能不需要了」（2026-12-05）。Phone（iPhone/iPad 配对、推送、模拟器/浏览器串流、手机端 Agent Chat 数据通道）与 Devices（同一账号其它 Mac 的发现、配对、终端镜像、侧边栏 My Devices 入口）占据约一成代码量与对应测试面积，且与 Cloud / Auth 装配点深度耦合，是 #101「移除 Cloud / Mobile / Devices / Auth，只保留 Remote」的第一组。
-- **改了什么**：① 删除 `Sources/Mobile`（62 个文件）、`Sources/Devices`（53 个）、`Sources/TerminalController+Mobile*.swift`（20 个）、`Packages/macOS/CmuxMobileHost`（44 个）与 `CmuxPhonePush`（11 个）；② Cloud 目录删除 13 个 Phone/Presence 文件，并删除 `CmuxCloud` 包里只服务手机推送的 `PhonePush/` 12 个文件与其测试；③ 移除全部装配点：`TerminalController`（mobile host v2 RPC 与视图上报共约 1800 行）、`AppDelegate`（配对/推送/设备注册/presence 装配）、Host Settings 的 Mobile / Iroh 面板实现、通知页「转发到 iPhone」整段、浏览器面板的 Mobile 串流与配对面板、Cloud 树的 My Devices 入口与设备行、Workspace / Surface 的 Device 终端与布局宿主、`MacAuthComposition` 的登出清理、pbxproj 的 469 处引用；④ `cmuxTests` 删除 Mobile/Phone/Device/Devices 专用测试 55 个，pbxproj 同步清理。
-- **保留**：Remote（SSH/tmux）一行未动——`Sources/RemoteTmux*`、`Packages/macOS/CmuxRemoteSession` / `CmuxRemoteWorkspace` / `CmuxRemoteDaemon` 及其测试；共享包 `CMUXMobileCore`、`CmuxAgentChat`、`CmuxFoundation`、`CmuxTerminalSharing` 保留。Agent Chat 的会话注册表/转写服务（桌面侧会话列表、全局搜索、Current Work 使用）从 `Sources/Mobile/AgentChat` 与 `CmuxMobileHost/AgentChat` 迁到 `Sources/AgentChat/`；CLI 浏览器对话框仲裁需要的 `MobileBrowserDialogBroker` 迁到 `Sources/BrowserDialogBroker.swift`；诊断环改名为 `AppDiagnostics`。
+- **改了什么**：① 删除 `Sources/Mobile`（62 个文件）、`Sources/Devices`（53 个）、`Sources/TerminalController+Mobile*.swift`（20 个）、`Packages/macOS/CmdrMobileHost`（44 个）与 `CmdrPhonePush`（11 个）；② Cloud 目录删除 13 个 Phone/Presence 文件，并删除 `CmdrCloud` 包里只服务手机推送的 `PhonePush/` 12 个文件与其测试；③ 移除全部装配点：`TerminalController`（mobile host v2 RPC 与视图上报共约 1800 行）、`AppDelegate`（配对/推送/设备注册/presence 装配）、Host Settings 的 Mobile / Iroh 面板实现、通知页「转发到 iPhone」整段、浏览器面板的 Mobile 串流与配对面板、Cloud 树的 My Devices 入口与设备行、Workspace / Surface 的 Device 终端与布局宿主、`MacAuthComposition` 的登出清理、pbxproj 的 469 处引用；④ `cmdrTests` 删除 Mobile/Phone/Device/Devices 专用测试 55 个，pbxproj 同步清理。
+- **保留**：Remote（SSH/tmux）一行未动——`Sources/RemoteTmux*`、`Packages/macOS/CmdrRemoteSession` / `CmdrRemoteWorkspace` / `CmdrRemoteDaemon` 及其测试；共享包 `CMDRMobileCore`、`CmdrAgentChat`、`CmdrFoundation`、`CmdrTerminalSharing` 保留。Agent Chat 的会话注册表/转写服务（桌面侧会话列表、全局搜索、Current Work 使用）从 `Sources/Mobile/AgentChat` 与 `CmdrMobileHost/AgentChat` 迁到 `Sources/AgentChat/`；CLI 浏览器对话框仲裁需要的 `MobileBrowserDialogBroker` 迁到 `Sources/BrowserDialogBroker.swift`；诊断环改名为 `AppDiagnostics`。
 - **怎么验证**：`python3 scripts/tests/test_phone_devices_removed.py` 6 项全绿；`grep -rn "MobileHostService\|MobileStateSync\|MobilePairingPanel\|DeviceLinkRuntime\|DevicePresenceSubscriber" Sources` 无输出；`swiftc -parse -enable-bare-slash-regex` 过全部改动的 Swift 文件（与 PR `checks` 同口径）；`./scripts/lint-pbxproj-test-wiring.sh` 通过；`plutil -convert json` 校验 pbxproj 结构合法、无新增悬空引用。真编译由分支上的 `build-macos` 验证（本机无完整 Xcode）。
-- **风险与边界**：① 这是约 1.3 万行的删除，`TerminalController` / `AppDelegate` / Cloud 树 / 浏览器对话框是耦合最深的四处，编译错误需靠 2~3 轮 `build-macos` 收敛；② 混合测试文件（`NotificationFeedHistoryTests`、`TerminalAndGhosttyTests`、`WorkspaceCreateWorkingDirectoryTests`、`ManagedPolicy*Tests`、AgentChat 系列等）仍引用被删的 mobile RPC / `CmuxMobileHost` 模块，需测试责任方按保留功能裁剪（Worker 不改测试）；③ 测试主机（Settings 的 Networking / My Devices 面板）由 `CmuxSettingsUI` 包提供，本次只移除了其宿主实现，面板本身留待第二组清理；④ Cloud 树里的设备行渲染代码保留但数据源已断（tree source 改为 `.cloud`），随第二组删 Cloud 时一并清理。
+- **风险与边界**：① 这是约 1.3 万行的删除，`TerminalController` / `AppDelegate` / Cloud 树 / 浏览器对话框是耦合最深的四处，编译错误需靠 2~3 轮 `build-macos` 收敛；② 混合测试文件（`NotificationFeedHistoryTests`、`TerminalAndGhosttyTests`、`WorkspaceCreateWorkingDirectoryTests`、`ManagedPolicy*Tests`、AgentChat 系列等）仍引用被删的 mobile RPC / `CmdrMobileHost` 模块，需测试责任方按保留功能裁剪（Worker 不改测试）；③ 测试主机（Settings 的 Networking / My Devices 面板）由 `CmdrSettingsUI` 包提供，本次只移除了其宿主实现，面板本身留待第二组清理；④ Cloud 树里的设备行渲染代码保留但数据源已断（tree source 改为 `.cloud`），随第二组删 Cloud 时一并清理。
 
 ## [0.65.2.2-r34] - 2026-12-07
 
 ### 修复（Markdown 就地编辑：含行内公式的段落 / 列表 / 标题点不开，数学笔记像编辑失效，Issue #162，2026-12-07）
 
-- **为什么改**：用户报告一篇数学笔记在「就地编辑」模式下滑钮拨到「笔」后点内容毫无反应。实测该文档 125 个块里只有 42 块能编辑、81 块因含行内公式被**静默拒绝**——`canEditBlock` 把 `.cmux-math` / `.katex` 整类判为不可编辑，而点击被拒绝时既没有提示也没有光标，看起来就是功能失效。另有一个叠加问题：KaTeX 渲染时执行 `el.innerHTML = …` 把原本用于回写的隐藏 `.cmux-source` 覆盖掉了，所以即使放开限制也无法无损写回公式源码。
-- **改了什么**：① `Resources/markdown-viewer/shell.html`：`renderKaTeXBlocks` 渲染前摘下 `.cmux-source`、渲染后原样挂回，保留公式的原始 TeX；`__cmuxRenderMarkdown` 在开头比较 `CmuxMarkdownEditor.currentSource()`，宿主回声（面板把页面刚提交的文档推回来、保存重推同一份）直接跳过整篇重渲染，只重新打块区间——数学文档的 KaTeX 后处理 DOM 永远不可能与重新解析的 HTML 相等，旧比较会在每次回声时整篇替换、把用户刚点开的下一块连同光标一起冲掉。② `Resources/markdown-viewer/markdown-editor.js`：行内公式改成 `contenteditable=false` 的原子岛——块的普通文字照常编辑，光标落在岛外，提交时按 `.cmux-source` 的原始 TeX 写回；`canEditBlock` 只拒绝独立 `$$` 公式块、表格、Mermaid / Vega、图片、frontmatter 与只剩公式的块，并且忽略 KaTeX 内部的 `<svg>`（`\sqrt` 等符号会生成 SVG，但它在公式岛内、可从源码回写）；Backspace / Delete 与 `beforeinput` 在删除会带走公式岛时阻止删除，避免提交时静默丢公式；IME 组合输入不拦。
+- **为什么改**：用户报告一篇数学笔记在「就地编辑」模式下滑钮拨到「笔」后点内容毫无反应。实测该文档 125 个块里只有 42 块能编辑、81 块因含行内公式被**静默拒绝**——`canEditBlock` 把 `.cmdr-math` / `.katex` 整类判为不可编辑，而点击被拒绝时既没有提示也没有光标，看起来就是功能失效。另有一个叠加问题：KaTeX 渲染时执行 `el.innerHTML = …` 把原本用于回写的隐藏 `.cmdr-source` 覆盖掉了，所以即使放开限制也无法无损写回公式源码。
+- **改了什么**：① `Resources/markdown-viewer/shell.html`：`renderKaTeXBlocks` 渲染前摘下 `.cmdr-source`、渲染后原样挂回，保留公式的原始 TeX；`__cmdrRenderMarkdown` 在开头比较 `CmdrMarkdownEditor.currentSource()`，宿主回声（面板把页面刚提交的文档推回来、保存重推同一份）直接跳过整篇重渲染，只重新打块区间——数学文档的 KaTeX 后处理 DOM 永远不可能与重新解析的 HTML 相等，旧比较会在每次回声时整篇替换、把用户刚点开的下一块连同光标一起冲掉。② `Resources/markdown-viewer/markdown-editor.js`：行内公式改成 `contenteditable=false` 的原子岛——块的普通文字照常编辑，光标落在岛外，提交时按 `.cmdr-source` 的原始 TeX 写回；`canEditBlock` 只拒绝独立 `$$` 公式块、表格、Mermaid / Vega、图片、frontmatter 与只剩公式的块，并且忽略 KaTeX 内部的 `<svg>`（`\sqrt` 等符号会生成 SVG，但它在公式岛内、可从源码回写）；Backspace / Delete 与 `beforeinput` 在删除会带走公式岛时阻止删除，避免提交时静默丢公式；IME 组合输入不拦。
 - **怎么验证**：`swift scripts/tests/test_markdown_editor_inplace.swift` 73 项全绿（原 63 项 + 新增场景 14：段落 / 列表 / 标题 / 引用里的行内公式可编辑且源码原样保留、独立公式块仍只读；场景 15：宿主回声保留另一个块的编辑态），实现前这 10 条断言是红的；`node --check` 过 `markdown-editor.js`；真实数学文档（125 块）可编辑块从 42 升到 87（其余 38 块是独立公式块、表格与分隔线），`\sqrt` 标题可编辑、公式源码不变；连续 Backspace / `beforeinput` 在公式岛旁的删除均被拦下（`keydownPrevented` / `beforeinputPrevented` 为 true）且公式源码保留。
 - **边界**：① 公式本身仍不在就地编辑里改（岛内是 KaTeX 渲染结果），需要改公式请切 TextEdit；② 独立 `$$` 公式块、表格、Mermaid / Vega、图片、frontmatter 保持只读且仍无提示（后续可在拒绝时给可见反馈）；③ 只拦截键盘 Backspace / Delete 与 `beforeinput` 删除，`document.execCommand('delete')` 这类非用户路径不在保护范围内；④ 宿主回声跳过只以「页面当前 source 与推送的 md 完全相同」为条件——外部改成不同内容时仍会重渲染，dirty 保护仍由面板负责。
 
 ### 修复（unit-tests 的 llbuild 改为按内容比对：缓存恢复后主 target 不再全量重编，Issue #156，2026-12-06）
 
-- **为什么改**：PR #158 还原源文件 mtime 之后，第三轮实测（run2b 47545547501）依赖包确实增量了，但主 target `cmux` 仍有 5,451 个编译任务全量重编、和冷构建一模一样（SwiftCompile 7,709 行 vs 冷 12,838 行，构建 75.4 分钟）。根因不在源文件 mtime，而在 llbuild 的文件比对模式：它默认按 mtime 判断输入是否变化，而跨 runner 恢复的缓存产物与本次 checkout 的源文件之间，mtime 本来就不可重现。
-- **改了什么**：`.github/workflows/unit-tests.yml` 的 job 级 `env` 加 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`——GitHub Actions 的 env 会 export 给 xcodebuild，Swift Build 从启动它的 xcodebuild 环境里读这个设置，所以「运行 cmuxTests」与「失败用例二次调用」两个跑 xcodebuild 的 step 同时生效。项目里 `scripts/ci/compile-app-host-test-product.sh` 早已用同一设置解决同一问题（run 36022099083：1,616 个 Xcode 文件「只差 mtime」也被重编），它同时记下了「build database 在一个模式里写过之后换模式会重跑全部任务」这条前提。
+- **为什么改**：PR #158 还原源文件 mtime 之后，第三轮实测（run2b 47545547501）依赖包确实增量了，但主 target `cmdr` 仍有 5,451 个编译任务全量重编、和冷构建一模一样（SwiftCompile 7,709 行 vs 冷 12,838 行，构建 75.4 分钟）。根因不在源文件 mtime，而在 llbuild 的文件比对模式：它默认按 mtime 判断输入是否变化，而跨 runner 恢复的缓存产物与本次 checkout 的源文件之间，mtime 本来就不可重现。
+- **改了什么**：`.github/workflows/unit-tests.yml` 的 job 级 `env` 加 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`——GitHub Actions 的 env 会 export 给 xcodebuild，Swift Build 从启动它的 xcodebuild 环境里读这个设置，所以「运行 cmdrTests」与「失败用例二次调用」两个跑 xcodebuild 的 step 同时生效。项目里 `scripts/ci/compile-app-host-test-product.sh` 早已用同一设置解决同一问题（run 36022099083：1,616 个 Xcode 文件「只差 mtime」也被重编），它同时记下了「build database 在一个模式里写过之后换模式会重跑全部任务」这条前提。
 - **怎么验证**：`python3 scripts/tests/test_unit_tests_workflow_cache.py` 8 项全绿（新增断言锁住 job env 里的 `XCBUILD_FILE_SYSTEM_MODE: checksum-only`，被删或写错就变红）；`actionlint` 与 YAML 解析通过。真实效果看两次 dispatch：第一次启用时 build database 的模式变了，会重跑一次全量（预期，与冷构建同量级）；第二次起主 target 的 SwiftCompile 行数与构建时长应显著下降——这两项 summary 里本来就有。
 - **边界**：① checksum 比对的是**内容**，内容变了必然重编、不会漏编（比 mtime 更严格的方向）；② 按 commit 时间还原 mtime 的脚本保留：checksum-only 下它不参与判定，但仍是设置被移除 / 其它工具读 mtime 时的兜底，两者不冲突；③ 缓存 key 不用改：模式由环境决定，同一份缓存被另一模式读取时 build database 自己认定「模式不同」并重跑全部任务，自愈成正确结果、不会产出错误的增量；④ 该变量只作用于本 job，不影响 build-macos 的 Release 构建。
 
 ### 修复（unit-tests 缓存恢复后仍全量重编：按 commit 时间还原源文件 mtime，Issue #156，2026-12-05）
 
-- **为什么改**：PR #157 给 unit-tests 加了 `/tmp/cmux-build` 缓存，两轮 `workflow_dispatch` 实测缓存确实恢复成功（10GB），但编译量几乎没降——SwiftCompile 12,838 行，冷构建 12,313 行，只省了 7 分钟。根因不在缓存本身：`actions/checkout` 写出的源文件 mtime 是**本次 checkout 的时间**，比缓存里 `.o` / `.swiftmodule` 的 mtime 新，xcodebuild 据此认定每个源文件都变了，缓存里的产物一个都用不上——缓存命中成立的前提是「文件没变」能被看见，而 mtime 是它唯一能看见的东西。
+- **为什么改**：PR #157 给 unit-tests 加了 `/tmp/cmdr-build` 缓存，两轮 `workflow_dispatch` 实测缓存确实恢复成功（10GB），但编译量几乎没降——SwiftCompile 12,838 行，冷构建 12,313 行，只省了 7 分钟。根因不在缓存本身：`actions/checkout` 写出的源文件 mtime 是**本次 checkout 的时间**，比缓存里 `.o` / `.swiftmodule` 的 mtime 新，xcodebuild 据此认定每个源文件都变了，缓存里的产物一个都用不上——缓存命中成立的前提是「文件没变」能被看见，而 mtime 是它唯一能看见的东西。
 - **改了什么**：① 新增 `scripts/ci/restore_file_mtimes.py`（纯标准库）：一次 `git log --format=%ct --name-only --no-renames HEAD` 走出每个被跟踪文件的「最后修改 commit 时间」（从新到旧遍历、第一次出现即最后修改），再批量 `os.utime` 还原；只处理 `isfile` 存在的常规文件、跳过 `.git`、不碰未跟踪文件；子模块从 `git submodule status --recursive` 逐个取自己的 `HEAD` 时间，递归刷新其下所有文件与目录（跳过各自的 `.git`；未初始化的子模块跳过，不能拿父仓库的答案顶上）；非 git 仓库 / git 命令失败 → stderr 说明原因 + exit 2，绝不降级成「全部设成现在」。实测 13,271 个文件 1.25 秒（第二次 0.76 秒）。② `.github/workflows/unit-tests.yml`：checkout 之后、缓存 restore 之前加一步「恢复源文件 mtime（让缓存 DerivedData 变成增量）」，注释写清两轮实测数据与根因。③ `.github/workflows/pr-checks.yml`：Issue #156 那条门禁 step 追加 `test_restore_file_mtimes.py`，脚本被删 / mtime 逻辑被改掉时门禁变红。
 - **怎么验证**：`python3 scripts/tests/test_restore_file_mtimes.py` 4 项全绿（最后修改时间归属、幂等、未跟踪文件不动、非 git 目录大声失败）；`python3 -m py_compile scripts/ci/restore_file_mtimes.py`；`actionlint` 过两个 workflow；在本仓库根实跑一次，13,271 个文件耗时 1.25 秒、`git status --porcelain` 只有新增脚本本身（mtime 不变 git status）。真实提速由合并后的 dispatch 观察：同一缓存被第二次复用时 `SwiftCompile` 行数应显著下降。
 - **边界**：① 子模块按「自己的 HEAD 时间」整体刷新——子模块指针一变就整体重编，粒度粗但不会漏编（保守方向正确）；② 不写 git index、不改工作区内容、不动未跟踪文件，只改 mtime；③ 只在 CI 用：本机开发不需要也不建议跑（本机文件的 mtime 是真实编辑时间，覆盖它反而会误导增量构建）；④ checkout 用 `fetch-depth: 1`，当前所有文件落到该 commit 的时间、粒度较粗（仍早于缓存产物，增量成立），拿到更深历史后自动变细；⑤ 缓存仍只影响速度、不影响断言。
 
 ### 变更（unit-tests 缓存 Debug 构建 + 耗时基线进 job summary，Issue #156，2026-12-05）
 
-- **为什么改**：tag 触发的 `unit-tests` 是全量回归的唯一执行点，但基线很慢，且看不出慢在哪：r32（run 45554930037）82 分钟，其中构建 57.3 分钟——`/tmp/cmux-build` 每轮都是空的，126 个 target 全部从头编；r33（run 47485537813）target 集合与用例数完全相同（3,236 条 XCTest / 9,454 条 Swift Testing），却跑到 160 分钟（构建 115.9 分钟），是 runner 性能波动，而且要靠事后翻日志才发现。这次只做两件事：把 Debug DerivedData 缓存起来、把分段耗时每轮写进 job summary，为后续分片压低测试阶段提供基线。
-- **改了什么**：① `.github/workflows/unit-tests.yml`：checkout 之后加 `actions/cache/restore@v4`（`path: /tmp/cmux-build`；key 为 `unit-dd2-<runner.os>-xcode26-<Package.resolved hash>-<run_id>`，`restore-keys` 先退到「同 Xcode + 同依赖」前缀、再退到「同 Xcode」），「运行 cmuxTests」之后、artifacts 上传之后加 `actions/cache/save@v4`（`if: always()`，同一 key 表达式含 run id，缓存每轮向前滚动）；恢复后与保存前各跑一次 `du -sh`（总 / `Build` / `SourcePackages`），连同缓存命中状态写进 `$GITHUB_STEP_SUMMARY`。② 新增 `scripts/ci/summarize_unit_tests.py`（纯标准库）：读 `/tmp/cmux-tests-raw.log`，把构建（首条日志时间戳 → `Test Suite 'Selected tests' started`）、XCTest（`Executed … tests … in S`）、Swift Testing（`Test run with … after S seconds`）三段耗时与用例数写成 Markdown，缺段写「未找到」，日志不存在时 stderr 报错并 exit 1；它只读日志、不参与判定。③ `.github/workflows/pr-checks.yml`：新增一步跑 `scripts/tests/test_unit_tests_workflow_cache.py` 与 `scripts/tests/test_summarize_unit_tests.py`，缓存顺序、key 隔离或 summary 基线被改掉时门禁变红。④ key 里的 `Package.resolved` 用仓库里实际存在的路径（`cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` + `Packages/**/Package.resolved`）——仓库根没有 `Package.resolved`，写裸文件名会让 `hashFiles` 算出空串、丢掉依赖版本隔离。
+- **为什么改**：tag 触发的 `unit-tests` 是全量回归的唯一执行点，但基线很慢，且看不出慢在哪：r32（run 45554930037）82 分钟，其中构建 57.3 分钟——`/tmp/cmdr-build` 每轮都是空的，126 个 target 全部从头编；r33（run 47485537813）target 集合与用例数完全相同（3,236 条 XCTest / 9,454 条 Swift Testing），却跑到 160 分钟（构建 115.9 分钟），是 runner 性能波动，而且要靠事后翻日志才发现。这次只做两件事：把 Debug DerivedData 缓存起来、把分段耗时每轮写进 job summary，为后续分片压低测试阶段提供基线。
+- **改了什么**：① `.github/workflows/unit-tests.yml`：checkout 之后加 `actions/cache/restore@v4`（`path: /tmp/cmdr-build`；key 为 `unit-dd2-<runner.os>-xcode26-<Package.resolved hash>-<run_id>`，`restore-keys` 先退到「同 Xcode + 同依赖」前缀、再退到「同 Xcode」），「运行 cmdrTests」之后、artifacts 上传之后加 `actions/cache/save@v4`（`if: always()`，同一 key 表达式含 run id，缓存每轮向前滚动）；恢复后与保存前各跑一次 `du -sh`（总 / `Build` / `SourcePackages`），连同缓存命中状态写进 `$GITHUB_STEP_SUMMARY`。② 新增 `scripts/ci/summarize_unit_tests.py`（纯标准库）：读 `/tmp/cmdr-tests-raw.log`，把构建（首条日志时间戳 → `Test Suite 'Selected tests' started`）、XCTest（`Executed … tests … in S`）、Swift Testing（`Test run with … after S seconds`）三段耗时与用例数写成 Markdown，缺段写「未找到」，日志不存在时 stderr 报错并 exit 1；它只读日志、不参与判定。③ `.github/workflows/pr-checks.yml`：新增一步跑 `scripts/tests/test_unit_tests_workflow_cache.py` 与 `scripts/tests/test_summarize_unit_tests.py`，缓存顺序、key 隔离或 summary 基线被改掉时门禁变红。④ key 里的 `Package.resolved` 用仓库里实际存在的路径（`cmdr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` + `Packages/**/Package.resolved`）——仓库根没有 `Package.resolved`，写裸文件名会让 `hashFiles` 算出空串、丢掉依赖版本隔离。
 - **怎么验证**：`python3 scripts/tests/test_unit_tests_workflow_cache.py`、`python3 scripts/tests/test_summarize_unit_tests.py` 全绿（测试文件由测试责任方维护，实现未改任何断言）；`python3 -m py_compile scripts/ci/summarize_unit_tests.py`；`actionlint` 与 `yaml.safe_load` 过两个 workflow。真实效果需合并后在 main 上 `workflow_dispatch` 一次再观察下一次：summary 里的「构建」一段应显著低于 57 分钟，「恢复后体积 / 缓存命中」两项给出真实缓存状态。
 - **边界**：① 缓存只影响速度、不影响断言——任何「因为恢复缓存而变绿」都按假绿处理，测试红了照旧按 summary 的三段耗时判断是慢还是坏；② 缓存按 ref 隔离（GitHub 官方文档：不同 tag 名之间的缓存互相不可见，只能恢复当前 ref 或默认分支的缓存），所以 **tag 首轮仍是冷构建**；要让 tag 吃到缓存，需先在 `main` 上 dispatch 一次，把缓存写进默认分支作用域——同一分支连续两次 dispatch 才会命中（即 Issue 的验收方式）；③ 10GB 缓存配额：先看 summary 里的真实体积，超限时按 `Build` / `SourcePackages` 的子目录数字决定排除哪一块，不盲猜；④ 跨 Xcode 大版本禁止复用：key 里写死 `xcode26`，换大版本时要改 key。
 
@@ -269,8 +277,8 @@ All notable changes to cmux are documented here.
 ### 修复（标题栏的 proxy 图标跟随聚焦表面：聚焦终端等非文件表面时用该表面自己的图标，2026-12-04）
 
 - **为什么改**：Issue #153。标题栏最左侧的可拖动 proxy 图标在上一个补丁里改成「聚焦文档时画文档图标」，但其它表面仍一律画文件夹。在终端里跑 `hc`（herdr 控制端）后，终端标题变成命令名 `hc`，窗口标题栏就成了「文件夹图标 + hc」——`hc` 是命令、不是文件夹，图标与文字对不上（用户原话：「这里 hc 是 command，不是文件夹，不应该用文件夹图标」）。
-- **改了什么**：① `CmuxAppKitSupportUI` 的 `TitlebarProxyTarget` 新增 `.surface(directory:icon:)`：`path` / `menuDirectory` 都取目录、`isDirectory` 为真，另加 `iconName`（`.surface` 返回图标名，`.directory` / `.file` 返回 `nil`）；`resolve` 加 `focusedSurfaceIcon` 参数（**默认 `nil`，旧调用不受影响**），优先级为「聚焦文件 > 目录 + 表面图标 > 目录」，空白字符串按缺失处理。② `Sources/DetachedFolderDragIcon.swift`：`.surface` 用 `NSImage(systemSymbolName:)` 配 16 / 32pt 的 `SymbolConfiguration` 取值——SF Symbol 是模板图，`updateIcon()` 里给 `imageView.contentTintColor` 设 `secondaryLabelColor` 保证深色标题栏下可见（文件夹 / 文档是彩色位图，不设 tint）；符号名取不到时退回文件夹图标，不画空白；`revealInFinder()` 的 `.surface` 与 `.directory` 一样双击在 Finder 里打开该目录。拖拽载荷、拖动跟随图像、右键路径菜单本就基于 `target.path` / `target.menuDirectory`，对 `.surface` 自动正确。③ `Sources/ContentView.swift`：补 `focusedSurfaceIcon`（与 `focusedSurfaceFile` 同样从 `selectedTab.focusedPanelId` → `panels[id]?.displayIcon` 取，trim 后空串当没有），传进 `resolve`；刷新沿用既有的 `titlebarProxyIconGeneration`，没有新增信号。
-- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过三个改动文件（与 PR 门禁同口径）；`python3 scripts/check-swift-packages.py --package Packages/macOS/CmuxAppKitSupportUI --build-only` 通过；把 `DetachedFolderDragIcon.swift` + `TitlebarProxyTarget.swift` + `DetachedFolderPathLookupCache.swift` 摘成独立 harness，以非 DEBUG / `-D DEBUG` 两种模式 `swiftc -typecheck` 均通过；包内新增的 `TitlebarProxyTargetTests`（表面图标替换文件夹图标、文档优先于表面图标、空白图标回落文件夹、无目录时不画图标等）随 CI 的 Swift Testing 真实执行——本机只有 CommandLineTools，跑不了 `swift test`。界面效果（终端图标 + 命令名）需要装到本机看过；app target 的类型检查与构建仍由 `build-macos` 兜底。
+- **改了什么**：① `CmdrAppKitSupportUI` 的 `TitlebarProxyTarget` 新增 `.surface(directory:icon:)`：`path` / `menuDirectory` 都取目录、`isDirectory` 为真，另加 `iconName`（`.surface` 返回图标名，`.directory` / `.file` 返回 `nil`）；`resolve` 加 `focusedSurfaceIcon` 参数（**默认 `nil`，旧调用不受影响**），优先级为「聚焦文件 > 目录 + 表面图标 > 目录」，空白字符串按缺失处理。② `Sources/DetachedFolderDragIcon.swift`：`.surface` 用 `NSImage(systemSymbolName:)` 配 16 / 32pt 的 `SymbolConfiguration` 取值——SF Symbol 是模板图，`updateIcon()` 里给 `imageView.contentTintColor` 设 `secondaryLabelColor` 保证深色标题栏下可见（文件夹 / 文档是彩色位图，不设 tint）；符号名取不到时退回文件夹图标，不画空白；`revealInFinder()` 的 `.surface` 与 `.directory` 一样双击在 Finder 里打开该目录。拖拽载荷、拖动跟随图像、右键路径菜单本就基于 `target.path` / `target.menuDirectory`，对 `.surface` 自动正确。③ `Sources/ContentView.swift`：补 `focusedSurfaceIcon`（与 `focusedSurfaceFile` 同样从 `selectedTab.focusedPanelId` → `panels[id]?.displayIcon` 取，trim 后空串当没有），传进 `resolve`；刷新沿用既有的 `titlebarProxyIconGeneration`，没有新增信号。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过三个改动文件（与 PR 门禁同口径）；`python3 scripts/check-swift-packages.py --package Packages/macOS/CmdrAppKitSupportUI --build-only` 通过；把 `DetachedFolderDragIcon.swift` + `TitlebarProxyTarget.swift` + `DetachedFolderPathLookupCache.swift` 摘成独立 harness，以非 DEBUG / `-D DEBUG` 两种模式 `swiftc -typecheck` 均通过；包内新增的 `TitlebarProxyTargetTests`（表面图标替换文件夹图标、文档优先于表面图标、空白图标回落文件夹、无目录时不画图标等）随 CI 的 Swift Testing 真实执行——本机只有 CommandLineTools，跑不了 `swift test`。界面效果（终端图标 + 命令名）需要装到本机看过；app target 的类型检查与构建仍由 `build-macos` 兜底。
 - **边界**：只改**图标**——拖拽载荷仍是该表面所在的目录，双击仍是打开目录，右键路径菜单仍列目录的祖先，与改动前一致；聚焦 Markdown / 文件预览时的文档图标不变（文件优先于表面图标）。表面不报告 `displayIcon` 时仍画文件夹。
 
 ### 变更（AGENTS.md 角色口径更新为三级 agentLeader / subLeader / Worker，2026-11-25）
@@ -284,15 +292,15 @@ All notable changes to cmux are documented here.
 ### 修复（标题栏的拖动图标跟随聚焦的文档：焦点在 Markdown / 文件预览上时显示文档图标、拖动的也是该文件，2026-11-25）
 
 - **为什么改**：标题栏左侧那个可拖动的图标一直画成文件夹（`DetachedFolderDragIcon` 只接受一个目录），可工作区标题常常就是当前文档的名字——把一个 Markdown 文件开成工作区时，标题栏出现「文件夹图标 + `why-ai-converges.md`」这种图文不符：聚焦的是文档，图标却是文件夹，拖出去的也是它所在目录（2026-11-25 用户截图指出）。
-- **改了什么**：① 新增 `CmuxAppKitSupportUI` 的 `WindowChrome/Titlebar/TitlebarProxyTarget`（`.directory(path)` / `.file(path)`）：`path` 是拖拽载荷，`menuDirectory` 是右键路径菜单要列的文件夹（文件取父目录，与 macOS 文档窗口的原生 proxy 图标一致），`resolve(focusedDirectory:focusedFile:)` 定下「聚焦文件优先、否则目录」。② `Sources/DetachedFolderDragIcon.swift`：图标改为按目标取——目录仍是 Finder 文件夹图标，文件走 `UTType(filenameExtension:)` 的文档图标（与 Finder 显示一致；刻意不用 `icon(forFile:)`，避免 stat 卡在远程路径 / automounter 上）；拖拽载荷、拖动时的跟随图像、双击「在 Finder 中显示」（文件是选中该文件）、右键路径菜单（从文件所在文件夹往上）都一起改成基于目标。③ `ContentView`：补 `focusedSurfaceFile`（聚焦面板是 `MarkdownPanel` / `FilePreviewPanel` 时取它的 `filePath`）与 `titlebarProxyTarget`；因为 `focusedPanelId` 是从 bonsplit 树推导的、不走 `@Published`，另加 `titlebarProxyIconGeneration` 计数，在既有的 `scheduleTitlebarTextRefresh()` 里自增，让切换标签 / 切换面板时标题栏真的重算图标。
-- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过全部改动文件（与 PR 门禁同口径）；把 `DetachedFolderDragIcon.swift` 与新值类型摘成独立 harness，在 Swift 5 下分别以非 DEBUG / DEBUG 两种模式 `swiftc -typecheck` 通过；`CmuxAppKitSupportUI` 包内新增 `TitlebarProxyTargetTests`（文件优先于目录、目录回落、空白路径视为缺失、文件的菜单目录取父目录），随 PR 门禁的 `check-swift-packages.py` 真实编译并执行。界面效果（文件夹 → `MD` 文档图标、拖拽载荷变为文件）需要装到本机看过；app target 的类型检查与构建仍由 `build-macos` 兜底（本机只有 CommandLineTools，编不了 app）。
+- **改了什么**：① 新增 `CmdrAppKitSupportUI` 的 `WindowChrome/Titlebar/TitlebarProxyTarget`（`.directory(path)` / `.file(path)`）：`path` 是拖拽载荷，`menuDirectory` 是右键路径菜单要列的文件夹（文件取父目录，与 macOS 文档窗口的原生 proxy 图标一致），`resolve(focusedDirectory:focusedFile:)` 定下「聚焦文件优先、否则目录」。② `Sources/DetachedFolderDragIcon.swift`：图标改为按目标取——目录仍是 Finder 文件夹图标，文件走 `UTType(filenameExtension:)` 的文档图标（与 Finder 显示一致；刻意不用 `icon(forFile:)`，避免 stat 卡在远程路径 / automounter 上）；拖拽载荷、拖动时的跟随图像、双击「在 Finder 中显示」（文件是选中该文件）、右键路径菜单（从文件所在文件夹往上）都一起改成基于目标。③ `ContentView`：补 `focusedSurfaceFile`（聚焦面板是 `MarkdownPanel` / `FilePreviewPanel` 时取它的 `filePath`）与 `titlebarProxyTarget`；因为 `focusedPanelId` 是从 bonsplit 树推导的、不走 `@Published`，另加 `titlebarProxyIconGeneration` 计数，在既有的 `scheduleTitlebarTextRefresh()` 里自增，让切换标签 / 切换面板时标题栏真的重算图标。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 过全部改动文件（与 PR 门禁同口径）；把 `DetachedFolderDragIcon.swift` 与新值类型摘成独立 harness，在 Swift 5 下分别以非 DEBUG / DEBUG 两种模式 `swiftc -typecheck` 通过；`CmdrAppKitSupportUI` 包内新增 `TitlebarProxyTargetTests`（文件优先于目录、目录回落、空白路径视为缺失、文件的菜单目录取父目录），随 PR 门禁的 `check-swift-packages.py` 真实编译并执行。界面效果（文件夹 → `MD` 文档图标、拖拽载荷变为文件）需要装到本机看过；app target 的类型检查与构建仍由 `build-macos` 兜底（本机只有 CommandLineTools，编不了 app）。
 - **边界**：只在聚焦的是 `MarkdownPanel` / `FilePreviewPanel` 时改图标；终端、浏览器等目录型表面的行为一字未改（仍拖目录、双击开目录）。文档图标只由文件的 UTType 决定，与面板内的渲染模式无关，所以切换「预览 / 编辑」不会让图标跳变。
 
 ### 新增（失败用例二次调用：只重跑失败的用例，把 headless 时序噪声与真回归分开，2026-11-24，T13）
 
 - **为什么改**：`unit-tests` 全量的红每次换一条，走的都是 headless 环境噪声（窗口服务器、运行循环泵、跨套件计数），而 `-retry-tests-on-failure -test-iterations 2` 实测是「每条用例都跑两遍」（9465→18930 条、测试阶段 1985→4223 秒），既贵又没把噪声变为绿。需要的是**只重跑失败的那几条**：通过 → 噪声；仍失败 → 真回归。
 - **改了什么**：① 新增 `scripts/ci/rerun_failed_unit_tests.py`：从 `xcresulttool get test-results tests --format json` 与原始 `xcodebuild` 日志里提取失败用例的 `-only-testing:` 标识（两源取并集）。Swift Testing 的函数式命名精确到方法；只有展示名的用例退到整 suite（**绝不漏选**）；XCTest 走 `Suite/method`。提取不到任何标识时以退出码 3 失败，绝不当作「无事可做」。② `unit-tests.yml`：测试 step 加 `id` + `continue-on-error`、`-resultBundlePath`，新增「失败用例二次调用」step——只对失败清单跑一次 `xcodebuild test -only-testing:…`，通过则绿 + `::warning::` + job summary 列出被吸收的用例，仍失败则红并贴出重跑日志尾部；上传产物加上重跑日志与失败清单。③ `pr-checks.yml` 加一个 <0.1 秒的 step 跑提取器的 fixture 断言（`scripts/tests/test_rerun_failed_unit_tests.py`，9 条：三种日志方言、xcresult 嵌套树的失败叶子、并集去重与 suite 收口、漏选与猜 suite 的反例）。
-- **怎么验证**：提取器用**两轮真实 CI 日志**回放（run 45157271886 的窗口契约用例 → `cmuxTests/SettingsWindowPresentationContractTests/closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected`；run 45181479936 的输入映射用例 → `cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder`），与 fixture 断言一致；workflow 与提取器的 bash/Python 语法已在本地校验。端到端（首轮红 → 二次调用 → 绿/红两种分支）用 canary 分支在 CI 上跑了一轮验证。
+- **怎么验证**：提取器用**两轮真实 CI 日志**回放（run 45157271886 的窗口契约用例 → `cmdrTests/SettingsWindowPresentationContractTests/closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected`；run 45181479936 的输入映射用例 → `cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder`），与 fixture 断言一致；workflow 与提取器的 bash/Python 语法已在本地校验。端到端（首轮红 → 二次调用 → 绿/红两种分支）用 canary 分支在 CI 上跑了一轮验证。
 - **边界**：`-only-testing:` 选择不到的用例（例如只存在于 xcresult 里、日志无踪影且 xcresult 解析也失败）会走「提取不到 → 红」，不会静默放过；长期靠重跑才绿的用例应在日志里统计（`首轮失败、重跑通过` 段落）而不是一直当噪声。
 - **端到端验证通过（canary #5，run 45383031747，2026-11-24）**：首轮两条 canary（含嵌套 suite）红 → 二次调用用带括号的测试级标识只跑这两条 → `TEST SUCCEEDED` → 选择器校验退出码 0 → job 绿 + `::warning::` + job summary。同一条链路在 #1 修通主路径、#2 抓到 `nodeIdentifier` 与「0 tests 也 exit 0」、#3 抓到参数括号、#4 抓到标识书写形态、#5 收敛为绿。
 - **canary 第四轮（run 45364553835）**：测试级与 suite 级两次重跑都 `TEST SUCCEEDED`，守卫却两次返回 4（未匹配）。判定为「重跑自己的 xcresult 里执行标识的书写形态与选择器不同」（Xcode 历史上用过 `Suite/test` 与 `Suite.test`，也可能丢 target 前缀）。现在比较改为**归一化后比对**（去参数表、点号当斜杠、去 target 前缀、去空白），并在守卫失败时把「实际执行到的标识」与 JSON 大小 / 开头一段打进日志——下一次红可以直接看出形态差异。
@@ -326,7 +334,7 @@ All notable changes to cmux are documented here.
 > **2026-11-23 更正**：本节把假红归因为「主 actor 被别的用例占住」。上方的更正条目用诊断数据推翻了这一判断（真因是断言了一个只有几条语句的瞬时状态）。本节的环境容错与诊断能力仍然保留，但「主 actor 饥饿」不再是这些用例红的原因。
 
 - **为什么改**：`unit-tests` 每轮只挂 1 条，而且每次还不是同一条（r29 tag 与 run 44755916546 是 `CloudPortRoutePlanTests.stopDuringStart`，run 44688219519 是 `CloudDesktopNavigationLifecycleTests.leaveAndReenter`，run 44703813508 干脆挂 4 小时撞 job 上限）。根因不是断言写错，而是全量在**单进程**里跑 1072 个 suite：主 actor 被别的用例占住几十秒（run 45034081189 实测 72 处 ≥5 秒的全进程静默、最长 398 秒），于是「轮询 + 墙钟 deadline」把环境卡顿判成了断言失败——同一套断言在环境空闲时是绿的。
-- **改了什么**：① 新增 `cmuxTests/MainActorWaitSupport.swift`：`waitForMainActorState` 只把「主 actor 跟得上」的那部分时间计入预算，环境卡顿只会让等待变长、不会变红；保留硬上限（默认 300 秒）防真挂死；超时向 stderr 打一行诊断，用 `maxActorStall` 与「脱离主 actor 的心跳间隔」区分 `actor-busy` / `process-starved` / `actor-responsive`，下次红能自证原因。② `AppKitTestEventPump.waitUntil`（149 处调用点）改用同一套记账，语义不变（仍逐次 pump 主队列）。③ `CloudPortRoutePlanTests.wait` 改为委托，删掉自带的墙钟 deadline。④ `UpgradeAnalyticsTests` 的 8 处 `analytics.drain()`（无超时、曾挂 4 小时）套上 60 秒 deadline——用一次性 continuation 竞速而不是 task group，因为后者在子任务永久挂起时会连 wrapper 一起挂住。⑤ 把 4 个「等主 actor 链路」的 suite 级 `timeLimit` 从 1 分钟放宽到 15 分钟（`CloudPortRoutePlanTests`、`CloudDesktopNavigationLifecycleTests`、`CloudDesktopAccessTests`、`GhosttyWorkspaceActionTests`；per-test 的 1 分钟上限没动）（1 分钟的墙钟上限会把「延长等待」变成另一种假红），把 `unit-tests.yml` 的「运行 cmuxTests」step 加 `timeout-minutes: 180`（job 级 360 分钟太远，挂死要烧 6 小时）。等待 helper 的硬上限设为 600 秒——比实测最长的 398 秒进程级停顿更宽，真挂死仍会在 10 分钟内失败。
+- **改了什么**：① 新增 `cmdrTests/MainActorWaitSupport.swift`：`waitForMainActorState` 只把「主 actor 跟得上」的那部分时间计入预算，环境卡顿只会让等待变长、不会变红；保留硬上限（默认 300 秒）防真挂死；超时向 stderr 打一行诊断，用 `maxActorStall` 与「脱离主 actor 的心跳间隔」区分 `actor-busy` / `process-starved` / `actor-responsive`，下次红能自证原因。② `AppKitTestEventPump.waitUntil`（149 处调用点）改用同一套记账，语义不变（仍逐次 pump 主队列）。③ `CloudPortRoutePlanTests.wait` 改为委托，删掉自带的墙钟 deadline。④ `UpgradeAnalyticsTests` 的 8 处 `analytics.drain()`（无超时、曾挂 4 小时）套上 60 秒 deadline——用一次性 continuation 竞速而不是 task group，因为后者在子任务永久挂起时会连 wrapper 一起挂住。⑤ 把 4 个「等主 actor 链路」的 suite 级 `timeLimit` 从 1 分钟放宽到 15 分钟（`CloudPortRoutePlanTests`、`CloudDesktopNavigationLifecycleTests`、`CloudDesktopAccessTests`、`GhosttyWorkspaceActionTests`；per-test 的 1 分钟上限没动）（1 分钟的墙钟上限会把「延长等待」变成另一种假红），把 `unit-tests.yml` 的「运行 cmdrTests」step 加 `timeout-minutes: 180`（job 级 360 分钟太远，挂死要烧 6 小时）。等待 helper 的硬上限设为 600 秒——比实测最长的 398 秒进程级停顿更宽，真挂死仍会在 10 分钟内失败。
 - **怎么验证**：新增 `MainActorWaitSupportTests`（立即为真、等待中翻真、永不为真仍在预算耗尽时判负、deadline wrapper 按时返回 / 超时返回），随 `xcodebuild test` 在 CI 跑；本机是 CommandLineTools（无 Testing 模块），只能 `swiftc -parse` + `scripts/lint-pbxproj-test-wiring.sh` 预检，结论以分支上一次 `unit-tests` 全量为准。
 - **回归检查 / 边界**：① 断言条件一条没改，只换等待机制——「条件永不成立」仍会红（受硬上限约束，只是红得晚）；② 需要「1 秒内确认某事没发生」的负数断言语义不变：条件不成立时仍返回 false，只是环境卡顿时会多等；③ 不碰产品代码，`build-macos` 不受影响；④ 真挂死的用例变成「一条带诊断的红」，不再拖垮整轮。
 
@@ -342,8 +350,8 @@ All notable changes to cmux are documented here.
 ### 修复（Markdown 就地编辑保存后同一段点不开（点击被残留选区 / 残留编辑态吞掉）、头部 Save 不落盘，2026-11-23，Issue #142）
 
 - **为什么改**：用户在就地编辑（Edit in Place）模式里改 `docs/articles/why-ai-converges.md` 的第二段，保存后**同一段再点没有任何反应**，文件 mtime 也没变。三条独立成因叠在一起：① 单击判定在 `mouseup` 读**当前**选区判断「是不是拖选」，而单击的折叠依赖 WebKit，页面上留着一个非折叠选区（选中整行很常见）就把后续所有点击吞掉；② `activeBlock` 只在一组 close / discard 路径上清空，页面重渲染替换掉被编辑的元素、或 WebKit 去掉 `contenteditable` 之后它仍指向旧元素，点击「同一块」被无条件 return，这一块从此点不开；③ `saveTextContent()` 读 `textView?.string ?? textContent`，而就地编辑的内容此刻只在页面 DOM 里——面板头部 Save、`close()`、`reloadFromDisk()` 都不 flush，保存等于没保存。
-- **改了什么**：① `Resources/markdown-viewer/markdown-editor.js`：`mousedown` 记录「当时是否已有非折叠选区」，`mouseup` 只把「指针位移 > 4px」「shift 扩选」「本次手势新造出的选区（双击 / 三击）」当选区动作，单击（哪怕页面上留着选区）继续进编辑，并由 `placeCaret` 把选区折叠到点击处；`openBlock` / `mouseup` 的同一块短路加上 `isBlockInEditingState`（元素 `isConnected`、仍在 `#content` 内、`contenteditable="true"`），不满足就先 `discardActiveBlock()` 再重新打开；新增 `discardDetachedActiveBlock()`，`shell.html` 的 `__cmuxRenderMarkdown` 在 `replaceChildren` 之后（含渲染报错兜底路径）调用它，清掉指向已分离元素的 `activeBlock`——未变更的宿主 echo 仍走 `normalizedHTML` 比较、不动正在编辑的块（scenario 10）。② `Sources/Panels/MarkdownPanel.swift`：新增 `MarkdownSavePath.requiresPageFlush(displayMode:hasWebView:)`（`.editor` 且有 webView 才为真）；`saveTextContent()` 成为统一入口，满足条件时先 `CmuxMarkdownEditor.flush()` 把页面提交的文本回灌 `textContent`，再走拆出来的 `writeTextContentToDisk()`（flush 路由与写盘分两层，不会递归）；`commitEditorAndSave()`（⌘S）改为同一入口；`reloadFromDisk()` 先 flush 再读盘，刷新不再丢掉正在编辑的块；`close()` 关闭前请求页面提交活动块（尽力而为、不阻塞关闭）。③ `Sources/Panels/MarkdownPanelView.swift`：`.editor` 模式下面板头部 Save 不再按 `textContent` 的脏标记灰掉——块里的编辑宿主看不见，灰掉正好把「该 flush 的那次点击」吞了；仍受 `isSaving` 约束。
-- **怎么验证**：`swift scripts/tests/test_markdown_editor_inplace.swift` 全绿（58 项，含原 scenario 1~10 与新增 11 ~ 13：残留选区不吞单击、残留编辑态下一次点击自愈、保存 + 宿主 echo 之后同一块仍可编辑）；`node --check Resources/markdown-viewer/markdown-editor.js`；改动的 Swift 文件过 `swiftc -parse`（PR 门禁同款）；保存路由断言 `cmuxTests/MarkdownPanelTests.testSaveRequiresPageFlushOnlyForTheInPlaceEditor` 由 CI 的 app-host 套件跑。手动验收（装新版后）：编辑一段 → 头部 Save → 文件落盘且内容含编辑；再次点击同一段能进编辑；选中整行后单击该行也能进编辑。
+- **改了什么**：① `Resources/markdown-viewer/markdown-editor.js`：`mousedown` 记录「当时是否已有非折叠选区」，`mouseup` 只把「指针位移 > 4px」「shift 扩选」「本次手势新造出的选区（双击 / 三击）」当选区动作，单击（哪怕页面上留着选区）继续进编辑，并由 `placeCaret` 把选区折叠到点击处；`openBlock` / `mouseup` 的同一块短路加上 `isBlockInEditingState`（元素 `isConnected`、仍在 `#content` 内、`contenteditable="true"`），不满足就先 `discardActiveBlock()` 再重新打开；新增 `discardDetachedActiveBlock()`，`shell.html` 的 `__cmdrRenderMarkdown` 在 `replaceChildren` 之后（含渲染报错兜底路径）调用它，清掉指向已分离元素的 `activeBlock`——未变更的宿主 echo 仍走 `normalizedHTML` 比较、不动正在编辑的块（scenario 10）。② `Sources/Panels/MarkdownPanel.swift`：新增 `MarkdownSavePath.requiresPageFlush(displayMode:hasWebView:)`（`.editor` 且有 webView 才为真）；`saveTextContent()` 成为统一入口，满足条件时先 `CmdrMarkdownEditor.flush()` 把页面提交的文本回灌 `textContent`，再走拆出来的 `writeTextContentToDisk()`（flush 路由与写盘分两层，不会递归）；`commitEditorAndSave()`（⌘S）改为同一入口；`reloadFromDisk()` 先 flush 再读盘，刷新不再丢掉正在编辑的块；`close()` 关闭前请求页面提交活动块（尽力而为、不阻塞关闭）。③ `Sources/Panels/MarkdownPanelView.swift`：`.editor` 模式下面板头部 Save 不再按 `textContent` 的脏标记灰掉——块里的编辑宿主看不见，灰掉正好把「该 flush 的那次点击」吞了；仍受 `isSaving` 约束。
+- **怎么验证**：`swift scripts/tests/test_markdown_editor_inplace.swift` 全绿（58 项，含原 scenario 1~10 与新增 11 ~ 13：残留选区不吞单击、残留编辑态下一次点击自愈、保存 + 宿主 echo 之后同一块仍可编辑）；`node --check Resources/markdown-viewer/markdown-editor.js`；改动的 Swift 文件过 `swiftc -parse`（PR 门禁同款）；保存路由断言 `cmdrTests/MarkdownPanelTests.testSaveRequiresPageFlushOnlyForTheInPlaceEditor` 由 CI 的 app-host 套件跑。手动验收（装新版后）：编辑一段 → 头部 Save → 文件落盘且内容含编辑；再次点击同一段能进编辑；选中整行后单击该行也能进编辑。
 - **回归检查**：拖选文本仍然只选中、不进编辑（位移判据未动，只把「残留选区」从判据里拿掉）；双击 / 三击选词选段仍不进编辑；锁定（lock）状态行为不变；未变更的宿主 echo 仍然不重渲染当前编辑块；`.preview` / `.text` 模式的保存路径与脏标记完全未变（`requiresPageFlush` 仅在 `.editor` + 有 webView 时为真，text 模式仍读 `NSTextView` 的活动内容）；关闭面板仍沿用既有「未保存不写盘」策略，本次只保证页面里的编辑先提交给宿主。
 
 ## [0.65.2.2-r30] - 2026-11-22
@@ -353,19 +361,19 @@ All notable changes to cmux are documented here.
 ### 新增（内置文件编辑器自动保存 + 外部改动冲突保护，2026-11-22，Issue #136）
 
 - **为什么改**：内置文件预览编辑器只有 ⌘S 一条写盘路径。一次真实事故：面板里改着内容、另一个进程（`git checkout` / 合并）重写了同一个文件，两边都以为自己在改唯一的那份——面板从未落盘，另一侧的写入也没被察觉。要的是「停手一会儿就自动存」加「文件被别人动过就绝不静默覆盖」。
-- **改了什么**：① 新增 `fileEditor.autoSave`（默认开）与 `fileEditor.autoSaveDelay`（默认 600 毫秒，范围 200~5000）；② 包层新增 `FileEditorAutoSavePolicy`（判定优先级 disabled → composing → fileTooLarge → diskChanged → save，5 MB 恰等于时放行）、`FileEditorDiskState`（dev / inode / size / mtime 秒+纳秒指纹，缺文件时 `byteCount == 0`）与 `FileEditorAutoSaveController`（可取消的防抖写；到点再取一次指纹与字节数复核，漂移只报 `.conflict`、一个字节都不写；写完推进自己的基线）；③ 面板接线：写入走 `FileContentChangeCoordinator.saveTextContent(…using:excluding:)`（否则自己的自动保存会被 watcher 当成外部改动）、输入法组合中不写、手工 ⌘S 与「载入磁盘版本」都重设基线、外部改动保留脏缓冲区时显示横幅（覆盖磁盘 / 载入磁盘版本两个按钮）、关闭面板取消在途任务；④ 设置页、`cmux.json` schema（含生成的 Swift）、搜索 / 别名 / 命令面板路径、`cmux-settings` 键参考全链路补齐。
-- **怎么验证**：`cmuxTests` 不新增；断言在 `CmuxFilePreviewCore` 的 `FileEditorAutoSaveTests`（策略五档、连发只写最后一次、外部改动转冲突且不写盘、重设基线后可再写、关闭 / 取消不写、组合中不写、超 5 MB 跳过）与 `CmuxSettings` 的 `FileEditorAutoSaveSettingTests`，加 `scripts/tests/test_file_editor_autosave_schema.py`（schema 与目录默认值 / 范围必须一致，已进门禁）。本机无 Testing 模块，包层行为先用等价 harness 逐条跑通，权威验证在 CI 的 `swift test`。
+- **改了什么**：① 新增 `fileEditor.autoSave`（默认开）与 `fileEditor.autoSaveDelay`（默认 600 毫秒，范围 200~5000）；② 包层新增 `FileEditorAutoSavePolicy`（判定优先级 disabled → composing → fileTooLarge → diskChanged → save，5 MB 恰等于时放行）、`FileEditorDiskState`（dev / inode / size / mtime 秒+纳秒指纹，缺文件时 `byteCount == 0`）与 `FileEditorAutoSaveController`（可取消的防抖写；到点再取一次指纹与字节数复核，漂移只报 `.conflict`、一个字节都不写；写完推进自己的基线）；③ 面板接线：写入走 `FileContentChangeCoordinator.saveTextContent(…using:excluding:)`（否则自己的自动保存会被 watcher 当成外部改动）、输入法组合中不写、手工 ⌘S 与「载入磁盘版本」都重设基线、外部改动保留脏缓冲区时显示横幅（覆盖磁盘 / 载入磁盘版本两个按钮）、关闭面板取消在途任务；④ 设置页、`cmdr.json` schema（含生成的 Swift）、搜索 / 别名 / 命令面板路径、`cmdr-settings` 键参考全链路补齐。
+- **怎么验证**：`cmdrTests` 不新增；断言在 `CmdrFilePreviewCore` 的 `FileEditorAutoSaveTests`（策略五档、连发只写最后一次、外部改动转冲突且不写盘、重设基线后可再写、关闭 / 取消不写、组合中不写、超 5 MB 跳过）与 `CmdrSettings` 的 `FileEditorAutoSaveSettingTests`，加 `scripts/tests/test_file_editor_autosave_schema.py`（schema 与目录默认值 / 范围必须一致，已进门禁）。本机无 Testing 模块，包层行为先用等价 harness 逐条跑通，权威验证在 CI 的 `swift test`。
 - **回归检查**：自动保存关闭时与改动前完全一致；⌘S / Revert / 关闭确认提示逻辑未动；标记文本与超大文件两条限制保证不会把半成品或超预期体量写进磁盘。
 
 ### 修复（CI 证书签名在长构建末尾挂死，作业撞 6 小时上限，2026-11-22，Issue #121）
 
-- **为什么改**：三个 `CMUX_DEV_SIGNING_*` secret 配好之后，`build.yml` 两次 dispatch（run 44762116495 / 44820370848）都在「构建 Release」这一步耗到 6 小时作业上限才被取消，后面的签名校验 / 打包 / 上传全部 skipped，证书签名链路一次都没成功出包。
+- **为什么改**：三个 `CMDR_DEV_SIGNING_*` secret 配好之后，`build.yml` 两次 dispatch（run 44762116495 / 44820370848）都在「构建 Release」这一步耗到 6 小时作业上限才被取消，后面的签名校验 / 打包 / 上传全部 skipped，证书签名链路一次都没成功出包。
 - **先纠正一条误判**：把「日志最后一行是 codesign」当成卡住位置是错的——GitHub 的 step 日志按体积截断（构建步骤约 6.3 MiB），成功那次 r29（run 44561499331）的日志也停在同一类编译行（16:32:39，而构建实际跑到 17:33:54）。真凭据在取消时的收尾：`Terminate orphan process: pid (76285) (codesign)`——`xcodebuild` 已经退出、只剩一个 `codesign` 活着，说明卡在 `reloads.sh` 末尾那次用证书签最终产物的 `codesign --sign` 上。
 - **根因**：导入步骤把临时钥匙串设成 `set-keychain-settings -lut 3600`（空闲 1 小时自动锁定）。构建要 1.5~2 小时，中途没有任何一步使用这个钥匙串，它必然在签名之前锁上；末尾那次 `codesign` 去等 SecurityAgent 解锁，runner 上无人应答 → 无限挂起，直到作业超时。
-- **改了什么**：① `build.yml` 改成 `set-keychain-settings -l`（只锁睡眠、`no-timeout`）；② `set-key-partition-list` 不再 `|| true`，失败直接构建红；③ 把 `CMUX_DEV_SIGN_KEYCHAIN` / `_PASSWORD` 写进 `$GITHUB_ENV`，`reloads.sh` 签名前显式解锁、解不开即失败；④ `reloads.sh` 给 `codesign` 套 600 秒 watchdog（`CMUX_CODESIGN_TIMEOUT` 可调），卡住就报错而不是耗到作业上限；⑤ 构建步骤加 `timeout-minutes: 270` 兜底；⑥ 签名校验步骤打印 `security show-keychain-info`，下次从日志就能看到钥匙串状态。
+- **改了什么**：① `build.yml` 改成 `set-keychain-settings -l`（只锁睡眠、`no-timeout`）；② `set-key-partition-list` 不再 `|| true`，失败直接构建红；③ 把 `CMDR_DEV_SIGN_KEYCHAIN` / `_PASSWORD` 写进 `$GITHUB_ENV`，`reloads.sh` 签名前显式解锁、解不开即失败；④ `reloads.sh` 给 `codesign` 套 600 秒 watchdog（`CMDR_CODESIGN_TIMEOUT` 可调），卡住就报错而不是耗到作业上限；⑤ 构建步骤加 `timeout-minutes: 270` 兜底；⑥ 签名校验步骤打印 `security show-keychain-info`，下次从日志就能看到钥匙串状态。
 - **怎么验证**：`bash -n scripts/reloads.sh` 与 `ruby -ryaml` 解析 workflow 均通过；`set-keychain-settings -l` 在 macOS 上用 `security show-keychain-info` 实测显示 `no-timeout`；perl `alarm` watchdog 实测按时杀掉子进程（exit 142）；随后 dispatch 一次完整构建确认端到端（结果补在本节下方）。
-- **回归检查**：未配证书时导入步骤整段跳过、`CMUX_DEV_SIGN_KEYCHAIN` 不设 → `reloads.sh` 的解锁与 watchdog 都不激活，仍走原来的 `codesign` 路径；ad-hoc 分支保留 `|| true`；证书签名失败仍让构建失败。
-- **端到端验证（2026-11-22，run 45000044880）**：修复后 dispatch 一次（main、arm64、jobs=2、cache=true）**成功**——job 总时长 47m31s、构建步骤 44m54s（远低于 2 小时上限，不再挂到 6 小时）；`security show-keychain-info` 在导入后与签名后都是 `lock-on-sleep no-timeout`；产物 `codesign -d --requirements -` 为 `identifier "com.xhqing.cmux" and certificate leaf = H"a186d9902f87057d5c4090c677d3ad1797323503"`，`codesign -dv` 显示 `Authority=cmux Local Code Signing`、`Sealed Resources version=2 rules=13 files=1898`，签名校验步骤 success。
+- **回归检查**：未配证书时导入步骤整段跳过、`CMDR_DEV_SIGN_KEYCHAIN` 不设 → `reloads.sh` 的解锁与 watchdog 都不激活，仍走原来的 `codesign` 路径；ad-hoc 分支保留 `|| true`；证书签名失败仍让构建失败。
+- **端到端验证（2026-11-22，run 45000044880）**：修复后 dispatch 一次（main、arm64、jobs=2、cache=true）**成功**——job 总时长 47m31s、构建步骤 44m54s（远低于 2 小时上限，不再挂到 6 小时）；`security show-keychain-info` 在导入后与签名后都是 `lock-on-sleep no-timeout`；产物 `codesign -d --requirements -` 为 `identifier "com.xhqing.cmdr" and certificate leaf = H"a186d9902f87057d5c4090c677d3ad1797323503"`，`codesign -dv` 显示 `Authority=cmdr Local Code Signing`、`Sealed Resources version=2 rules=13 files=1898`，签名校验步骤 success。
 
 ### 更正（CloudPort 那条用例不是预算太窄，是主 actor 被占着，2026-11-21）
 
@@ -376,15 +384,15 @@ All notable changes to cmux are documented here.
 
 ### 修复（CI 证书信任命令改成 `-r trustRoot`，首次证书构建才能跑通，2026-11-20，Issue #121）
 
-- **为什么改**：三个 `CMUX_DEV_SIGNING_*` secret 配好之后首次 dispatch `build.yml`（run 44756697684）在「导入签名证书」这一步就红了：`security import` 成功、`sudo security add-trusted-cert -d -r trustAsRoot -p codeSign` 报 `SecTrustSettingsSetTrustSettings: One or more parameters passed to a function were not valid.`（`errSecParam`）。带诊断的分支实测（run 44760741998，runner macOS 26.7.2）定位：同一条命令换成 `-r trustRoot` 立即 `exit=0`、`find-identity -v -p codesigning` 出现这张证书；`-r trustAsRoot` 才是失败那一支。自签名证书自己就是根，`trustRoot` 本来就是正确口径。
+- **为什么改**：三个 `CMDR_DEV_SIGNING_*` secret 配好之后首次 dispatch `build.yml`（run 44756697684）在「导入签名证书」这一步就红了：`security import` 成功、`sudo security add-trusted-cert -d -r trustAsRoot -p codeSign` 报 `SecTrustSettingsSetTrustSettings: One or more parameters passed to a function were not valid.`（`errSecParam`）。带诊断的分支实测（run 44760741998，runner macOS 26.7.2）定位：同一条命令换成 `-r trustRoot` 立即 `exit=0`、`find-identity -v -p codesigning` 出现这张证书；`-r trustAsRoot` 才是失败那一支。自签名证书自己就是根，`trustRoot` 本来就是正确口径。
 - **改了什么**：① `build.yml` 导入步骤改成 `add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain`（去掉 `-p codeSign`）；② 导出 PEM 后先校一次 `BEGIN CERTIFICATE` 再交给 `add-trusted-cert`，空 / 坏文件直接报「p12 与密码不匹配」，不再让它换来一句含糊的 `errSecParam`；③ `scripts/create-dev-signing-cert.sh` 打印的本地信任命令同步改成 `-r trustRoot`（原来教的也是错的）；④ `DEVELOPMENT.md` 第十节第 4 / 8 节同步这个结论与实测 run 号。
 - **怎么验证**：诊断分支上已实测 `trustRoot` 让身份可用；修复后用 `workflow_dispatch` 跑一次完整构建，产物在本机 `codesign -dv` / `codesign -d --requirements -` 复核。
 - **回归检查**：未配证书时行为不变（导入步骤仍整段跳过、只打 warning）；断言步（要求 `certificate leaf`、拒绝 `cdhash`）未改；证书轮换口径未变。
 
 ### 文档（CI 证书签名已启用 + 证书轮换的代价写清楚，2026-11-20，Issue #121）
 
-- **为什么改**：三个 `CMUX_DEV_SIGNING_*` secret 已配进仓库，r29 之后的 Release 都该是证书签名；但 `DEVELOPMENT.md` 第十节还写着「可选」，既没写非交互配法（旧写法用 `pbcopy` 与交互输入，换台机器就无从下手），也没写轮换的真正代价。
-- **改了什么**：第十节第 8 节重写成「已启用」口径：三个 secret 的含义 / 缺省后果、**密码不经命令行的**非交互配法、流水线两段行为（导入、`codesign -d --requirements -` 断言）、实测的 designated requirement（`identifier "com.xhqing.cmux" and certificate leaf = H"a186d9…"`，同一张证书签两次 DR 完全一致），以及**轮换 = TCC 授权再失效 + 全体手动重装一次 + 三个 secret 与本机 `~/.zshrc` 必须同批更新**。第 7 节补了下一个 Release notes 必须用的那句「首个证书签名版需手动重装一次」。
+- **为什么改**：三个 `CMDR_DEV_SIGNING_*` secret 已配进仓库，r29 之后的 Release 都该是证书签名；但 `DEVELOPMENT.md` 第十节还写着「可选」，既没写非交互配法（旧写法用 `pbcopy` 与交互输入，换台机器就无从下手），也没写轮换的真正代价。
+- **改了什么**：第十节第 8 节重写成「已启用」口径：三个 secret 的含义 / 缺省后果、**密码不经命令行的**非交互配法、流水线两段行为（导入、`codesign -d --requirements -` 断言）、实测的 designated requirement（`identifier "com.xhqing.cmdr" and certificate leaf = H"a186d9…"`，同一张证书签两次 DR 完全一致），以及**轮换 = TCC 授权再失效 + 全体手动重装一次 + 三个 secret 与本机 `~/.zshrc` 必须同批更新**。第 7 节补了下一个 Release notes 必须用的那句「首个证书签名版需手动重装一次」。
 - **怎么验证**：对着上一条 `build.yml` 的证书签名实测（产物 requirement 为 `certificate leaf`、非 `cdhash`）；本次只改文档，不涉构建行为。
 - **回归检查**：只动 `DEVELOPMENT.md`，workflow / 脚本 / 产物逻辑一行未改。
 
@@ -398,33 +406,33 @@ All notable changes to cmux are documented here.
 ### 修复（`CodexWriterAdmissionRecoveryTests` 的 coordination 争用用例不再依赖调度时序，2026-11-20）
 
 - **为什么改**：`coordinationContentionResolvesWithinOneWaitingRequest` 先 `flock(LOCK_EX)` 占住 `.coordination.lock`，再用 `asyncAfter(+0.3s)` 在后台释放，然后才发请求，断言首次请求必须回 `recovering: true`、第二次必须 `admitted: true`。这等于把「请求的第一次探测发生在 0.3 秒内」当成前提——主 actor 一忙（CI 上 1072 个 suite 并行、还有大量 AppKit 用例），请求的第一跳 `v2MainAsync`（取 restore record）就可能被压到 0.3 秒之后，探针于是看到 coordination 锁已释放、按设计判成 `claimLaunch`：首次请求回 `admitted`、第二次回 `concurrentLaunch`。产品行为是对的，错的是断言。CI r26（run 44279417854）与 r29（run 44561495533）挂的正是第 78、82 行这两条，而 r28 全量是绿的。
-- **改了什么**：只改测试。coordination 锁改成**贯穿整个首次请求**持有，首次请求必然看到 `.changing`、返回 `recovering: true`；时长上限由 4 秒放宽到 6 秒（`CodexWriterLockSettle.delays` 合计 3.57 秒，6 秒仍能区分「走完 lock-namespace 的 settle 预算」与「整段耗在 8 秒证据等待上」）；拿到首次响应后再 `LOCK_UN`，第二次请求必然 `admitted: true`。删掉 `DispatchGroup` + `asyncAfter` 的定时释放。settle 循环「命名空间一释放就提前收手」的行为由 `CodexWriterLockTests.settleRetriesOnlyNamespaceChangesUntilTheyEnd`（在 `CMUXAgentLaunch` 包里、用假 `awaitChange` 驱动）覆盖，集成层不再重复承担这条时序断言。
+- **改了什么**：只改测试。coordination 锁改成**贯穿整个首次请求**持有，首次请求必然看到 `.changing`、返回 `recovering: true`；时长上限由 4 秒放宽到 6 秒（`CodexWriterLockSettle.delays` 合计 3.57 秒，6 秒仍能区分「走完 lock-namespace 的 settle 预算」与「整段耗在 8 秒证据等待上」）；拿到首次响应后再 `LOCK_UN`，第二次请求必然 `admitted: true`。删掉 `DispatchGroup` + `asyncAfter` 的定时释放。settle 循环「命名空间一释放就提前收手」的行为由 `CodexWriterLockTests.settleRetriesOnlyNamespaceChangesUntilTheyEnd`（在 `CMDRAgentLaunch` 包里、用假 `awaitChange` 驱动）覆盖，集成层不再重复承担这条时序断言。
 - **怎么验证**：`swiftc -parse` 通过；`unit-tests` 工作流在修复分支与合并后的 main 各跑一次全量（9460 tests / 1072 suites）转绿；r29 那次失败的 job 重跑同一份代码也转绿（证明是 flake 而非回归）。
-- **回归检查**：只动 `cmuxTests/` 与 CHANGELOG，产品代码（`TerminalController+AgentRestoreAdmission.swift`、`CodexWriterLockSettle.swift`、`CodexWriterLockInspector.swift`）一行未改；用例仍覆盖「coordination 争用下首次请求返回 recovering 且不耗尽 8 秒证据预算、第二次请求正常 admit」，只是不再断言调度时序。
+- **回归检查**：只动 `cmdrTests/` 与 CHANGELOG，产品代码（`TerminalController+AgentRestoreAdmission.swift`、`CodexWriterLockSettle.swift`、`CodexWriterLockInspector.swift`）一行未改；用例仍覆盖「coordination 争用下首次请求返回 recovering 且不耗尽 8 秒证据预算、第二次请求正常 admit」，只是不再断言调度时序。
 
 ## [0.65.2.2-r29] - 2026-11-19
 
 ### 新增（标题栏铃铛的未读角标可单独关闭：`notifications.titlebarBadge`，2026-11-19）
 
-- **为什么改**：标题栏左侧铃铛右上角一直挂着蓝色未读数字（来源是 pi agent 的 turn-complete 通知），用户不想要这个角标，但其它通知能力（侧边栏未读、通知历史 / 面板、桌面弹窗、声音）都要留着。用户原话：「cmux左上角的这个通知角标能否关掉，设置成不通知」。
-- **改了什么**：① 新增设置键 `notifications.titlebarBadge`（Bool，**默认 true**，`userDefaultsKey` = `notificationTitlebarBadgeEnabled`）：true 时维持「未读 > 0 显示角标」，false 时标题栏铃铛不画这个角标。② 角标文案抽成 `CmuxNotifications` 里的纯函数 `TitlebarBadgePresentation.label(unreadCount:isEnabled:)`，用 `@LiveSetting` 驱动（设置里一关、已开着的窗口立刻消失，不用重启）；上限格式不变，仍是 `min(count, 99)`（「99+」是 Dock 角标的格式）。③ 设置页在 App 段 Dock Badge 下面加一行 Toggle，并接入搜索（`titlebar-badge` 条目 + `app:titlebar-badge` 别名）、命令面板开关、`cmux.json` schema / 模板 / 文件映射。
-- **怎么验证**：新增 `TitlebarBadgePresentationTests`（关闭时任意计数都返回 nil、0 不显示、1/42 原样、99/150 仍是 `"99"`）与 `TitlebarBadgeSettingTests`（catalog id / 默认 true、存 false 读回 false、reset 回 true）；`python3 scripts/generate-cmux-config-schema.py --check`、`swiftc -parse`、xcstrings / schema / 测试接线检查全绿；真机：设置里关掉后角标立刻消失、侧边栏未读徽标与通知面板不受影响，改回开立刻恢复。
+- **为什么改**：标题栏左侧铃铛右上角一直挂着蓝色未读数字（来源是 pi agent 的 turn-complete 通知），用户不想要这个角标，但其它通知能力（侧边栏未读、通知历史 / 面板、桌面弹窗、声音）都要留着。用户原话：「cmdr左上角的这个通知角标能否关掉，设置成不通知」。
+- **改了什么**：① 新增设置键 `notifications.titlebarBadge`（Bool，**默认 true**，`userDefaultsKey` = `notificationTitlebarBadgeEnabled`）：true 时维持「未读 > 0 显示角标」，false 时标题栏铃铛不画这个角标。② 角标文案抽成 `CmdrNotifications` 里的纯函数 `TitlebarBadgePresentation.label(unreadCount:isEnabled:)`，用 `@LiveSetting` 驱动（设置里一关、已开着的窗口立刻消失，不用重启）；上限格式不变，仍是 `min(count, 99)`（「99+」是 Dock 角标的格式）。③ 设置页在 App 段 Dock Badge 下面加一行 Toggle，并接入搜索（`titlebar-badge` 条目 + `app:titlebar-badge` 别名）、命令面板开关、`cmdr.json` schema / 模板 / 文件映射。
+- **怎么验证**：新增 `TitlebarBadgePresentationTests`（关闭时任意计数都返回 nil、0 不显示、1/42 原样、99/150 仍是 `"99"`）与 `TitlebarBadgeSettingTests`（catalog id / 默认 true、存 false 读回 false、reset 回 true）；`python3 scripts/generate-cmdr-config-schema.py --check`、`swiftc -parse`、xcstrings / schema / 测试接线检查全绿；真机：设置里关掉后角标立刻消失、侧边栏未读徽标与通知面板不受影响，改回开立刻恢复。
 - **回归检查**：① Dock 角标（`notifications.dockBadge`）与菜单栏、未读 pane ring / pane flash、桌面弹窗、声音、sidebar 重排全部未动，读的还是各自原有的键；② 默认值 true，且文件映射缺键时回落 `defaultTitlebarBadgeEnabled`，升级后行为与现在一致；③ `99+` 只属于 Dock 角标，标题栏仍是 `99`。
 
 ### 修复（构建产物可用固定证书签名，重建不再打断 TCC 授权，2026-11-19，Issue #121）
 
-- **为什么改**：两个构建入口都用 `codesign --sign -`（ad-hoc），没有证书时 macOS 记下的 designated requirement 只能退化成产物的 cdhash，每次重建都变，系统于是把它当成「另一个 App」——屏幕录制、辅助功能等 TCC 授权每次重装都要重给一次，「系统设置 → 隐私与安全性 → 屏幕录制」里还会堆积同一个 App 的多条旧记录。换成固定证书后 requirement 变成 `identifier "com.xhqing.cmux" and certificate leaf = H"…"`，证书不变即重建不掉授权。
-- **改了什么**：① 新增 `scripts/resolve-sign-identity.sh`：读 `CMUX_DEV_SIGN_IDENTITY`，未设 / 空 / 全空白 → `-`（行为不变，stderr 说明 ad-hoc 的代价），显式 `-` 照办，其它值按名字或 SHA-1 前缀在 `security find-identity -v -p codesigning` 里匹配，**找不到非零退出、stdout 为空**（绝不静默回退 ad-hoc）；② `scripts/reload.sh` / `scripts/reloads.sh` 改成用解析出的身份，其余 flags 与 `CMUX_ALLOW_UNSIGNED_DEV_APP` 容错语义不变，构建前解析（配错时立刻失败）；`reloads.sh` 里 ad-hoc（`-`）保留原来的 `|| true`，用证书签名时失败即让构建失败（否则产物会静默停在 ad-hoc 上）；③ `build.yml` 支持三个可选 secret（`CMUX_DEV_SIGNING_CERT_P12_BASE64` / `CMUX_DEV_SIGNING_CERT_PASSWORD` / `CMUX_DEV_SIGNING_IDENTITY`）：配了才导入临时钥匙串 + `add-trusted-cert -r trustAsRoot -p codeSign`，导入失败即构建失败；构建后新增断言（`codesign -d --requirements -`，配了身份时必须出现 `certificate leaf`，出现 `cdhash` 就 fail）；④ `pr-checks.yml` 的 `checks` job 新增一个 <2 秒的 step 跑 `scripts/tests/test_resolve_sign_identity.py`（job 名与其它 step 未动）；⑤ 新增 `scripts/create-dev-signing-cert.sh`（生成 / 导入 / 导出可恢复的 p12，备份到 `~/.dev/private/cmux/signing/`，同名证书拒绝覆盖，「始终信任」只打印步骤）；⑥ `build-sign-upload.sh` 的 `SIGN_HASH` 注明是上游 Developer ID 指纹、不在本仓库发版链路，pre-flight 增加身份可用性检查；⑦ 文档同步：`DEVELOPMENT.md` 新增第十节，`PATCHES.md` 新增 P16，README 双语、`.pi/APPEND_SYSTEM.md` 把 ad-hoc 表述改准确。
-- **怎么验证**：`python3 scripts/tests/test_resolve_sign_identity.py -v`（8 项，1 项因本机无证书 skip）全过；`bash -n` 五个改动脚本全通过；`ruby -ryaml` 解析两个 workflow 通过；真机验收需要先按 DEVELOPMENT.md 第十节建证书并「始终信任」，再设 `CMUX_DEV_SIGN_IDENTITY` 重建两次，确认屏幕录制授权不再失效。
-- **回归检查**：① 未设 `CMUX_DEV_SIGN_IDENTITY` / CI 未配证书时，产物仍是 ad-hoc，构建行为与以前一致（多一行日志说明）；② `CMUX_ALLOW_UNSIGNED_DEV_APP` 与 `reloads.sh` 对 codesign 失败的容错语义未变；③ `checks` job 名未改，只新增一个 step；④ 完整构建仍需 `build-macos` 兜底（本机不跑）。
+- **为什么改**：两个构建入口都用 `codesign --sign -`（ad-hoc），没有证书时 macOS 记下的 designated requirement 只能退化成产物的 cdhash，每次重建都变，系统于是把它当成「另一个 App」——屏幕录制、辅助功能等 TCC 授权每次重装都要重给一次，「系统设置 → 隐私与安全性 → 屏幕录制」里还会堆积同一个 App 的多条旧记录。换成固定证书后 requirement 变成 `identifier "com.xhqing.cmdr" and certificate leaf = H"…"`，证书不变即重建不掉授权。
+- **改了什么**：① 新增 `scripts/resolve-sign-identity.sh`：读 `CMDR_DEV_SIGN_IDENTITY`，未设 / 空 / 全空白 → `-`（行为不变，stderr 说明 ad-hoc 的代价），显式 `-` 照办，其它值按名字或 SHA-1 前缀在 `security find-identity -v -p codesigning` 里匹配，**找不到非零退出、stdout 为空**（绝不静默回退 ad-hoc）；② `scripts/reload.sh` / `scripts/reloads.sh` 改成用解析出的身份，其余 flags 与 `CMDR_ALLOW_UNSIGNED_DEV_APP` 容错语义不变，构建前解析（配错时立刻失败）；`reloads.sh` 里 ad-hoc（`-`）保留原来的 `|| true`，用证书签名时失败即让构建失败（否则产物会静默停在 ad-hoc 上）；③ `build.yml` 支持三个可选 secret（`CMDR_DEV_SIGNING_CERT_P12_BASE64` / `CMDR_DEV_SIGNING_CERT_PASSWORD` / `CMDR_DEV_SIGNING_IDENTITY`）：配了才导入临时钥匙串 + `add-trusted-cert -r trustAsRoot -p codeSign`，导入失败即构建失败；构建后新增断言（`codesign -d --requirements -`，配了身份时必须出现 `certificate leaf`，出现 `cdhash` 就 fail）；④ `pr-checks.yml` 的 `checks` job 新增一个 <2 秒的 step 跑 `scripts/tests/test_resolve_sign_identity.py`（job 名与其它 step 未动）；⑤ 新增 `scripts/create-dev-signing-cert.sh`（生成 / 导入 / 导出可恢复的 p12，备份到 `~/.dev/private/cmdr/signing/`，同名证书拒绝覆盖，「始终信任」只打印步骤）；⑥ `build-sign-upload.sh` 的 `SIGN_HASH` 注明是上游 Developer ID 指纹、不在本仓库发版链路，pre-flight 增加身份可用性检查；⑦ 文档同步：`DEVELOPMENT.md` 新增第十节，`PATCHES.md` 新增 P16，README 双语、`.pi/APPEND_SYSTEM.md` 把 ad-hoc 表述改准确。
+- **怎么验证**：`python3 scripts/tests/test_resolve_sign_identity.py -v`（8 项，1 项因本机无证书 skip）全过；`bash -n` 五个改动脚本全通过；`ruby -ryaml` 解析两个 workflow 通过；真机验收需要先按 DEVELOPMENT.md 第十节建证书并「始终信任」，再设 `CMDR_DEV_SIGN_IDENTITY` 重建两次，确认屏幕录制授权不再失效。
+- **回归检查**：① 未设 `CMDR_DEV_SIGN_IDENTITY` / CI 未配证书时，产物仍是 ad-hoc，构建行为与以前一致（多一行日志说明）；② `CMDR_ALLOW_UNSIGNED_DEV_APP` 与 `reloads.sh` 对 codesign 失败的容错语义未变；③ `checks` job 名未改，只新增一个 step；④ 完整构建仍需 `build-macos` 兜底（本机不跑）。
 
 ## [0.65.2.2-r28] - 2026-11-19
 
 ### 新增（Markdown 面板就地编辑：一个光标、点哪儿改哪儿，不再弹编辑框，2026-11-19）
 
 - **为什么改**：旧实现点一个块会浮出一个带边框、阴影和「⌘↩ 保存 · Esc 取消」提示的编辑框；它还是 `position: fixed` 定位、按点击那一刻的视口坐标摆的，页面一滚动框就漂到别处。用户的原话是「我要和 vscode 里面的编辑功能一模一样，就是一个光标，然后直接在光标处编辑」。
-- **改了什么**：① 点块不再新建任何浮层——直接给该块本身设 `contenteditable`，用 `document.caretRangeFromPoint(点击坐标)` 把光标落在指针处（`focus()` 必须在设选区之前，否则选区会被 focus 重置到块首）；拖选（mousedown/mouseup 位移 > 4px）不算激活。② 提交时只把**被编辑的那一块**重新序列化成 markdown（标题 / 段落 / 列表 / 引用 / 围栏代码 + 行内 strong / em / del / code / 链接 / br），其余块逐字节不动；`Enter` 用 `insertLineBreak` 让块保持成一块，`Esc` / `⌘↩` / 点块外都提交（`Esc` 是提交不是回滚，与 VS Code 一致）。③ 含图片 / 表格 / 数学 / Mermaid / Vega / frontmatter 的块不进入编辑——这些块无法可靠地由 HTML 反序列化回源码，宁可只读也不改坏原文（需要时切文本模式）。④ `__cmuxRenderMarkdown` 的「要不要替换 DOM」判定改为先把编辑器自己打的痕迹（块偏移属性、`cmux-block`、编辑态的 `contenteditable`）从现状里剥掉再比：否则宿主每次把提交结果回推时都会被判成「变了」并整篇替换，把用户刚在下一段点的光标冲掉。⑤ 删掉编辑框样式（`.cmux-block-editor*`、`.cmux-block[hidden]`）与块的悬停底色。
-- **怎么验证**：新增 `scripts/tests/test_markdown_editor_inplace.swift`，在离屏 WKWebView 里加载真实 `shell.html` + `markdown-editor.js`，派发鼠标事件、用 `execCommand('insertText')` 打字、再经 `CmuxMarkdownEditor.flush()` 读回 markdown，**53 项断言**覆盖：点击无浮层 / 无 textarea / 无提示、块位置不位移、光标落在指针处、打字落在光标处、只改被编辑块、标题 / 列表 / 引用 / 代码围栏 / 行内强调往返、复杂块不被破坏、滚动时编辑面随文本走、锁定态只读、`Esc` 保留输入、切换块时两边改动都在、宿主回声不丢正在编辑的块。该 harness 已挂进 `checks` 门禁（约 10 秒，不需要 app 构建）。
+- **改了什么**：① 点块不再新建任何浮层——直接给该块本身设 `contenteditable`，用 `document.caretRangeFromPoint(点击坐标)` 把光标落在指针处（`focus()` 必须在设选区之前，否则选区会被 focus 重置到块首）；拖选（mousedown/mouseup 位移 > 4px）不算激活。② 提交时只把**被编辑的那一块**重新序列化成 markdown（标题 / 段落 / 列表 / 引用 / 围栏代码 + 行内 strong / em / del / code / 链接 / br），其余块逐字节不动；`Enter` 用 `insertLineBreak` 让块保持成一块，`Esc` / `⌘↩` / 点块外都提交（`Esc` 是提交不是回滚，与 VS Code 一致）。③ 含图片 / 表格 / 数学 / Mermaid / Vega / frontmatter 的块不进入编辑——这些块无法可靠地由 HTML 反序列化回源码，宁可只读也不改坏原文（需要时切文本模式）。④ `__cmdrRenderMarkdown` 的「要不要替换 DOM」判定改为先把编辑器自己打的痕迹（块偏移属性、`cmdr-block`、编辑态的 `contenteditable`）从现状里剥掉再比：否则宿主每次把提交结果回推时都会被判成「变了」并整篇替换，把用户刚在下一段点的光标冲掉。⑤ 删掉编辑框样式（`.cmdr-block-editor*`、`.cmdr-block[hidden]`）与块的悬停底色。
+- **怎么验证**：新增 `scripts/tests/test_markdown_editor_inplace.swift`，在离屏 WKWebView 里加载真实 `shell.html` + `markdown-editor.js`，派发鼠标事件、用 `execCommand('insertText')` 打字、再经 `CmdrMarkdownEditor.flush()` 读回 markdown，**53 项断言**覆盖：点击无浮层 / 无 textarea / 无提示、块位置不位移、光标落在指针处、打字落在光标处、只改被编辑块、标题 / 列表 / 引用 / 代码围栏 / 行内强调往返、复杂块不被破坏、滚动时编辑面随文本走、锁定态只读、`Esc` 保留输入、切换块时两边改动都在、宿主回声不丢正在编辑的块。该 harness 已挂进 `checks` 门禁（约 10 秒，不需要 app 构建）。
 - **回归检查**：① Swift 侧接口（`install` / `uninstall` / `setLocked` / `markRendered` / `flush` / `closeActiveBlock` 与 `change` / `readonly` 消息）未变，`.editor` 模式的保存链路（`commitEditorAndSave` → `flush` → 写盘）未变；② 锁定态点击闪光提示与 `markdown.editor.locked` 记忆保留；③ 预览模式与文本模式行为不变；④ 含 Mermaid / KaTeX / 图片的文档因为 fragment 与已后处理的 DOM 不相等，仍走整篇重渲染——那类块本来不可编辑。
 
 ## [0.65.2.2-r27] - 2026-11-19
@@ -440,9 +448,9 @@ All notable changes to cmux are documented here.
 
 ### 新增（浏览器第四档主题 Force Dark：内置 Dark Reader，把没有深色主题的站点也变深色，2026-11-18，Issue #109）
 
-- **为什么改**：现有「Browser Theme」只把 `WKWebView.appearance` 设成 `darkAqua`，网页收到 `prefers-color-scheme: dark` 后是否变暗完全由站点自己的 CSS 决定；站点自身不支持深色时，选 Dark 没有任何视觉变化（实测 `business.facebook.com/business/loginpage/`：`matchMedia` 已返回 true，但 `<body>` 背景固定 `rgb(233, 235, 238)`、根节点没有 `.__fb-dark-mode`）。用户日常在 Chrome 用 Dark Reader 解决这类站点，希望 cmux 内置同等能力。
-- **改了什么**：① vendor npm `darkreader` 4.9.135（MIT，独立 API 构建）到 `Packages/macOS/CmuxBrowser/Sources/CmuxBrowser/Resources/ForceDark/`，`THIRD_PARTY_LICENSES.md` / `PATCHES.md` 各补一条；② 两个 `BrowserThemeMode`（`CmuxSettings` 包与 app target）加 `.forceDark`（raw value `forceDark`），`browser.theme` 的 JSON schema 同步加枚举值并重新生成内嵌 schema；③ 新增 `BrowserForceDarkPolicy`（只放行 http/https 且有 host 的页面，例外按 host 精确 / 子域匹配，归一化大小写、端口、末尾点）、`BrowserForceDarkSettings`（`browserForceDarkExcludedHosts`，写入前归一化去重，变更时发通知）、`BrowserForceDarkRuntime`（引擎 + 薄 bootstrap 拼成 `.atDocumentStart` 主框架 user script，JS 里按 `location` 复核一次，`DarkReader.enable({brightness:100,contrast:100,sepia:0})`，页面级标记防重复，异常 `console.warn`）；④ 面板与 popup（含嵌套 popup）在主题切换、主框架导航开始、profile 切换、webview 丢弃替换、workspace reattach、WebContent 崩溃重建后装配同一套脚本，切档时对已加载文档即时 enable / disable，且不进入 automation 的 `clearBrowserAutomationUserScripts` 清理范围；⑤ 工具栏「⋮」溢出菜单加「Force Dark on This Site」复选项（勾选 = 当前 host 进例外列表、页面立即恢复原样，其它已开标签页经通知同步）；⑥ 设置页 Themes → Browser Theme 自动带出第四档，补副标题说明与搜索别名（force dark / 强制深色 / dark reader），新增三条文案（9 种语言）。
-- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 对全部改动文件通过；`python3 scripts/check-swift-packages.py --package Packages/macOS/CmuxBrowser --package Packages/macOS/CmuxSettings --build-only` 本机编译通过（本机是 CommandLineTools，`swift test` 只能由 CI 跑）；`python3 scripts/generate-cmux-config-schema.py --check`、`./scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/lint-xcstrings.py`、`python3 scripts/localization_defaults.py` 本机全绿（`localization_catalog.py check` 仍只有既有的 6 条 `markdown.web.mathRenderFailed` 缺 locale）。
+- **为什么改**：现有「Browser Theme」只把 `WKWebView.appearance` 设成 `darkAqua`，网页收到 `prefers-color-scheme: dark` 后是否变暗完全由站点自己的 CSS 决定；站点自身不支持深色时，选 Dark 没有任何视觉变化（实测 `business.facebook.com/business/loginpage/`：`matchMedia` 已返回 true，但 `<body>` 背景固定 `rgb(233, 235, 238)`、根节点没有 `.__fb-dark-mode`）。用户日常在 Chrome 用 Dark Reader 解决这类站点，希望 cmdr 内置同等能力。
+- **改了什么**：① vendor npm `darkreader` 4.9.135（MIT，独立 API 构建）到 `Packages/macOS/CmdrBrowser/Sources/CmdrBrowser/Resources/ForceDark/`，`THIRD_PARTY_LICENSES.md` / `PATCHES.md` 各补一条；② 两个 `BrowserThemeMode`（`CmdrSettings` 包与 app target）加 `.forceDark`（raw value `forceDark`），`browser.theme` 的 JSON schema 同步加枚举值并重新生成内嵌 schema；③ 新增 `BrowserForceDarkPolicy`（只放行 http/https 且有 host 的页面，例外按 host 精确 / 子域匹配，归一化大小写、端口、末尾点）、`BrowserForceDarkSettings`（`browserForceDarkExcludedHosts`，写入前归一化去重，变更时发通知）、`BrowserForceDarkRuntime`（引擎 + 薄 bootstrap 拼成 `.atDocumentStart` 主框架 user script，JS 里按 `location` 复核一次，`DarkReader.enable({brightness:100,contrast:100,sepia:0})`，页面级标记防重复，异常 `console.warn`）；④ 面板与 popup（含嵌套 popup）在主题切换、主框架导航开始、profile 切换、webview 丢弃替换、workspace reattach、WebContent 崩溃重建后装配同一套脚本，切档时对已加载文档即时 enable / disable，且不进入 automation 的 `clearBrowserAutomationUserScripts` 清理范围；⑤ 工具栏「⋮」溢出菜单加「Force Dark on This Site」复选项（勾选 = 当前 host 进例外列表、页面立即恢复原样，其它已开标签页经通知同步）；⑥ 设置页 Themes → Browser Theme 自动带出第四档，补副标题说明与搜索别名（force dark / 强制深色 / dark reader），新增三条文案（9 种语言）。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 对全部改动文件通过；`python3 scripts/check-swift-packages.py --package Packages/macOS/CmdrBrowser --package Packages/macOS/CmdrSettings --build-only` 本机编译通过（本机是 CommandLineTools，`swift test` 只能由 CI 跑）；`python3 scripts/generate-cmdr-config-schema.py --check`、`./scripts/lint-pbxproj-test-wiring.sh`、`python3 scripts/lint-xcstrings.py`、`python3 scripts/localization_defaults.py` 本机全绿（`localization_catalog.py check` 仍只有既有的 6 条 `markdown.web.mathRenderFailed` 缺 locale）。
 - **回归检查**：① `.forceDark` 的 native 行为与 `.dark` 完全一致，引擎只在选中第四档且页面通过策略时注入，System / Light / Dark 三档行为不变；② `browser.theme` 旧值与废弃的 `browserForcedDarkModeEnabled` 迁移逻辑未动；③ automation 注入路径（`browser.addscript` / `addstyle`）与它们的清理范围未改；④ PR 门禁 `checks` 的检查项与 job 名未改（新增的 Swift 包测试由已有的 `check-swift-packages.py` step 覆盖）。
 
 ### 变更（测试分层：CI 只跑 headless 可信的部分，本机跑全量，2026-11-18，Issue #98）
@@ -459,58 +467,58 @@ All notable changes to cmux are documented here.
 ### 变更（单元测试拆为独立 workflow，修正出包时间线，2026-11-16，Issue #93）
 
 - **为什么改**：r24 的实测把上一轮改动的缺口暴露清楚了——构建 82 分钟、打包 + appcast + 上传产物共 54 秒（85 分钟产物就绪），但 `attach-release-asset` 由 `workflow_run: completed` 触发，而单元测试还在同一个 workflow 里跑（Debug 整套重编 90 分钟 + XCTest 20 分钟 + Swift Testing 87 分钟以上），workflow 要等它结束或超时（180 分钟）才 `completed`，资产因此晚挂 1.5~2 小时。
-- **改了什么**：① 新增 `.github/workflows/unit-tests.yml`：tag 推送 / 手动 dispatch 触发，独立的 `cmuxTests` 执行通道（超时 360 分钟、始终上传测试日志），与 `build-macos` 并行；② `build.yml` 删掉单元测试 step，只负责构建与出包（约 86 分钟结束）；③ `attach-release-asset.yml` 的注释与判据说明同步（判据本身仍看「上传产物」step）；④ `DEVELOPMENT.md` 第 9.4 节改写。
+- **改了什么**：① 新增 `.github/workflows/unit-tests.yml`：tag 推送 / 手动 dispatch 触发，独立的 `cmdrTests` 执行通道（超时 360 分钟、始终上传测试日志），与 `build-macos` 并行；② `build.yml` 删掉单元测试 step，只负责构建与出包（约 86 分钟结束）；③ `attach-release-asset.yml` 的注释与判据说明同步（判据本身仍看「上传产物」step）；④ `DEVELOPMENT.md` 第 9.4 节改写。
 - **回归检查**：① PR 门禁 `checks` 一字未改；② Release 构建、签名、产物校验、appcast 生成与校验全部未动；③ 资产挂载时点从「测试结束后」提前到「构建结束后」；④ 测试仍然每次都跑、结果独立可见（含完整日志 artifact）。
 
 ## [0.65.2.2-r24] - 2026-11-16
 
 ### 变更（单元测试移出出包关键路径 + 测试编译修复，2026-11-16，Issue #93）
 
-- **为什么改**：r22 的单元测试 step 在 45 分钟超时；r23 把超时提到 180 分钟后测试终于开始跑，却卡在编译错误：`cmuxTests/RCChannelIdentityTests.swift` 用了 `CmuxGhosttyConfigPathResolver` 却没有 `import CmuxFoundation`（该类型在 Issue #70 之后搬进了 SwiftPM 包）。两次都因为测试 step 排在打包 / 上传之前，Release 建出来却没有 zip / sha256 / appcast，装不上新版——测试把安装包变成了陪葬品。
-- **改了什么**：① `.github/workflows/build.yml` 把「单元测试（cmuxTests）」step 移到「上传产物」之后，产物先出、先挂，测试失败只让这次 workflow 标红；② `.github/workflows/attach-release-asset.yml` 的判据从「整个 run 结论是 success」改成「build job 的『上传产物』step 是 success」，手动补挂时也从最近 tag 构建里挑真正上传了产物的 run（不再用 `--status success`，否则测试红但产物完整的 run 会被漏掉）；③ `cmuxTests/RCChannelIdentityTests.swift` 补 `import CmuxFoundation`，修掉 r23 的测试编译错误。
+- **为什么改**：r22 的单元测试 step 在 45 分钟超时；r23 把超时提到 180 分钟后测试终于开始跑，却卡在编译错误：`cmdrTests/RCChannelIdentityTests.swift` 用了 `CmdrGhosttyConfigPathResolver` 却没有 `import CmdrFoundation`（该类型在 Issue #70 之后搬进了 SwiftPM 包）。两次都因为测试 step 排在打包 / 上传之前，Release 建出来却没有 zip / sha256 / appcast，装不上新版——测试把安装包变成了陪葬品。
+- **改了什么**：① `.github/workflows/build.yml` 把「单元测试（cmdrTests）」step 移到「上传产物」之后，产物先出、先挂，测试失败只让这次 workflow 标红；② `.github/workflows/attach-release-asset.yml` 的判据从「整个 run 结论是 success」改成「build job 的『上传产物』step 是 success」，手动补挂时也从最近 tag 构建里挑真正上传了产物的 run（不再用 `--status success`，否则测试红但产物完整的 run 会被漏掉）；③ `cmdrTests/RCChannelIdentityTests.swift` 补 `import CmdrFoundation`，修掉 r23 的测试编译错误。
 - **回归检查**：① PR 门禁 `checks` 一字未改（job 名与检查项不变）；② Release 构建、签名、产物校验、appcast 生成与校验全部未动；③ 单元测试仍然每次都跑、结果可见，不再阻塞资产上传；④ 版本号不动（CI / 测试类改动）。
 
 ### 修复（Markdown 面板不跟随磁盘更新，Issue #94，2026-11-16）
 
-- **为什么改**：Markdown 面板（预览 / 就地编辑 / TextEdit）在文件被外部替换后（`git checkout` 的 `unlink + create`、编辑器的原子保存）会一直显示旧内容，点工具栏 Refresh 也毫无反应，只有关掉标签重开才正常。根因不在 `FileWatcher`（用独立探针直接驱动 `CmuxFoundation` 的 `FileWatcher`，`unlink + create`、`rename`、原地写入各产生一次事件，多轮替换后仍正常重挂），而在 `MarkdownPanel` 的重载决策层，两处缺陷叠加：① `applyLoadedResult` 的 dirty 分支既不更新 `content`、也不给任何可见反馈，于是自动刷新与手动 Refresh 都被静默拦下；② `lastObservedFileState = postReadFileState` 在 dirty 判断**之前**无条件执行，被拦下的那次 reload 已经把观察指纹推到最新磁盘状态，此后 `handleObservedFileChange()` 的 `guard state != lastObservedFileState` 再也过不去，watcher 事件全被吞掉。另外自动刷新只有 watcher 一条链路，面板长时间不可见 / 系统睡眠唤醒后事件丢失就没有兜底。
+- **为什么改**：Markdown 面板（预览 / 就地编辑 / TextEdit）在文件被外部替换后（`git checkout` 的 `unlink + create`、编辑器的原子保存）会一直显示旧内容，点工具栏 Refresh 也毫无反应，只有关掉标签重开才正常。根因不在 `FileWatcher`（用独立探针直接驱动 `CmdrFoundation` 的 `FileWatcher`，`unlink + create`、`rename`、原地写入各产生一次事件，多轮替换后仍正常重挂），而在 `MarkdownPanel` 的重载决策层，两处缺陷叠加：① `applyLoadedResult` 的 dirty 分支既不更新 `content`、也不给任何可见反馈，于是自动刷新与手动 Refresh 都被静默拦下；② `lastObservedFileState = postReadFileState` 在 dirty 判断**之前**无条件执行，被拦下的那次 reload 已经把观察指纹推到最新磁盘状态，此后 `handleObservedFileChange()` 的 `guard state != lastObservedFileState` 再也过不去，watcher 事件全被吞掉。另外自动刷新只有 watcher 一条链路，面板长时间不可见 / 系统睡眠唤醒后事件丢失就没有兜底。
 - **改了什么**：`Sources/Panels/MarkdownPanel.swift` 新增 `hasPendingExternalChange` 与 `acceptPendingExternalContent()`；`applyLoadedResult` 重排成「只有真正采纳了磁盘状态的结果才推进指纹」——dirty 分支保留旧指纹并置 pending（磁盘内容与本地编辑相同时不置），成功应用与 `.unavailable` 分支推进指纹并清 pending；新增 `reconcileExternalFileState()`，供面板重新可见时比一次 `FilePreviewFileState`（不引入定时器）。`Sources/Panels/MarkdownPanelView.swift` 在 markdown 内容顶部加一条提示条（文案 +「载入磁盘版本」按钮），并在 `isVisibleInUI` 由 false 变 true 时调用 `reconcileExternalFileState()`。`Resources/Localizable.xcstrings` 补两条文案（10 种语言），`PATCHES.md` 记一条 P14（含 rebase 时必须重新保证的两条语义）。
-- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 对两个改动文件通过；包层无改动（`FileWatcher` 的两个新用例是回归网，与本次实现无关）。app target 测试 `cmuxTests/MarkdownPanelTests` 的三条用例（dirty 时产生 pending、载入磁盘版本后清空、被拦下的 reload 不推进指纹）只能在 `build-macos` 的 `xcodebuild test` 或 Xcode 里跑——PR 门禁不编译 app target。真机验收：开一个 Markdown 面板 → 改文件（编辑器保存 / `git checkout`）→ 预览跟随更新；在 TextEdit 里改字不保存 → 同样的外部更新 → 出现提示条 → 点「载入磁盘版本」→ 显示磁盘内容。
+- **怎么验证**：`swiftc -parse -enable-bare-slash-regex` 对两个改动文件通过；包层无改动（`FileWatcher` 的两个新用例是回归网，与本次实现无关）。app target 测试 `cmdrTests/MarkdownPanelTests` 的三条用例（dirty 时产生 pending、载入磁盘版本后清空、被拦下的 reload 不推进指纹）只能在 `build-macos` 的 `xcodebuild test` 或 Xcode 里跑——PR 门禁不编译 app target。真机验收：开一个 Markdown 面板 → 改文件（编辑器保存 / `git checkout`）→ 预览跟随更新；在 TextEdit 里改字不保存 → 同样的外部更新 → 出现提示条 → 点「载入磁盘版本」→ 显示磁盘内容。
 
 ## [0.65.2.2-r23] - 2026-11-13
 
 ### 变更（build-macos 单元测试 step 超时，2026-11-13）
 
-- **为什么改**：`v0.65.2.2-r22` 的 `build-macos` 因「单元测试（cmuxTests，scheme cmux-unit）」step 在 45 分钟超时失败——日志里没有任何 `Test Suite` / `Executed N tests`，测试一条都没跑，超时那一刻仍在编译 `Sources/Panels/FilePreviewPanel.swift`。根因是 `cmux-unit.xcscheme` 的 TestAction 用 `Debug` 配置，而正式构建走 `Release`（`scripts/reloads.sh`）；配置不同，即使共用 `/tmp/cmux-build` 的 derivedData，`xcodebuild test` 也要把所有 SwiftPM 包与 app target 整套重编（完整构建 2~4 小时），45 分钟根本不够。该 step 排在打包 / 上传产物之前，一超时后面全部跳过，zip 没生成，`attach-release-asset` 被跳过，r22 的 Release 因此没有 assets。
+- **为什么改**：`v0.65.2.2-r22` 的 `build-macos` 因「单元测试（cmdrTests，scheme cmdr-unit）」step 在 45 分钟超时失败——日志里没有任何 `Test Suite` / `Executed N tests`，测试一条都没跑，超时那一刻仍在编译 `Sources/Panels/FilePreviewPanel.swift`。根因是 `cmdr-unit.xcscheme` 的 TestAction 用 `Debug` 配置，而正式构建走 `Release`（`scripts/reloads.sh`）；配置不同，即使共用 `/tmp/cmdr-build` 的 derivedData，`xcodebuild test` 也要把所有 SwiftPM 包与 app target 整套重编（完整构建 2~4 小时），45 分钟根本不够。该 step 排在打包 / 上传产物之前，一超时后面全部跳过，zip 没生成，`attach-release-asset` 被跳过，r22 的 Release 因此没有 assets。
 - **改了什么**：只把该 step 的 `timeout-minutes` 从 45 提到 180（仍在 job 级 `timeout-minutes: 360` 之内），并在上方注释补一句说明为什么需要这么久；测试命令本身一字未改，PR 门禁 `checks` 与其它 step 均不变。冷构建 + 测试的真实耗时、以及是否改 `-configuration Release` 或做分片，留待实测后由单独 PR 处理（见 `TODO.md` T10）。
 
 ## [0.65.2.2-r22] - 2026-11-13
 
-### 变更（cmuxTests 接进 build-macos；补 Worker 测试只读约束，2026-11-13）
+### 变更（cmdrTests 接进 build-macos；补 Worker 测试只读约束，2026-11-13）
 
-- **为什么改**：`cmuxTests/` 下已有 17 个测试文件（含空窗口状态、标签页关闭路由等），但 PR 门禁 `checks` 只做语法 / schema / 测试接线 / gitleaks，一条测试都不跑——测试写了没人跑，等于没有防护网。PR 门禁又不能装它：`cmuxTests` 用 `@testable import cmux` 依赖整个 app target，跑一次等于再走一遍完整构建（2~4 小时），与「门禁几分钟内跑完」的取舍直接冲突。
-- **改了什么**：① `.github/workflows/build.yml` 在 Release 构建之后加 `xcodebuild test -scheme cmux-unit -only-testing:cmuxTests`（复用同一 derivedDataPath、step 超时 45 分钟）——接在本来就是长任务的 `build-macos` 里，tag / dispatch 触发时把回归拦在发版前；② `DEVELOPMENT.md` 第九节改写：说明 `cmuxTests` 落在 `build-macos` 而不是 PR 门禁的原因，以及 `cmuxCLITests`（不依赖 app）才是将来可能进门禁的候选；③ `.pi/APPEND_SYSTEM.md` 新增「测试文件对 Worker 只读」节。
+- **为什么改**：`cmdrTests/` 下已有 17 个测试文件（含空窗口状态、标签页关闭路由等），但 PR 门禁 `checks` 只做语法 / schema / 测试接线 / gitleaks，一条测试都不跑——测试写了没人跑，等于没有防护网。PR 门禁又不能装它：`cmdrTests` 用 `@testable import cmdr` 依赖整个 app target，跑一次等于再走一遍完整构建（2~4 小时），与「门禁几分钟内跑完」的取舍直接冲突。
+- **改了什么**：① `.github/workflows/build.yml` 在 Release 构建之后加 `xcodebuild test -scheme cmdr-unit -only-testing:cmdrTests`（复用同一 derivedDataPath、step 超时 45 分钟）——接在本来就是长任务的 `build-macos` 里，tag / dispatch 触发时把回归拦在发版前；② `DEVELOPMENT.md` 第九节改写：说明 `cmdrTests` 落在 `build-macos` 而不是 PR 门禁的原因，以及 `cmdrCLITests`（不依赖 app）才是将来可能进门禁的候选；③ `.pi/APPEND_SYSTEM.md` 新增「测试文件对 Worker 只读」节。
 - **回归检查**：① PR 门禁 `checks` 一字未改（job 名与四项检查保持原样，分支保护不受影响）；② `build-macos` 的构建步骤、签名、产物校验、appcast 签名全部未动，只在构建之后多一个 step；③ 版本号不动（CI 与文档类改动）。
 
 ### Fixed
 - **Markdown 面板的锁 / 笔滑钮在深色文档上是白底胶囊，跟 VS Code 的 Markdown Editor 差很远**：根因不在样式本身，而在 `MarkdownWebRenderer.applyTheme` 只把主题色（`--bgColor-muted` / `--borderColor-default` …）注入到 `document.getElementById('content')`，而滑钮挂在 `document.body` 下、在 `#content` 外面——这些变量一个都取不到，全部落回浅色主题的兜底（`#ffffff` 填充 / `rgba(31,35,40,.15)` 描边），深色面板上自然是一片白。现在 `applyTheme` 把同一批变量**同时**写入 `document.documentElement`（`--bgColor-default` 除外：它的值是 `transparent`，是为内容区准备的，注入根节点会让同样在 `#content` 外面的浮动块编辑浮层变透明）；`.markdown-body` 自己声明了同名变量，所以内容区观感不变。滑钮的填充改用 `--bgColor-muted`（与文档背景对比度 1.09：差异看得见但不刺眼）、1px 描边改用 `--borderColor-default`（1.92：比填充更亮的灰轮廓，把轮廓勾出来），正好就是用户要的「内部背景跟文档背景几乎一样、边缘一圈更浅的灰」。
 - **滑钮布局与激活态对齐 VS Code：锁在左、笔在右，两个图标常驻可见**：以前 `syncLockUI()` 用 `hidden` 把非激活那个图标藏起来，视觉上像「半个胶囊」。现在两个图标始终显示，只靠 `is-locked` class 决定谁是激活态——激活的图标垫一块 `#0078d4`（VS Code 经典蓝）的 22×22 / 5px 圆角方形、图标纯白，未激活图标为 `#8a8a8a`（浅色主题覆盖成 `#616161`）；整体尺寸与位置（54×28 / 圆角 14 / 内边距 2 / gap 2）没动。
-- **就地编辑的块编辑浮层在深色文档上是白底 + 浅蓝描边**：浮层同样挂在 `document.body` 下、在 `#content` 外面，`background: var(--bgColor-default, #ffffff)` 落到了白色兜底、`border` 落到了 `rgba(84,174,255,.6)` 浅蓝兜底，正文色 `var(--fgColor-default, #1f2328)` 也落到近黑（改成深底后会隐形）。`--bgColor-default` 注入的值是 `transparent`，本来就遮不住正文，所以给 `MarkdownWebTheme` 新增 `surface`（面板不透明底色，`resolve` 里取 `base.markdownCSSColor`），由 `applyTheme` 以 `--cmux-panel-surface` 注入根节点；浮层背景改用它（与文档底色完全一致）、描边改成与滑钮同一套 `--borderColor-default`（深色下 1.92 对比度的中性灰，不再是浅蓝），阴影加深到 `rgba(0,0,0,.45)`（深色底上 0.22 基本看不见），圆角 8px 与 padding 不变。文字色不靠兜底：新增 `inheritContentPalette()`，建浮层时把 `#content` 的 `--fgColor-default` / `--fgColor-muted` 计算值抄到浮层上，浮层正文与提示用的就是文档正文那一套颜色（深色下 `#e6edf3` / `#8d96a0`）。
+- **就地编辑的块编辑浮层在深色文档上是白底 + 浅蓝描边**：浮层同样挂在 `document.body` 下、在 `#content` 外面，`background: var(--bgColor-default, #ffffff)` 落到了白色兜底、`border` 落到了 `rgba(84,174,255,.6)` 浅蓝兜底，正文色 `var(--fgColor-default, #1f2328)` 也落到近黑（改成深底后会隐形）。`--bgColor-default` 注入的值是 `transparent`，本来就遮不住正文，所以给 `MarkdownWebTheme` 新增 `surface`（面板不透明底色，`resolve` 里取 `base.markdownCSSColor`），由 `applyTheme` 以 `--cmdr-panel-surface` 注入根节点；浮层背景改用它（与文档底色完全一致）、描边改成与滑钮同一套 `--borderColor-default`（深色下 1.92 对比度的中性灰，不再是浅蓝），阴影加深到 `rgba(0,0,0,.45)`（深色底上 0.22 基本看不见），圆角 8px 与 padding 不变。文字色不靠兜底：新增 `inheritContentPalette()`，建浮层时把 `#content` 的 `--fgColor-default` / `--fgColor-muted` 计算值抄到浮层上，浮层正文与提示用的就是文档正文那一套颜色（深色下 `#e6edf3` / `#8d96a0`）。
 
 ## [0.65.2.2-r21] - 2026-11-12
 
 r20 的 `build-macos` 因下面这条 app target 类型错误失败，Release 建出来了却没有产物；本版补上修复后重新发版（r19、r20 两个无产物的 Release 均由本版取代）。
 
 ### Fixed
-- **`GhosttyTerminalView` 用实例访问 `CmuxGhosttyConfigPathResolver.releaseBundleIdentifier` 这个 `static let`，导致 app target 编译失败（r20 构建失败原因）**：Issue #70 在 `loadCmuxConfigFileIfNeeded` 里新增了「首次启动从旧 App Support 迁移配置」的逻辑，写成了 `resolver.releaseBundleIdentifier`（`resolver` 是实例）——Swift 不允许通过实例访问 static 成员，报 `static member 'releaseBundleIdentifier' cannot be used on instance of type 'CmuxGhosttyConfigPathResolver'`。改为 `CmuxGhosttyConfigPathResolver.releaseBundleIdentifier`。
+- **`GhosttyTerminalView` 用实例访问 `CmdrGhosttyConfigPathResolver.releaseBundleIdentifier` 这个 `static let`，导致 app target 编译失败（r20 构建失败原因）**：Issue #70 在 `loadCmdrConfigFileIfNeeded` 里新增了「首次启动从旧 App Support 迁移配置」的逻辑，写成了 `resolver.releaseBundleIdentifier`（`resolver` 是实例）——Swift 不允许通过实例访问 static 成员，报 `static member 'releaseBundleIdentifier' cannot be used on instance of type 'CmdrGhosttyConfigPathResolver'`。改为 `CmdrGhosttyConfigPathResolver.releaseBundleIdentifier`。
   - 同一批 #70 漏改共两处，均属 **app target 类型错误，PR 门禁拦不住**：`checks` 只做 `swiftc -parse`（语法）与 `Packages/` 下 SwiftPM 包的 build/test，`CLI/` 与 `Sources/` 是 app target，只能由 `build-macos` 兜底（`TODO.md` T10 记录的缺口）。
-  - 这次把 #70 / #71 删除或改名的符号做了残留引用扫描：`CmuxApplicationSupportDirectories`、`shouldIgnoreNativeLegacyBaselineForUnparsedAppearance`、`shouldLoadLegacyGhosttyConfig`、`shouldIncludeLegacyGhosttyConfigInScanPaths`、`releaseFallbackChannelSuffixes`、`allowsReleaseFallback`、`matchesChannelBundleIdentifier` 均已无引用；`CmuxGhosttyConfigPathResolver` 的其余调用点（`loadConfigURLs` / `activeOrEditableConfigURL` / `editableConfigURL` / `migrateLegacyAppSupportConfigIfNeeded`）参数与签名一致。
+  - 这次把 #70 / #71 删除或改名的符号做了残留引用扫描：`CmdrApplicationSupportDirectories`、`shouldIgnoreNativeLegacyBaselineForUnparsedAppearance`、`shouldLoadLegacyGhosttyConfig`、`shouldIncludeLegacyGhosttyConfigInScanPaths`、`releaseFallbackChannelSuffixes`、`allowsReleaseFallback`、`matchesChannelBundleIdentifier` 均已无引用；`CmdrGhosttyConfigPathResolver` 的其余调用点（`loadConfigURLs` / `activeOrEditableConfigURL` / `editableConfigURL` / `migrateLegacyAppSupportConfigIfNeeded`）参数与签名一致。
 
 ## [0.65.2.2-r20] - 2026-11-11
 
 r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来了却没有产物（没有 zip / sha256 / `appcast.xml`，`attach-release-asset` 因此跳过）。本修订补上修复后重新发版，r19 那条无产物的 Release 由本版取代。
 
 ### Fixed
-- **`cmux config` / `cmux docs` 的帮助与 JSON 输出里仍引用已改名的 `ghosttyConfigDisplayPath`，导致 app 编译失败（`type 'CMUXCLI' has no member 'ghosttyConfigDisplayPath'`）**：Issue #70 把该常量改名为 `cmuxGhosttyConfigDisplayPath`（因为它现在指向 cmux 自己的 `~/.config/cmux/config.ghostty`），但 `CLI/CMUXCLI+Config.swift` 的三处引用没跟着改，`cmux-cli` target 在完整构建时报 3 个类型错误。PR 门禁只做 `swiftc -parse`（语法）与 SwiftPM 包的 build/test，`CLI/` 属 app target，类型错误只在 `build-macos` 暴露——这也是 `TODO.md` T10 记录的门禁缺口。修好引用的同时把这两处文案改成与 `cmux docs` 一致的口径（cmux 只读自己的 Ghostty 格式配置，不再读 Ghostty 的配置文件）。
+- **`cmdr config` / `cmdr docs` 的帮助与 JSON 输出里仍引用已改名的 `ghosttyConfigDisplayPath`，导致 app 编译失败（`type 'CMDRCLI' has no member 'ghosttyConfigDisplayPath'`）**：Issue #70 把该常量改名为 `cmdrGhosttyConfigDisplayPath`（因为它现在指向 cmdr 自己的 `~/.config/cmdr/config.ghostty`），但 `CLI/CMDRCLI+Config.swift` 的三处引用没跟着改，`cmdr-cli` target 在完整构建时报 3 个类型错误。PR 门禁只做 `swiftc -parse`（语法）与 SwiftPM 包的 build/test，`CLI/` 属 app target，类型错误只在 `build-macos` 暴露——这也是 `TODO.md` T10 记录的门禁缺口。修好引用的同时把这两处文案改成与 `cmdr docs` 一致的口径（cmdr 只读自己的 Ghostty 格式配置，不再读 Ghostty 的配置文件）。
 
 ## [0.65.2.2-r19] - 2026-11-11
 
@@ -520,55 +528,55 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - **探针补了三段口径，用来定位「还慢在哪里」**：`keyEquivalent`（window 级 key-equivalent 入口，和 `keyDown` 一比就能分出「排队等主线程」还是「我们自己的 key-equivalent 路由慢」）、`keyDown.end`（这个键处理了多久，以及其中 `layoutIdMs` / `interpretMs` 两段；一个键处理得久，下一个键才会慢）、`warmKeyboardLayout`（预热自身的耗时）。都挂在原有的默认关闭开关下，关闭时每个键只多一次静态 `Bool` 判断。
 
 ### Added
-- **探针日志现在能直接回答「这次尖峰是哪个后台任务造成的」**：`KeyLatencyProbe` 在同一个 `~/.local/state/cmux/key-latency.log` 里追加 span 行 `<unixTime> <activity> <durationMs> [detail]`，覆盖 `scrollbackExport`（一次检查点导出的主线程耗时）、`sessionAutosave`（一次自动保存 tick）与 `mainTurn`（主线程单回合 ≥ 20 ms，由一个只在探针开启时安装的 runloop 观察者记录，Release 版同样生效）。新增 `scripts/analyze-key-latency.py` 把尖峰与重叠 span 对起来：有 span 覆盖 → 就是它；只有 `mainTurn` → 主线程在跑没插桩的代码；连 `mainTurn` 都没有 → 事件进 app 之前就被拖住了，该去抓 `sample` / `spindump` 而不是改 cmux 代码。
+- **探针日志现在能直接回答「这次尖峰是哪个后台任务造成的」**：`KeyLatencyProbe` 在同一个 `~/.local/state/cmdr/key-latency.log` 里追加 span 行 `<unixTime> <activity> <durationMs> [detail]`，覆盖 `scrollbackExport`（一次检查点导出的主线程耗时）、`sessionAutosave`（一次自动保存 tick）与 `mainTurn`（主线程单回合 ≥ 20 ms，由一个只在探针开启时安装的 runloop 观察者记录，Release 版同样生效）。新增 `scripts/analyze-key-latency.py` 把尖峰与重叠 span 对起来：有 span 覆盖 → 就是它；只有 `mainTurn` → 主线程在跑没插桩的代码；连 `mainTurn` 都没有 → 事件进 app 之前就被拖住了，该去抓 `sample` / `spindump` 而不是改 cmdr 代码。
 
 - **控制 socket 启动链路在 Release 下也能留下诊断信息（Issue #43 的后半段）**：本自建版是 ad-hoc 签名、没有遥测，`StartupBreadcrumbLog` 又只对 nightly / rc / debug 身份开启，所以「监听器一直没起来」这件事在用户机器上一点痕迹都不留（#43 的根因——发布包里烤进了构建机的 home——已由 #46 修掉，但当时取证只能靠把发布 zip 里的 `Info.plist` 抠出来看）。现在：
-  - `StartupBreadcrumbLog.isEnabled(bundleIdentifier:environment:)` 抽成可测的纯函数，`com.xhqing.cmux`（含带 tag 的变体）也开启启动日志，写入 `~/Library/Logs/cmux/startup-com.xhqing.cmux.log`；`CMUX_DISABLE_STARTUP_BREADCRUMBS=1` / `CMUX_STARTUP_BREADCRUMBS=1` 照旧可覆盖。
-  - 新增 `SocketStartupLog`：监听器生命周期（`socket.listener.*`）落启动日志；每次启动尝试额外记 `mode` / `path` / `source` / socket 目录状态（`missing` / `writable` / `read_only` / `not_a_directory` / `not_absolute`）；监听器失败另走 `os.Logger`（subsystem `com.cmuxterm.app`、category `ControlSocket`）打 error 级日志，附 stage、errno 文本与一句 hint——目录不存在时直接点明「可能是 `CMUX_SOCKET_PATH` 在别的机器上烘焙过」。查法：`log show --predicate 'subsystem == "com.cmuxterm.app" AND category == "ControlSocket"' --last 10m`。
+  - `StartupBreadcrumbLog.isEnabled(bundleIdentifier:environment:)` 抽成可测的纯函数，`com.xhqing.cmdr`（含带 tag 的变体）也开启启动日志，写入 `~/Library/Logs/cmdr/startup-com.xhqing.cmdr.log`；`CMDR_DISABLE_STARTUP_BREADCRUMBS=1` / `CMDR_STARTUP_BREADCRUMBS=1` 照旧可覆盖。
+  - 新增 `SocketStartupLog`：监听器生命周期（`socket.listener.*`）落启动日志；每次启动尝试额外记 `mode` / `path` / `source` / socket 目录状态（`missing` / `writable` / `read_only` / `not_a_directory` / `not_absolute`）；监听器失败另走 `os.Logger`（subsystem `com.cmdrterm.app`、category `ControlSocket`）打 error 级日志，附 stage、errno 文本与一句 hint——目录不存在时直接点明「可能是 `CMDR_SOCKET_PATH` 在别的机器上烘焙过」。查法：`log show --predicate 'subsystem == "com.cmdrterm.app" AND category == "ControlSocket"' --last 10m`。
   - `AppDelegate` 的两条启动路径（bootstrap / `mainWindow.register`）都记一条 start attempt（不健康时带 `failureSignals`）；访问模式为 `off` 时记 `socket.listener.disabled`（带用户配置的模式值），不会再出现「什么都没发生」。
-  - `cmuxTests/SocketConfigurationLifecycleTests.swift` 新增四个用例：本仓库身份开启启动日志、上游 stable 保持关闭、显式环境开关生效、socket 目录状态识别。
+  - `cmdrTests/SocketConfigurationLifecycleTests.swift` 新增四个用例：本仓库身份开启启动日志、上游 stable 保持关闭、显式环境开关生效、socket 目录状态识别。
 
 ### 工具
 - `scripts/check-latency-guardrails.py` 新增一组守卫：检查点导出必须走有界格式化，防止以后同步上游 tag 时被 rebase 掉。
 - `scripts/analyze-key-latency.py` 认识新加的三种探针行（`keyEquivalent` / `keyDown.end` / `warmKeyboardLayout`）：分别列成 `routing:` / `handler:` / `warm-up:` 三段、不计入 `keys:` 统计，也不会再被误当成后台 span；`--self-test` 覆盖这三种行的解析。首键慢的时候可以直接看出是「进入 `keyDown` 之前就慢了」还是「上一个键的处理器慢」（后者看该行 `total=`）。
 
 ### 文档
-- `DEVELOPMENT.md` 第二节补「socket 起不来时怎么查」：先看 `~/Library/Logs/cmux/startup-com.xhqing.cmux.log` 里有没有 `socket.listener.didStart`，再看 `socket.listener.startAttempt`（mode / path / socket 目录状态）与 `socket.listener.failed`（stage / errno / hint）；`PATCHES.md` 新增 P12 一条。
+- `DEVELOPMENT.md` 第二节补「socket 起不来时怎么查」：先看 `~/Library/Logs/cmdr/startup-com.xhqing.cmdr.log` 里有没有 `socket.listener.didStart`，再看 `socket.listener.startAttempt`（mode / path / socket 目录状态）与 `socket.listener.failed`（stage / errno / hint）；`PATCHES.md` 新增 P12 一条。
 - `LATENCY.md` 新增「Issue #45」一节：实测数据、逐项排除后的定位依据（含为什么是「整场只有两例」这个形状）、用户在本机怎么开探针采集、改后怎么判断尖峰是否消失（指标 + 阈值）、以及三种归因结果各自下一步该做什么。
 - `PATCHES.md` 新增 P10 条目。
 - `LATENCY.md` 新增「Issue #44：终端获得焦点后的第一个按键」一节：探针口径怎么读、冷启动实测数字与测法、按键路径上谁在用这些 API、改了什么与为什么这样改、用户怎么验证与预期数字、以及这次没有解决的部分（首次 `interpretKeyEvents` 的文本输入上下文 / 输入法激活、启动期主线程忙碌）。
 
 ### Changed
-- **cmux 与 Ghostty 的配置文件彻底解耦（Issue #70）：cmux 只读自己的配置，不再碰 Ghostty 的**：以前 cmux 直接复用 Ghostty 的配置加载链（`~/.config/ghostty/config`、Ghostty 的 App Support 目录），两个应用读同一份配置——任何一方为满足自己而改配置都会波及另一方（实例：为 cmux 加的 `font-family = PingFang SC` 在 Ghostty 里把 `Bold` 当样式名套用、匹配 0 个 face，中文退化成日文字形）。现在：
-  - **加载路径**：cmux 只加载 `~/.config/cmux/config.ghostty`（同目录的旧名 `config` 仍作为兼容兜底）；`GhosttyConfig.resolvedConfigPaths()`、`GhosttyConfigDiscovery.loadedGhosttyConfigScanPaths()`、`liveReloadTopLevelPaths()` 全部收敛到这一处。喂给 ghostty 内核的实际加载也换了：不再调用 `ghostty_config_load_default_files`（它会读 XDG 的 `~/.config/ghostty/*` 和 App Support），改成显式加载 cmux 自己的配置文件——往 `~/.config/ghostty/config` 写东西不再影响 cmux。
-  - **配置路径固定为 `~/.config/cmux/config.ghostty`**：不再按 bundle id 分目录（自定义构建与 release 构建共用一份配置，切换构建不再「丢配置」）；release-channel 回退（debug / nightly / rc / staging 读 release 配置）一并删除。**首次启动自动迁移**：旧位置（`~/Library/Application Support/<bundle-id>/config.ghostty`）存在且新路径缺失时复制过去，幂等、只在目标缺失时执行、绝不覆盖已有配置，旧文件保留不动。
-  - **主题目录**：只搜 cmux bundle 内置主题库（#71 的挂点，见下）+ `~/.config/cmux/themes`；删掉 `$GHOSTTY_RESOURCES_DIR`、`$XDG_DATA_DIRS/*/ghostty/themes`、`/Applications/Ghostty.app` 内置主题、`~/.config/ghostty/themes`、Ghostty 与 cmux 的 App Support themes 目录。`GhosttyThemeDirectories` 与 `GhosttyConfig.themeSearchPaths` 两套实现同步收敛（之前它们是两份重复逻辑）。
-  - **文案与设置界面**：CLI 的 import 帮助、task help、docs settings 里「cmux 会读 Ghostty 配置」的说法全部改掉；`cmux import ghostty` 的报错文案改为「cmux 不再自动读 Ghostty 配置，且尚未支持从 Ghostty 导入」；设置界面的配置编辑器删掉「synced」预览（那是 Ghostty 配置 + cmux 覆盖的合并视图，解耦后没有意义），只保留 cmux 自己的配置文件（显示 `~/.config/cmux/config.ghostty` 路径）。
-  - **已知行为变化（预期）**：cmux 不再自动跟随 Ghostty 的主题与侧边栏配色，两边外观各自维护。
-  - **给 #71 留的挂点**：bundle 内主题库的搜索路径保留（`GhosttyConfig.themeSearchPaths` 的 `bundleResourceURL/ghostty/themes/<name>` 与 `GhosttyThemeDirectories` 的 `bundledThemeDirectories`）；`cmuxDefaultFallbackConfigContents()` 与 `cmuxDefaultLight/DarkThemeName` 的语义这轮未动。
-  - **测试**：`GhosttyConfigTests` / `GhosttyConfigPathResolverTests` / `GhosttyConfigDiscoveryTests` / `GhosttyConfigLiveReloadSnapshotTests` 全部按新语义更新；新增迁移幂等性、旧位置不再被读、Ghostty 配置不再影响 cmux 等覆盖。
+- **cmdr 与 Ghostty 的配置文件彻底解耦（Issue #70）：cmdr 只读自己的配置，不再碰 Ghostty 的**：以前 cmdr 直接复用 Ghostty 的配置加载链（`~/.config/ghostty/config`、Ghostty 的 App Support 目录），两个应用读同一份配置——任何一方为满足自己而改配置都会波及另一方（实例：为 cmdr 加的 `font-family = PingFang SC` 在 Ghostty 里把 `Bold` 当样式名套用、匹配 0 个 face，中文退化成日文字形）。现在：
+  - **加载路径**：cmdr 只加载 `~/.config/cmdr/config.ghostty`（同目录的旧名 `config` 仍作为兼容兜底）；`GhosttyConfig.resolvedConfigPaths()`、`GhosttyConfigDiscovery.loadedGhosttyConfigScanPaths()`、`liveReloadTopLevelPaths()` 全部收敛到这一处。喂给 ghostty 内核的实际加载也换了：不再调用 `ghostty_config_load_default_files`（它会读 XDG 的 `~/.config/ghostty/*` 和 App Support），改成显式加载 cmdr 自己的配置文件——往 `~/.config/ghostty/config` 写东西不再影响 cmdr。
+  - **配置路径固定为 `~/.config/cmdr/config.ghostty`**：不再按 bundle id 分目录（自定义构建与 release 构建共用一份配置，切换构建不再「丢配置」）；release-channel 回退（debug / nightly / rc / staging 读 release 配置）一并删除。**首次启动自动迁移**：旧位置（`~/Library/Application Support/<bundle-id>/config.ghostty`）存在且新路径缺失时复制过去，幂等、只在目标缺失时执行、绝不覆盖已有配置，旧文件保留不动。
+  - **主题目录**：只搜 cmdr bundle 内置主题库（#71 的挂点，见下）+ `~/.config/cmdr/themes`；删掉 `$GHOSTTY_RESOURCES_DIR`、`$XDG_DATA_DIRS/*/ghostty/themes`、`/Applications/Ghostty.app` 内置主题、`~/.config/ghostty/themes`、Ghostty 与 cmdr 的 App Support themes 目录。`GhosttyThemeDirectories` 与 `GhosttyConfig.themeSearchPaths` 两套实现同步收敛（之前它们是两份重复逻辑）。
+  - **文案与设置界面**：CLI 的 import 帮助、task help、docs settings 里「cmdr 会读 Ghostty 配置」的说法全部改掉；`cmdr import ghostty` 的报错文案改为「cmdr 不再自动读 Ghostty 配置，且尚未支持从 Ghostty 导入」；设置界面的配置编辑器删掉「synced」预览（那是 Ghostty 配置 + cmdr 覆盖的合并视图，解耦后没有意义），只保留 cmdr 自己的配置文件（显示 `~/.config/cmdr/config.ghostty` 路径）。
+  - **已知行为变化（预期）**：cmdr 不再自动跟随 Ghostty 的主题与侧边栏配色，两边外观各自维护。
+  - **给 #71 留的挂点**：bundle 内主题库的搜索路径保留（`GhosttyConfig.themeSearchPaths` 的 `bundleResourceURL/ghostty/themes/<name>` 与 `GhosttyThemeDirectories` 的 `bundledThemeDirectories`）；`cmdrDefaultFallbackConfigContents()` 与 `cmdrDefaultLight/DarkThemeName` 的语义这轮未动。
+  - **测试**：`GhosttyConfigTests` / `GhosttyConfigPathResolverTests` / `GhosttyConfigDiscoveryTests` / `GhosttyConfigLiveReloadSnapshotTests` 全部按新语义更新；新增迁移幂等性、旧位置不再被读、Ghostty 配置不再影响 cmdr 等覆盖。
 
-- **内置 GitHub Dark Default 默认外观 + 打包完整主题库（Issue #71）**：接住 #70 留下的挂点，cmux 开箱即有一个确定的外观、且自带 463 个主题，不再依赖机器上有没有装 Ghostty：
-  - **默认外观写死为 GitHub Dark Default**：`cmuxDefaultLightThemeName` / `cmuxDefaultDarkThemeName` 都改为 `"GitHub Dark Default"`，`cmuxDefaultFallbackConfigContents()` 不再分亮 / 暗，固定返回 GitHub Dark Default 全套配色（与 bundle 内的同名主题文件逐字一致）——「有主题文件」与「无主题文件」两条路径得到同一个结果，全新环境启动、切亮色都保持同一外观。
+- **内置 GitHub Dark Default 默认外观 + 打包完整主题库（Issue #71）**：接住 #70 留下的挂点，cmdr 开箱即有一个确定的外观、且自带 463 个主题，不再依赖机器上有没有装 Ghostty：
+  - **默认外观写死为 GitHub Dark Default**：`cmdrDefaultLightThemeName` / `cmdrDefaultDarkThemeName` 都改为 `"GitHub Dark Default"`，`cmdrDefaultFallbackConfigContents()` 不再分亮 / 暗，固定返回 GitHub Dark Default 全套配色（与 bundle 内的同名主题文件逐字一致）——「有主题文件」与「无主题文件」两条路径得到同一个结果，全新环境启动、切亮色都保持同一外观。
   - **`terminal.adaptiveDefaultTheme`（"Adapt Default Theme to Appearance"）保留设置项、默认改 `false`**：两种外观同色后该开关已无意义，managed 默认外观的注入不再受它门控（无 theme / 终端颜色时始终应用 GitHub Dark Default），描述文案改为「默认主题不再区分亮 / 暗」。schema 与生成 Swift、设置行副标题（9 种语言）同步更新。
-  - **主题库进 bundle**：`cmux.xcodeproj` 加 folder reference（蓝色文件夹）一次性引用 `Resources/ghostty/themes`，Xcode 每次构建自动把 463 个主题拷进 `cmux.app/Contents/Resources/ghostty/themes`；主题文件本身随基线（上游 v0.65.2.2）导入、无需另拉（来源与重新导入策略见 `Resources/ghostty/README.md`，许可证见 `THIRD_PARTY_LICENSES.md`）。`build.yml` 新增校验 step：bundle 主题库与仓库源目录逐文件一致，防止后续同步漂移。
-  - **主题搜索顺序**：① `~/.config/cmux/themes/<name>`（用户自定义，可覆盖内置同名主题）② bundle 内主题库 ③ 都没有 → GitHub Dark Default 兜底；`themeSearchPaths` 与 `GhosttyThemeDirectories.urls` 两套实现同步改成这个顺序。**引擎侧同样兑现**：vendored ghostty 引擎只搜 `~/.config/ghostty/themes` 与 bundle 库、不认识 `~/.config/cmux/themes`，因此 cmux 在加载配置时把解析出的主题名（用户目录命中时）以绝对路径注入引擎（`conditionalThemeOverrideConfigContents` 扩展，普通名与 light:/dark: 语法都覆盖；未命中时保持原行为）。
-  - **测试**：`GhosttyConfigManagedDefaultAppearanceTests` / `GhosttyConfigAdaptiveAppearanceRegressionTests` 改为「两外观同色、注入不再受开关门控」的新语义（新增 fallback == bundle 主题文件逐字对比、fallback 即 GitHub Dark Default 两个防漂移用例），`GhosttyThemeColorsTests` 顺序断言、`GhosttyConfigDiscoveryThemeOverrideTests`（新增用户目录命中注入绝对路径）、`cmuxTests/GhosttyConfigTests` 的无效候选跳过、用户目录覆盖与 fresh-install 预览断言同步更新。
+  - **主题库进 bundle**：`cmdr.xcodeproj` 加 folder reference（蓝色文件夹）一次性引用 `Resources/ghostty/themes`，Xcode 每次构建自动把 463 个主题拷进 `cmdr.app/Contents/Resources/ghostty/themes`；主题文件本身随基线（上游 v0.65.2.2）导入、无需另拉（来源与重新导入策略见 `Resources/ghostty/README.md`，许可证见 `THIRD_PARTY_LICENSES.md`）。`build.yml` 新增校验 step：bundle 主题库与仓库源目录逐文件一致，防止后续同步漂移。
+  - **主题搜索顺序**：① `~/.config/cmdr/themes/<name>`（用户自定义，可覆盖内置同名主题）② bundle 内主题库 ③ 都没有 → GitHub Dark Default 兜底；`themeSearchPaths` 与 `GhosttyThemeDirectories.urls` 两套实现同步改成这个顺序。**引擎侧同样兑现**：vendored ghostty 引擎只搜 `~/.config/ghostty/themes` 与 bundle 库、不认识 `~/.config/cmdr/themes`，因此 cmdr 在加载配置时把解析出的主题名（用户目录命中时）以绝对路径注入引擎（`conditionalThemeOverrideConfigContents` 扩展，普通名与 light:/dark: 语法都覆盖；未命中时保持原行为）。
+  - **测试**：`GhosttyConfigManagedDefaultAppearanceTests` / `GhosttyConfigAdaptiveAppearanceRegressionTests` 改为「两外观同色、注入不再受开关门控」的新语义（新增 fallback == bundle 主题文件逐字对比、fallback 即 GitHub Dark Default 两个防漂移用例），`GhosttyThemeColorsTests` 顺序断言、`GhosttyConfigDiscoveryThemeOverrideTests`（新增用户目录命中注入绝对路径）、`cmdrTests/GhosttyConfigTests` 的无效候选跳过、用户目录覆盖与 fresh-install 预览断言同步更新。
   - **边界**：CLI diff viewer 的默认外观未动（Issue #71 验收范围是终端配色）；PR 门禁 `checks` 不加打包校验（folder reference 的正确性由 `build-macos` 的新 step 兜底）。
 
 ### 工具
-- **PR 门禁 `checks` 的包检查适配「本地二进制 target」包（Issue #70 首次改到 CmuxTerminalCore 时暴露）**：`scripts/check-swift-packages.py` 会对改动涉及的 SwiftPM 包跑 `swift build`，而 CmuxTerminalCore 依赖本地 binaryTarget `GhosttyKit.xcframework`——该产物由 `scripts/setup.sh` 拉取，门禁刻意不跑 setup.sh，于是任何改这个包的 PR 都会在 build 步失败（不是代码错）。现在脚本会递归检查包及其同仓库本地依赖里的 `.binaryTarget(path:)`，本地产物缺失（无 `Info.plist`）就**显式跳过**该包的 build / test，打印包名、缺失产物路径与「由 build-macos 兜底」的理由——不静默跳过、不改变门禁 job 名、不让门禁变重（完整编译正确性仍由 `build-macos` 负责）。顺带修了脚本的失败诊断：原来失败时只打印「stdout+stderr 合并后的最后 40 行」，而 `swift test` 的失败断言打在 stdout、编译进度打在 stderr，合并后尾部全是编译输出、看不到失败详情；现在失败时分别打印两个流各自的尾部（各 120 行）。
+- **PR 门禁 `checks` 的包检查适配「本地二进制 target」包（Issue #70 首次改到 CmdrTerminalCore 时暴露）**：`scripts/check-swift-packages.py` 会对改动涉及的 SwiftPM 包跑 `swift build`，而 CmdrTerminalCore 依赖本地 binaryTarget `GhosttyKit.xcframework`——该产物由 `scripts/setup.sh` 拉取，门禁刻意不跑 setup.sh，于是任何改这个包的 PR 都会在 build 步失败（不是代码错）。现在脚本会递归检查包及其同仓库本地依赖里的 `.binaryTarget(path:)`，本地产物缺失（无 `Info.plist`）就**显式跳过**该包的 build / test，打印包名、缺失产物路径与「由 build-macos 兜底」的理由——不静默跳过、不改变门禁 job 名、不让门禁变重（完整编译正确性仍由 `build-macos` 负责）。顺带修了脚本的失败诊断：原来失败时只打印「stdout+stderr 合并后的最后 40 行」，而 `swift test` 的失败断言打在 stdout、编译进度打在 stderr，合并后尾部全是编译输出、看不到失败详情；现在失败时分别打印两个流各自的尾部（各 120 行）。
 - **`build.yml` 新增 bundle 主题库完整性校验（Issue #71）**：打包前数 bundle 内 `Contents/Resources/ghostty/themes` 的文件数并与仓库 `Resources/ghostty/themes` 比对、逐文件 diff；不一致直接失败，防止主题库漂移。
 
 ### 构建与发布
-- **构建产物不再把构建机的 home 烧进 `LSEnvironment`（#46）**：`scripts/reloads.sh` 以前用 `$HOME/Library/Application Support/cmux` 算 socket 路径、再写进产物 `Info.plist` 的 `LSEnvironment`；这个值在构建期就固定下来，CI 上 `$HOME=/Users/runner`，于是每个用户装到的 app 都带着 `/Users/runner/Library/Application Support/cmux/...` 这种本机不可能存在的路径，socket 只能落到 fallback 或直接失败。现在产物只保留身份键（`CMUX_BUNDLE_ID`、`CMUX_ALLOW_SOCKET_OVERRIDE`），socket 位置由 app 启动时按真实账号 home 解析（`~/.local/state/cmux/cmux.sock`，CLI 用的也是这一条）；本地 `reloads.sh` 构建的身份专属路径改由启动环境传入，`--tag` 并行构建照样各用各的。新增 `scripts/check-bundle-home-paths.sh`，在构建末尾与 CI 打包前各断言一次「产物里没有任何 `/Users/` 绝对路径」，谁再把机器相关的值写回产物，构建就直接失败。`scripts/install-release.sh` 装到带这类路径的旧 Release 时会打印警告（不阻断）。
-  - 代价：分叉版与官方版从此共用同一个默认 socket 路径，两者并存时只能有一个占住它（本机只装本分叉，日常不受影响；需要并存时用 `CMUX_SOCKET_PATH` 手动换路径）。
+- **构建产物不再把构建机的 home 烧进 `LSEnvironment`（#46）**：`scripts/reloads.sh` 以前用 `$HOME/Library/Application Support/cmdr` 算 socket 路径、再写进产物 `Info.plist` 的 `LSEnvironment`；这个值在构建期就固定下来，CI 上 `$HOME=/Users/runner`，于是每个用户装到的 app 都带着 `/Users/runner/Library/Application Support/cmdr/...` 这种本机不可能存在的路径，socket 只能落到 fallback 或直接失败。现在产物只保留身份键（`CMDR_BUNDLE_ID`、`CMDR_ALLOW_SOCKET_OVERRIDE`），socket 位置由 app 启动时按真实账号 home 解析（`~/.local/state/cmdr/cmdr.sock`，CLI 用的也是这一条）；本地 `reloads.sh` 构建的身份专属路径改由启动环境传入，`--tag` 并行构建照样各用各的。新增 `scripts/check-bundle-home-paths.sh`，在构建末尾与 CI 打包前各断言一次「产物里没有任何 `/Users/` 绝对路径」，谁再把机器相关的值写回产物，构建就直接失败。`scripts/install-release.sh` 装到带这类路径的旧 Release 时会打印警告（不阻断）。
+  - 代价：分叉版与官方版从此共用同一个默认 socket 路径，两者并存时只能有一个占住它（本机只装本分叉，日常不受影响；需要并存时用 `CMDR_SOCKET_PATH` 手动换路径）。
   - 文档：`DEVELOPMENT.md` 第一 / 二 / 三节、`README.md` / `README_cn.md`、`PATCHES.md`（新增 P9）同步这条口径。
 
 ## [0.65.2.2-r18] - 2026-11-10
 
 ### Fixed
-- **菜单里的「Check for Updates…」修好了：现在会从 `xhqing/cmux` 的 Release 检测最新版，并在应用内直接更新过去**：之前这个菜单项只会报错——`SUFeedURL` 虽然指向本仓库，但本仓库从来没有发布过 `appcast.xml`（实测 `releases/latest/download/appcast.xml` 返回 404），而且 `SUPublicEDKey` 还是上游的公钥、我们手里没有对应私钥，签不了更新包。现在本仓库有了自己的更新链路：
+- **菜单里的「Check for Updates…」修好了：现在会从 `xhqing/cmdr` 的 Release 检测最新版，并在应用内直接更新过去**：之前这个菜单项只会报错——`SUFeedURL` 虽然指向本仓库，但本仓库从来没有发布过 `appcast.xml`（实测 `releases/latest/download/appcast.xml` 返回 404），而且 `SUPublicEDKey` 还是上游的公钥、我们手里没有对应私钥，签不了更新包。现在本仓库有了自己的更新链路：
   - `project.pbxproj` 的两处 `SPARKLE_PUBLIC_KEY` 换成本仓库自己的 EdDSA 公钥；私钥只放在 GitHub Actions secret `SPARKLE_PRIVATE_KEY`（开发机在 macOS 钥匙串备份），不写进仓库任何文件。
   - tag 构建（`.github/workflows/build.yml`）在打包后用 `scripts/sparkle_generate_appcast.sh` 生成并签名 `appcast.xml`，再用 `scripts/ci/set-appcast-version.py` 把显示版本改成 `VERSION` 原值（`0.65.2.2-r18`，否则更新提示只会显示纯数字的 `0.65.2.2`，看不出是哪个修订）。生成前会校验 secret 私钥与 app 公钥确实是同一对、tag 与 `VERSION` 一致。
   - `attach-release-asset` workflow 把 `appcast.xml` 和 zip / sha256 一起挂到 Release；挂之前校验 appcast 的下载地址确实指向本 tag 的 zip，不一致就拒绝发布。
@@ -588,9 +596,9 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-r17] - 2026-11-09
 
 ### Fixed
-- **Markdown 面板不再把本地 SVG 图片显示成破图（README 顶部的项目 LOGO 恢复正常显示）**：问题不在 README 的写法——`Resources/markdown-viewer/shell.html` 的 `rewriteLocalImageSources()` 会把所有相对路径的 `<img>`（HTML `<img>` 与 markdown 图片一视同仁）重写成 `cmux-local-image://image?url=<file URL>`，所以 README 换成哪种写法都一样；真正的拦点是宿主 `Sources/Panels/MarkdownWebRenderer.swift` 的 `localImageMimeType(for:)` 白名单只有 png / jpg / jpeg / gif / webp / avif，`.svg` 被 `localImageFileURL(from:)` 里的 MIME guard 判掉、返回 `nil`，于是回退成空数据 + `image/png`，页面上只剩 alt 文字和问号图标。远程图片走的是另一条链路（`MarkdownRemoteImageLoader` 明确支持 `image/svg+xml`），所以同一页里 shields.io 徽章正常、只有本地 LOGO 破图。现在白名单补上 `svg` → `image/svg+xml`。
+- **Markdown 面板不再把本地 SVG 图片显示成破图（README 顶部的项目 LOGO 恢复正常显示）**：问题不在 README 的写法——`Resources/markdown-viewer/shell.html` 的 `rewriteLocalImageSources()` 会把所有相对路径的 `<img>`（HTML `<img>` 与 markdown 图片一视同仁）重写成 `cmdr-local-image://image?url=<file URL>`，所以 README 换成哪种写法都一样；真正的拦点是宿主 `Sources/Panels/MarkdownWebRenderer.swift` 的 `localImageMimeType(for:)` 白名单只有 png / jpg / jpeg / gif / webp / avif，`.svg` 被 `localImageFileURL(from:)` 里的 MIME guard 判掉、返回 `nil`，于是回退成空数据 + `image/png`，页面上只剩 alt 文字和问号图标。远程图片走的是另一条链路（`MarkdownRemoteImageLoader` 明确支持 `image/svg+xml`），所以同一页里 shields.io 徽章正常、只有本地 LOGO 破图。现在白名单补上 `svg` → `image/svg+xml`。
   - 安全边界没有放松：SVG 经 `<img>` 加载属于 image 上下文，WebKit 按 secure static mode 渲染——脚本不执行、也不加载外部资源；挡脚本的是 image 上下文本身，MIME 白名单不承担这个职责。`localImageFileURL` 的目录限制（必须在 markdown 文件所在目录内、`standardized` + `resolvingSymlinksInPath` 之后仍要 `hasPrefix(root)`）与 `path == "/"` 拒绝原样保留，绝对路径 / 绝对 `file:` URL 仍然根本进不到本地图片通道。`.svgz`（gzip 内容体）没有加：WebKit 不会在 image 上下文解压，加上去仍然只会是破图。
-  - 测试：`cmuxTests/MarkdownPanelTests.swift` 新增 `testMarkdownRenderHandlesLocalSVGImageSources`（真实 WKWebView + `cmux-local-image://` scheme handler），断言本地 `logo.svg` 渲染成功（`complete == true`、`naturalWidth` / `naturalHeight > 0`）、目录外的 SVG 仍被拒（`naturalWidth == 0`）、显式 `file:` URL 仍不进入本地图片通道（`src` 为空）；原有的 PNG 用例（含越界路径被拒、绝对路径被拒两条断言）保持不变、照常覆盖这些保护。
+  - 测试：`cmdrTests/MarkdownPanelTests.swift` 新增 `testMarkdownRenderHandlesLocalSVGImageSources`（真实 WKWebView + `cmdr-local-image://` scheme handler），断言本地 `logo.svg` 渲染成功（`complete == true`、`naturalWidth` / `naturalHeight > 0`）、目录外的 SVG 仍被拒（`naturalWidth == 0`）、显式 `file:` URL 仍不进入本地图片通道（`src` 为空）；原有的 PNG 用例（含越界路径被拒、绝对路径被拒两条断言）保持不变、照常覆盖这些保护。
 
 ### 文档
 - `PATCHES.md` 新增 P7 条目：要解决的问题、根因（读代码确认）、改法、为什么放开 SVG 的 MIME 不引入脚本执行面、保留的保护、已知边界与验证方式。
@@ -598,15 +606,15 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-r16] - 2026-11-09
 
 ### Added
-- **新增 `scripts/install-release.sh`：一条命令完成「下载 → 校验 → 安装 → 去隔离 → 启动」，根治 Gatekeeper 拦截**：本仓库的构建是 ad-hoc 签名，既没有 Developer ID 也没有公证；用浏览器从 Release 下载的 zip 会带上 `com.apple.quarantine` 隔离属性，解压出的 `cmux.app` 双击时必然被拦（弹窗「Apple could not verify "cmux" ...」）。脚本改用 `curl` 下载（curl 不写隔离属性），安装后再补一次 `xattr -dr`，从源头上避开这个问题。
+- **新增 `scripts/install-release.sh`：一条命令完成「下载 → 校验 → 安装 → 去隔离 → 启动」，根治 Gatekeeper 拦截**：本仓库的构建是 ad-hoc 签名，既没有 Developer ID 也没有公证；用浏览器从 Release 下载的 zip 会带上 `com.apple.quarantine` 隔离属性，解压出的 `cmdr.app` 双击时必然被拦（弹窗「Apple could not verify "cmdr" ...」）。脚本改用 `curl` 下载（curl 不写隔离属性），安装后再补一次 `xattr -dr`，从源头上避开这个问题。
   - 支持 `--tag`（默认取最新 Release，优先 `gh release view`、回退 GitHub API）、`--dest`（默认 `/Applications`）、`--yes`、`--no-launch`、`--skip-checksum`、`-h|--help`。
-  - 下载 `cmux-<版本>-macos-arm64.zip` 及同名 `.sha256`，用 `shasum -a 256` 比对；zip 缓存在 `~/Library/Caches/cmux/releases/`，校验一致时跳过重复下载。
-  - 解压后校验 `CFBundleIdentifier`（`com.xhqing.cmux`）、`CFBundleShortVersionString` 与 tag 的版本段、`codesign --verify --deep --strict`；`spctl` 对 ad-hoc 签名预期为 rejected，只做提示、不当失败条件。
-  - 安装前检查目标位置是否已有 cmux 在运行，是则拒绝替换并提示先退出（不提供强制开关）；用 `ditto` 拷到同目录暂存路径后原子替换，失败回滚，成功后不留下备用 app 副本。
+  - 下载 `cmdr-<版本>-macos-arm64.zip` 及同名 `.sha256`，用 `shasum -a 256` 比对；zip 缓存在 `~/Library/Caches/cmdr/releases/`，校验一致时跳过重复下载。
+  - 解压后校验 `CFBundleIdentifier`（`com.xhqing.cmdr`）、`CFBundleShortVersionString` 与 tag 的版本段、`codesign --verify --deep --strict`；`spctl` 对 ad-hoc 签名预期为 rejected，只做提示、不当失败条件。
+  - 安装前检查目标位置是否已有 cmdr 在运行，是则拒绝替换并提示先退出（不提供强制开关）；用 `ditto` 拷到同目录暂存路径后原子替换，失败回滚，成功后不留下备用 app 副本。
   - 已装同版本时直接提示「已是最新」并退出；只有装到 `/Applications` 时才用 `lsregister -f` 注册 LaunchServices，测试目录不注册。
 
 ### Fixed
-- **Markdown 查看器默认自动加载远程图片在 r15 里失效（P6 补丁没生效）**：r15 的 `MarkdownWebRenderer` 在 shell 文档加载完成前就把 `appliedLoadRemoteImages` 记为已推送，`didFinish` 于是判定「值没变」直接返回，页面永远停在 shell 默认的逐图确认流程，shields.io 徽章全部显示「Remote image blocked」。现在把同步状态抽成 `MarkdownRemoteImageAutoLoadSync` 纯值类型：shell 未就绪时 `pendingPush()` 不记账，`didFinish` 无条件强制推送一次；重载 / 崩溃恢复后同样会重新注入。新增 `CmuxAgentChat` 包单测覆盖该时序（PR 门禁实际执行）。行为没有回退：关掉设置仍是逐图确认，自动加载失败仍回退三个按钮，HTTP / 内网 URL 仍被拦。
+- **Markdown 查看器默认自动加载远程图片在 r15 里失效（P6 补丁没生效）**：r15 的 `MarkdownWebRenderer` 在 shell 文档加载完成前就把 `appliedLoadRemoteImages` 记为已推送，`didFinish` 于是判定「值没变」直接返回，页面永远停在 shell 默认的逐图确认流程，shields.io 徽章全部显示「Remote image blocked」。现在把同步状态抽成 `MarkdownRemoteImageAutoLoadSync` 纯值类型：shell 未就绪时 `pendingPush()` 不记账，`didFinish` 无条件强制推送一次；重载 / 崩溃恢复后同样会重新注入。新增 `CmdrAgentChat` 包单测覆盖该时序（PR 门禁实际执行）。行为没有回退：关掉设置仍是逐图确认，自动加载失败仍回退三个按钮，HTTP / 内网 URL 仍被拦。
 
 ### 文档
 - `README.md` / `README_cn.md` 的「安装」节：把安装脚本放在最前面作为推荐路径（含免 clone 的一行用法），手工 `unzip` + `xattr -dr` 步骤保留作兜底，并说明 Gatekeeper 弹窗的根因是 ad-hoc 签名 + 浏览器下载附带的 `com.apple.quarantine`（curl 下载不带该属性）。
@@ -617,11 +625,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-r15] - 2026-11-08
 
 ### Added
-- **Markdown 预览默认加载远程图片（新设置 `markdown.loadRemoteImages`，默认开启）**：用 cmux 内置 markdown 查看器打开 README 这类文档时，shields.io 徽章等远程图片原来全部显示成「Remote image blocked」占位块，必须一张张点「Load this image」才显示，跟 GitHub / VS Code 的预览体验差得远。现在预览会直接加载**通过安全校验**的远程图片；安全校验本身一点没放松——仍然只允许 HTTPS、不带用户名密码、端口只能是 443、拒绝 localhost / `.local` / 内网 IP，而且每一张图仍然要经过宿主侧的同 URL 批准记录，宿主只 fetch 它批准过的 URL。加载过程中不闪占位块；只有加载失败才把占位块显示回来，并保留「Load this image」「Copy image URL」「Open image URL」三个按钮。
-  - 设置页 App 区新增「Load Remote Images in Markdown Viewer」开关（命令面板与设置搜索同样收录）；关掉它就完全恢复上游的逐图确认流程。`cmux.json` 的 `markdown.loadRemoteImages`、配置 schema、配置模板、设置搜索与命令面板一并接上。新增文案目前只有英文默认值（与 P1 的 `app.confirmCloseRunningProcess` 一样没进 `Localizable.xcstrings`，中文回退到英文默认值）。
-  - 打开着的 viewer 在设置变化或 `cmux.json` 重新加载时会立即跟着变（不用重开面板）；shell 重载（含崩溃恢复）后会自动重新应用该设置。
+- **Markdown 预览默认加载远程图片（新设置 `markdown.loadRemoteImages`，默认开启）**：用 cmdr 内置 markdown 查看器打开 README 这类文档时，shields.io 徽章等远程图片原来全部显示成「Remote image blocked」占位块，必须一张张点「Load this image」才显示，跟 GitHub / VS Code 的预览体验差得远。现在预览会直接加载**通过安全校验**的远程图片；安全校验本身一点没放松——仍然只允许 HTTPS、不带用户名密码、端口只能是 443、拒绝 localhost / `.local` / 内网 IP，而且每一张图仍然要经过宿主侧的同 URL 批准记录，宿主只 fetch 它批准过的 URL。加载过程中不闪占位块；只有加载失败才把占位块显示回来，并保留「Load this image」「Copy image URL」「Open image URL」三个按钮。
+  - 设置页 App 区新增「Load Remote Images in Markdown Viewer」开关（命令面板与设置搜索同样收录）；关掉它就完全恢复上游的逐图确认流程。`cmdr.json` 的 `markdown.loadRemoteImages`、配置 schema、配置模板、设置搜索与命令面板一并接上。新增文案目前只有英文默认值（与 P1 的 `app.confirmCloseRunningProcess` 一样没进 `Localizable.xcstrings`，中文回退到英文默认值）。
+  - 打开着的 viewer 在设置变化或 `cmdr.json` 重新加载时会立即跟着变（不用重开面板）；shell 重载（含崩溃恢复）后会自动重新应用该设置。
   - 新增单元测试 `testMarkdownRenderAutoLoadsRemoteImagesWhenEnabled` 覆盖：设置先开再渲染（自动批准、占位块不闪现、失败回退三个按钮）、渲染后再开设置（补齐已渲染的图片）、以及 HTTP 图片仍然被拦。上游原有的「默认手动确认」测试照旧通过（shell 的默认仍是手动，只有宿主把设置推进去才自动）。
-  - 顺带修掉 `CmuxSettingsUI` 测试包一直红的一个旧漏项：`SettingsRowAnchorResolutionTests` 的行锚点契约清单里一直没登记 P1 的 `app.confirmCloseRunningProcess`，该包一跑 `swift test` 就会报「这个搜索项没有可滚动的行」；本次把 P1 的键和新键 `markdown.loadRemoteImages` 一并补进清单。
+  - 顺带修掉 `CmdrSettingsUI` 测试包一直红的一个旧漏项：`SettingsRowAnchorResolutionTests` 的行锚点契约清单里一直没登记 P1 的 `app.confirmCloseRunningProcess`，该包一跑 `swift test` 就会报「这个搜索项没有可滚动的行」；本次把 P1 的键和新键 `markdown.loadRemoteImages` 一并补进清单。
 
 ## [0.65.2.2-r14] - 2026-11-08
 
@@ -643,11 +651,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-xhqing.13] - 2026-11-07
 
 ### Fixed
-- **About 面板显示我们自己的发布版本号**：原来「Version」一行读的是 `CFBundleShortVersionString`，而它为了满足 Apple 的纯数字要求只能写 `0.65.2.2`，跟 GitHub Release / tag 的 `0.65.2.2-xhqing.12` 对不上。现在构建阶段把仓库根 `VERSION` 原值写进 Info.plist 的 `CMUXVersion` 键，About 优先读它（缺失时回退到旧的纯数字值）；「Commit」链接也改成指向本仓库的提交（原指向上游 `manaflow-ai/cmux`，而显示的是我们自己的 hash，点开是 404）、「GitHub」按钮改指向本仓库。CI 校验 step 新增 `CMUXVersion` 与 `VERSION` 的一致性比对。
+- **About 面板显示我们自己的发布版本号**：原来「Version」一行读的是 `CFBundleShortVersionString`，而它为了满足 Apple 的纯数字要求只能写 `0.65.2.2`，跟 GitHub Release / tag 的 `0.65.2.2-xhqing.12` 对不上。现在构建阶段把仓库根 `VERSION` 原值写进 Info.plist 的 `CMDRVersion` 键，About 优先读它（缺失时回退到旧的纯数字值）；「Commit」链接也改成指向本仓库的提交（原指向上游 `manaflow-ai/cmux`，而显示的是我们自己的 hash，点开是 404）、「GitHub」按钮改指向本仓库。CI 校验 step 新增 `CMDRVersion` 与 `VERSION` 的一致性比对。
 
 ### 文档
 - 按键延迟实测数据落档：`KeyLatencyProbe` 采到 584 键 / 235.8 秒，p50 9.15 ms、p90 17.19 ms、p99 35.48 ms，稳定期 6~8 ms；尖峰集中在开头两个键（66.30 / 115.71 ms，冷启动）与后台忙碌时的偶发 53.70 / 101.41 ms。
-- 按实测结果把后续工作拆成 GitHub Issue：#44（首次按键冷启动）、#45（后台忙碌尖峰）；另两个新发现单独建条：#43（`com.xhqing.cmux` 身份下控制 socket 不监听）、#46（构建产物 `LSEnvironment` 写死 CI runner 的 home）。`TODO.md` 的 T12 按「已转移」归档进 `TODO-archive.md`。
+- 按实测结果把后续工作拆成 GitHub Issue：#44（首次按键冷启动）、#45（后台忙碌尖峰）；另两个新发现单独建条：#43（`com.xhqing.cmdr` 身份下控制 socket 不监听）、#46（构建产物 `LSEnvironment` 写死 CI runner 的 home）。`TODO.md` 的 T12 按「已转移」归档进 `TODO-archive.md`。
 
 ## [0.65.2.2-xhqing.12] - 2026-11-07
 
@@ -657,13 +665,13 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-xhqing.11] - 2026-11-07
 
 ### Fixed
-- **修掉 socket 监听被 Keychain 读取卡住的问题（PR #39）**：`makeSocketClientCapabilityAuthority` 原来只给 debug / staging 身份用临时 secret，其它 bundle id 都去读 Keychain；自建版是 ad-hoc 签名，系统会拦住这次 Keychain 读取，监听永远起不来（无 socket 文件、无崩溃、前台后台启动都一样）。现在凡是不属于上游 `com.cmuxterm.app` 家族的身份都用临时 secret。
+- **修掉 socket 监听被 Keychain 读取卡住的问题（PR #39）**：`makeSocketClientCapabilityAuthority` 原来只给 debug / staging 身份用临时 secret，其它 bundle id 都去读 Keychain；自建版是 ad-hoc 签名，系统会拦住这次 Keychain 读取，监听永远起不来（无 socket 文件、无崩溃、前台后台启动都一样）。现在凡是不属于上游 `com.cmdrterm.app` 家族的身份都用临时 secret。
 
 ### Added
-- **按键延迟探针回归（放在 `GhosttyTitleUpdateIngress.swift` 这个小文件里）**：记录 `NSEvent.timestamp` 到 `keyDown`、以及交给 Ghostty 的延迟，写 `~/.local/state/cmux/key-latency.log`。默认关闭：`CMUX_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmuxKeyLatencyProbe -bool true`。放在小文件里而不是 1.3 万行的 `GhosttyTerminalView.swift` 顶部，避免再次触发编译期问题。
+- **按键延迟探针回归（放在 `GhosttyTitleUpdateIngress.swift` 这个小文件里）**：记录 `NSEvent.timestamp` 到 `keyDown`、以及交给 Ghostty 的延迟，写 `~/.local/state/cmdr/key-latency.log`。默认关闭：`CMDR_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmdrKeyLatencyProbe -bool true`。放在小文件里而不是 1.3 万行的 `GhosttyTerminalView.swift` 顶部，避免再次触发编译期问题。
 
 ### Changed
-- **构建产物自动挂到 Release（2026-11-06）**：新增 `.github/workflows/attach-release-asset.yml`——`build-macos` 成功结束且是 tag 构建时，用 `workflow_run` 自动把 `cmux-<版本>-macos-<架构>.zip` 与 `.sha256` 挂到对应 Release（Release 已存在就 `--clobber` 补资产，不存在就顺手建一条）。此前 `build.yml` 只做 `actions/upload-artifact`，从来没有把包挂到 Release，所以 `.4` 之后每个版本的 Release 页面都是空的、按 README 装不了；这条补上了最后一步。单独一条 workflow 而不是塞进构建作业，是为了让构建保持 `contents: read`（挂资产需要 `contents: write`），并且挂资产可以单独重跑、给历史构建补挂（手动 dispatch 填 `run_id`）。
+- **构建产物自动挂到 Release（2026-11-06）**：新增 `.github/workflows/attach-release-asset.yml`——`build-macos` 成功结束且是 tag 构建时，用 `workflow_run` 自动把 `cmdr-<版本>-macos-<架构>.zip` 与 `.sha256` 挂到对应 Release（Release 已存在就 `--clobber` 补资产，不存在就顺手建一条）。此前 `build.yml` 只做 `actions/upload-artifact`，从来没有把包挂到 Release，所以 `.4` 之后每个版本的 Release 页面都是空的、按 README 装不了；这条补上了最后一步。单独一条 workflow 而不是塞进构建作业，是为了让构建保持 `contents: read`（挂资产需要 `contents: write`），并且挂资产可以单独重跑、给历史构建补挂（手动 dispatch 填 `run_id`）。
 
 ## [0.65.2.2-xhqing.10] - 2026-11-06
 
@@ -671,17 +679,17 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - **Markdown 面板新增「就地编辑」模式（预览态直接编辑，2026-11-06）**：预览面板头部加一个铅笔按钮进入该模式；面板右上角是 VS Code Markdown Editor 同款的「锁 / 笔」滑动开关，锁定时点击内容只会让开关闪一道镜面光泽提醒当前只读，解锁后点任意块即把**这一块的 Markdown 原文**展开在原地编辑。设计要点是**永远不把渲染后的 HTML 反序列化成 Markdown**：每个块在渲染时就记录了它在源文件里的 `[start, end)` 区间，提交时只替换这一段字节，所以没动过的块（表格、代码块、frontmatter、手工换行）一个字节都不会变。这是本机验证过的取舍：上游那份「整篇 contenteditable + DOM→Markdown 序列化」的 PR（manaflow-ai/cmux#12479）自己承认保存会归一化整个文档；而 VS Code 真正在用的 `@vscode/markdown-editor` 依赖 Chromium 专有的 `EditContext`，在 WKWebView 里直接 `ReferenceError: Can't find variable: EditContext`（已实测），搬不进来。Cmd+S 会先提交正在编辑的块再落盘；切到其它模式前也会先提交。取舍与边界见 `PATCHES.md` P4。
 
 ### Fixed
-- **修掉身份改写时的自我删除（PR #36）**：`reloads.sh` 在 `APP_NAME` 与构建产物同名（`cmux`）时，`rm -rf "$IDENTITY_APP_PATH"` 先把随后 `cp` 的源目录删掉，导致 `** BUILD SUCCEEDED **` 之后立即报 `cp: ... No such file or directory`。`.5`~`.9` 全部栽在这里，而 GitHub 截断的实时日志只显示到最后一行编译动作，看起来像被莫名杀掉。现在同名时跳过复制、原地改写 Info.plist 并重签。
+- **修掉身份改写时的自我删除（PR #36）**：`reloads.sh` 在 `APP_NAME` 与构建产物同名（`cmdr`）时，`rm -rf "$IDENTITY_APP_PATH"` 先把随后 `cp` 的源目录删掉，导致 `** BUILD SUCCEEDED **` 之后立即报 `cp: ... No such file or directory`。`.5`~`.9` 全部栽在这里，而 GitHub 截断的实时日志只显示到最后一行编译动作，看起来像被莫名杀掉。现在同名时跳过复制、原地改写 Info.plist 并重签。
 
 ## [0.65.2.2-xhqing.9] - 2026-11-06
 
 ### Fixed
-- **失败时上传完整构建日志（PR #34）**：`.5`~`.8` 四次 Release 构建的 step 日志都停在完全相同的一行（`SwiftExplicitDependencyGeneratePcm ... CmuxControlSocketAtomicsC.pcm`），且没有 `error:` / `BUILD FAILED` / `Killed`——这是 GitHub 实时日志截断，真实错误不在日志里。现在构建输出用 `tee` 落盘，失败时上传 `build-log-<run>` artifact，下一次失败可以直接分析。
+- **失败时上传完整构建日志（PR #34）**：`.5`~`.8` 四次 Release 构建的 step 日志都停在完全相同的一行（`SwiftExplicitDependencyGeneratePcm ... CmdrControlSocketAtomicsC.pcm`），且没有 `error:` / `BUILD FAILED` / `Killed`——这是 GitHub 实时日志截断，真实错误不在日志里。现在构建输出用 `tee` 落盘，失败时上传 `build-log-<run>` artifact，下一次失败可以直接分析。
 
 ## [0.65.2.2-xhqing.8] - 2026-11-06
 
 ### Fixed
-- **限制 xcodebuild 并行 job 数，避免 runner OOM（PR #32）**：`.5` / `.6` / `.7` 三次 Release 构建都在没有 `error:` / `BUILD FAILED` 的情况下中断（20 / 20 / 78 分钟），而 `.4` 的 tag 复跑成功（76 分钟）——说明是 7 GB macos-26 runner 在满并行度下的内存压力把构建杀掉，不是代码错误。现在固定 `-jobs 2`（可用 `CMUX_BUILD_JOBS` 覆盖），构建更慢但可预期。
+- **限制 xcodebuild 并行 job 数，避免 runner OOM（PR #32）**：`.5` / `.6` / `.7` 三次 Release 构建都在没有 `error:` / `BUILD FAILED` 的情况下中断（20 / 20 / 78 分钟），而 `.4` 的 tag 复跑成功（76 分钟）——说明是 7 GB macos-26 runner 在满并行度下的内存压力把构建杀掉，不是代码错误。现在固定 `-jobs 2`（可用 `CMDR_BUILD_JOBS` 覆盖），构建更慢但可预期。
 
 ## [0.65.2.2-xhqing.7] - 2026-11-06
 
@@ -691,41 +699,41 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-xhqing.6] - 2026-11-06
 
 ### Fixed
-- **修掉 Release 构建的身份覆盖（PR #28）**：`reloads.sh` 在不带 `--tag` 时把 `PRODUCT_BUNDLE_IDENTIFIER` 传给 xcodebuild，导致主 app、extension 和 `CmuxDockTilePlugin` 全部使用同一个 bundle id；`build-macos` 在构建 20-27 分钟时无编译错误地中断（两次重现）。现在只走「构建后复制产物 + 改写 Info.plist + 重签」，不再全局传 bundle id。
+- **修掉 Release 构建的身份覆盖（PR #28）**：`reloads.sh` 在不带 `--tag` 时把 `PRODUCT_BUNDLE_IDENTIFIER` 传给 xcodebuild，导致主 app、extension 和 `CmdrDockTilePlugin` 全部使用同一个 bundle id；`build-macos` 在构建 20-27 分钟时无编译错误地中断（两次重现）。现在只走「构建后复制产物 + 改写 Info.plist + 重签」，不再全局传 bundle id。
 
 ### Added
-- **Release 按键延迟探针（PR #25）**：`KeyLatencyProbe` 记录系统排队按键（`NSEvent.timestamp`）到 `keyDown` 处理、以及交给 Ghostty 的延迟，写入 `~/.local/state/cmux/key-latency.log`。默认关闭，用 `CMUX_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmuxKeyLatencyProbe -bool true` 开启。
+- **Release 按键延迟探针（PR #25）**：`KeyLatencyProbe` 记录系统排队按键（`NSEvent.timestamp`）到 `keyDown` 处理、以及交给 Ghostty 的延迟，写入 `~/.local/state/cmdr/key-latency.log`。默认关闭，用 `CMDR_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmdrKeyLatencyProbe -bool true` 开启。
 
 ## [0.65.2.2-xhqing.5] - 2026-11-06
 
 ### Added
-- **app 身份改为本项目自己的正式身份（2026-11-06）**：`scripts/reloads.sh` 的默认产物从 `cmux STAGING` / `com.cmuxterm.app.staging` 改为 `cmux` / `com.xhqing.cmux`；socket 从 `/tmp/cmux-staging-*.sock` 改为 `~/Library/Application Support/cmux/cmux-xhqing.sock`，并通过 `LSEnvironment` 注入 `CMUX_ALLOW_SOCKET_OVERRIDE=1`（非 staging 的 bundle id 也能用自定义 socket）。`build.yml` 不再传 `--tag`，产物路径改为 `/tmp/cmux-build/Build/Products/Release/cmux.app`，Sparkle 校验步骤额外断言 bundle id 为 `com.xhqing.cmux`。`--tag` 仍保留给并行测试构建（`cmux <tag>` / `com.xhqing.cmux.<tag>`）。README 双语与 `DEVELOPMENT.md` 的安装说明同步。
-- **Release 按键延迟探针（PR #25）**：`KeyLatencyProbe` 记录系统排队按键（`NSEvent.timestamp`）到 `keyDown` 处理、以及交给 Ghostty 的延迟，写入 `~/.local/state/cmux/key-latency.log`。默认关闭，用 `CMUX_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmuxKeyLatencyProbe -bool true` 开启；关闭时每键只多一次静态检查。它补的是 CLI 端到端探针测不到的「键盘 / 输入法 → app」这一段。
+- **app 身份改为本项目自己的正式身份（2026-11-06）**：`scripts/reloads.sh` 的默认产物从 `cmdr STAGING` / `com.cmdrterm.app.staging` 改为 `cmdr` / `com.xhqing.cmdr`；socket 从 `/tmp/cmdr-staging-*.sock` 改为 `~/Library/Application Support/cmdr/cmdr-xhqing.sock`，并通过 `LSEnvironment` 注入 `CMDR_ALLOW_SOCKET_OVERRIDE=1`（非 staging 的 bundle id 也能用自定义 socket）。`build.yml` 不再传 `--tag`，产物路径改为 `/tmp/cmdr-build/Build/Products/Release/cmdr.app`，Sparkle 校验步骤额外断言 bundle id 为 `com.xhqing.cmdr`。`--tag` 仍保留给并行测试构建（`cmdr <tag>` / `com.xhqing.cmdr.<tag>`）。README 双语与 `DEVELOPMENT.md` 的安装说明同步。
+- **Release 按键延迟探针（PR #25）**：`KeyLatencyProbe` 记录系统排队按键（`NSEvent.timestamp`）到 `keyDown` 处理、以及交给 Ghostty 的延迟，写入 `~/.local/state/cmdr/key-latency.log`。默认关闭，用 `CMDR_KEY_LATENCY_PROBE=1` 或 `defaults write <bundle-id> cmdrKeyLatencyProbe -bool true` 开启；关闭时每键只多一次静态检查。它补的是 CLI 端到端探针测不到的「键盘 / 输入法 → app」这一段。
 
 ## [0.65.2.2-xhqing.4] - 2026-11-06
 
 ### Added
 - **本地输入延迟第一刀（PR #22）**：侧栏常规 Git 探测改走 cheap 读取，只读分支 / HEAD、跳过 `.git/index` 解析与逐文件 `lstat`；文件系统事件、分支变化、目录变化仍走精确读取，保留 dirty 状态。细节与取舍见 `PATCHES.md` P3。
 - **包级类型检查与单测进 PR 门禁**：`scripts/check-swift-packages.py` 对改动涉及的 SwiftPM 包跑 `swift build` / `swift test`，补上此前只有 `swiftc -parse` 的类型检查缺口；本机 CommandLineTools 无 `Testing` 模块时用 `--build-only`。
-- **端到端延迟探针**：`scripts/measure-input-latency.py` 用 `cmux send` + `cmux read-screen` 测「发键 → 字符可见」的 p50 / p99，扣除读屏基线；属相对 A/B 工具，数字含 CLI / socket / PTY 回显 / 读屏开销。
+- **端到端延迟探针**：`scripts/measure-input-latency.py` 用 `cmdr send` + `cmdr read-screen` 测「发键 → 字符可见」的 p50 / p99，扣除读屏基线；属相对 A/B 工具，数字含 CLI / socket / PTY 回显 / 读屏开销。
 
 ### 文档
-- `LATENCY.md` 改为修复工作台，撤回「9 条 Issue 已收口」的结论；用户只用本地 cmux，#14 / #15 / #17 移出主线；`TODO.md` 把 T11 归档为已放弃、新增 T12（按实测数字改本地每键路径）。
+- `LATENCY.md` 改为修复工作台，撤回「9 条 Issue 已收口」的结论；用户只用本地 cmdr，#14 / #15 / #17 移出主线；`TODO.md` 把 T11 归档为已放弃、新增 T12（按实测数字改本地每键路径）。
 - 说明：上一版 `0.65.2.2-xhqing.3` 的 CHANGELOG 条目因并行 bump 提前收录了 PR #22 的改动描述，但对应代码是在本版才合并进 main 的；已发布条目保持原样不动，实际发布内容以本条为准。
 
 ## [0.65.2.2-xhqing.3] - 2026-11-06
 
 ### Fixed
-- **修复 `cmux diff` 的 Dock 路由冲突**：`CLI/cmux_open.swift` 的 `runDiffCommand` 原来把 `CMUX_WORKSPACE_ID` / `CMUX_SURFACE_ID` 解析出的 handle 无条件塞进 `browser.open_split` 的 `workspace_id` / `surface_id`；当终端在 Dock 里、或这两个值与当前窗口对不上时，服务端 `v2DockBrowserSelectorsConflict` 判定两个选择器互相矛盾，直接回 `invalid_params: Conflicting Dock routing selectors`，diff 面板一个也开不出来（`--last-turn` 尤其容易踩到）。现在只把用户显式指定的 `--window` / `--workspace` / `--surface` 当作面板路由，环境变量注入的 caller context 只用于定位 diff 内容来源（last-turn 的基线本来就按这两个值记录），默认不传任何路由选择器，由 cmux 按调用者所在窗口解析目标。`swiftc -parse CLI/cmux_open.swift` 语法检查通过；完整编译与运行时行为交由 CI 和构建后的 app 验证（本机与 macmini 都只有 CommandLineTools，没有完整 Xcode）。
+- **修复 `cmdr diff` 的 Dock 路由冲突**：`CLI/cmdr_open.swift` 的 `runDiffCommand` 原来把 `CMDR_WORKSPACE_ID` / `CMDR_SURFACE_ID` 解析出的 handle 无条件塞进 `browser.open_split` 的 `workspace_id` / `surface_id`；当终端在 Dock 里、或这两个值与当前窗口对不上时，服务端 `v2DockBrowserSelectorsConflict` 判定两个选择器互相矛盾，直接回 `invalid_params: Conflicting Dock routing selectors`，diff 面板一个也开不出来（`--last-turn` 尤其容易踩到）。现在只把用户显式指定的 `--window` / `--workspace` / `--surface` 当作面板路由，环境变量注入的 caller context 只用于定位 diff 内容来源（last-turn 的基线本来就按这两个值记录），默认不传任何路由选择器，由 cmdr 按调用者所在窗口解析目标。`swiftc -parse CLI/cmdr_open.swift` 语法检查通过；完整编译与运行时行为交由 CI 和构建后的 app 验证（本机与 macmini 都只有 CommandLineTools，没有完整 Xcode）。
 
 ### Added
-- **本地后台 Git 探测改走 cheap 读取（P3，对应上游 #4705 / PR #5665）**：新增 `GitMetadataReadOptions`，侧栏常规探测只读分支 / HEAD、跳过 `.git/index` 解析与逐文件 `lstat`；文件系统事件 / 分支变化 / 目录变化仍走精确读取，保留 dirty 状态。改动落在 `CmuxGit` / `CmuxSidebarGit` 两个 SwiftPM 包，新增包级单测证明 cheap 读取不碰 `fileStatusReader`。取舍与文件清单见 `PATCHES.md` P3。
+- **本地后台 Git 探测改走 cheap 读取（P3，对应上游 #4705 / PR #5665）**：新增 `GitMetadataReadOptions`，侧栏常规探测只读分支 / HEAD、跳过 `.git/index` 解析与逐文件 `lstat`；文件系统事件 / 分支变化 / 目录变化仍走精确读取，保留 dirty 状态。改动落在 `CmdrGit` / `CmdrSidebarGit` 两个 SwiftPM 包，新增包级单测证明 cheap 读取不碰 `fileStatusReader`。取舍与文件清单见 `PATCHES.md` P3。
 - **包级类型检查与单测进 PR 门禁**：新增 `scripts/check-swift-packages.py`，`pr-checks.yml` 对改动涉及的 SwiftPM 包跑 `swift build` + `swift test`（本机 CommandLineTools 无 `Testing` 模块，本地用 `--build-only`）。此前门禁只做 `swiftc -parse`，包里的类型错误能一路绿到 Release 构建才暴露。
-- **端到端延迟探针**：新增 `scripts/measure-input-latency.py`，用 `cmux send` + `cmux read-screen` 测「发键 → 字符可见」的 p50 / p99 并扣除读屏基线。它是相对 A/B 工具，数字含 CLI / socket / PTY 回显 / 读屏开销，不与物理按键录屏的绝对数字比较。
+- **端到端延迟探针**：新增 `scripts/measure-input-latency.py`，用 `cmdr send` + `cmdr read-screen` 测「发键 → 字符可见」的 p50 / p99 并扣除读屏基线。它是相对 A/B 工具，数字含 CLI / socket / PTY 回显 / 读屏开销，不与物理按键录屏的绝对数字比较。
 - **输入延迟防护的回归守卫**：新增 `scripts/check-latency-guardrails.py`，并在 PR 门禁 `checks` 里加一步 `Input latency guardrails`。基线 `v0.65.2.2` 已经包含上游多条仍 OPEN 的输入延迟问题的等价修复（打字静默期推迟 Git 探测、进程级探测限流、无分配索引十六进制编码、标题变更合并、预测性本地回显的 alternate screen 排除、TextBox 设置、shell 集成双开守卫、输入时间戳）；以后按 `SYNC.md` 同步新上游 tag 时若被静默覆盖，PR 会直接变红。脚本只做静态存在性检查，不测毫秒数；已自测「删掉守卫只剩注释」会精确报红。
 
 ### 文档
-- `LATENCY.md` 改为修复工作台：撤回「9 条 Issue 已收口」的结论，明确基线里的缓解机制不等于延迟已解决；用户只用本地 cmux，#14 / #15 / #17 从主线移除；新增「本地延迟修复进展」一节记录已落地改动、测量口径与下一步。`PATCHES.md` 新增 P3 节。
+- `LATENCY.md` 改为修复工作台：撤回「9 条 Issue 已收口」的结论，明确基线里的缓解机制不等于延迟已解决；用户只用本地 cmdr，#14 / #15 / #17 从主线移除；新增「本地延迟修复进展」一节记录已落地改动、测量口径与下一步。`PATCHES.md` 新增 P3 节。
 - `TODO.md`：T11（Cloud TextBox 精确版）因场景不存在归档为「已放弃」，新增 T12（按实测数字改本地每键路径），T10 背景同步包级类型检查已接入的现状。
 - 新增 `LATENCY.md`：把本仓库 Issue #10 ~ #18（上游输入延迟问题的调研记录）逐条核实并给出处置——上游状态与基线源码证据分开列，明确「上游 Issue 开着 ≠ 本仓库缺修复」，写清已解决 / 不适用 / 剩余缺口三类结论、立即可用的远程打字配置、实机复测方法，以及为什么不在当前构建验证条件下新增 Swift 逻辑。
 - `PATCHES.md` 的「与上游 PR / issue 的对应关系」表补上这批输入延迟条目并指向 `LATENCY.md`；`README.md` / `README_cn.md` 的文档表各加一行指向 `LATENCY.md`（中英双版同步）。
@@ -735,15 +743,15 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2-xhqing.2] - 2026-11-04
 
 ### Added
-- **Markdown 阅读器支持数学公式渲染（KaTeX）**：` ```math ` 围栏、独占一行的 `$$...$$`、行内 `$...$` 三种写法都会渲染成公式。KaTeX 按需懒加载（文档里没有数学时不请求、纯文本阅读零开销），KaTeX 的样式表连同 woff2 字体以 data URI 内联后随库一起注入（`loadHTMLString` 的 baseURL 是用户文档所在目录，相对字体路径根本取不到 app bundle，见 `scripts/embed-katex-fonts.py`）。实现取自上游 issue manaflow-ai/cmux#6749 的未合并 PR manaflow-ai/cmux#6844，按本仓库当前代码结构（allowlist sanitizer、`cmuxLib` 懒加载桥）重写适配：sanitizer 的 class 白名单放行 `cmux-math*`，渲染走 `output: 'html'`（不产出被拦的 MathML）+ `trust: false` + `maxSize`/`maxExpand` 限制，畸形公式降级成一条本地化提示、不波及正文。在原始实现上额外加固了两处误判：闭合 `$` 后面不跟数字（Pandoc 规则，`$10~$20` 这类价格区间保持原文）、两侧带空格的纯单词 `$$`（shell 的 `echo $$ and $$`）不当公式。新增 `cmuxTests/MarkdownKaTeXTests.swift`（已 wire 进 `project.pbxproj`），资产的构建期压缩脚本改为同时压 `.css`。
+- **Markdown 阅读器支持数学公式渲染（KaTeX）**：` ```math ` 围栏、独占一行的 `$$...$$`、行内 `$...$` 三种写法都会渲染成公式。KaTeX 按需懒加载（文档里没有数学时不请求、纯文本阅读零开销），KaTeX 的样式表连同 woff2 字体以 data URI 内联后随库一起注入（`loadHTMLString` 的 baseURL 是用户文档所在目录，相对字体路径根本取不到 app bundle，见 `scripts/embed-katex-fonts.py`）。实现取自上游 issue manaflow-ai/cmux#6749 的未合并 PR manaflow-ai/cmux#6844，按本仓库当前代码结构（allowlist sanitizer、`cmdrLib` 懒加载桥）重写适配：sanitizer 的 class 白名单放行 `cmdr-math*`，渲染走 `output: 'html'`（不产出被拦的 MathML）+ `trust: false` + `maxSize`/`maxExpand` 限制，畸形公式降级成一条本地化提示、不波及正文。在原始实现上额外加固了两处误判：闭合 `$` 后面不跟数字（Pandoc 规则，`$10~$20` 这类价格区间保持原文）、两侧带空格的纯单词 `$$`（shell 的 `echo $$ and $$`）不当公式。新增 `cmdrTests/MarkdownKaTeXTests.swift`（已 wire 进 `project.pbxproj`），资产的构建期压缩脚本改为同时压 `.css`。
 
 ### Changed
-- **关闭最后一个标签页 / 工作区后保留空窗口（Issue #2，P2）**：以前窗口只剩一个 workspace、其中只有一个标签页时，点标签页 X 会弹确认、确认后整个 cmux 窗口关闭并退出应用。现在关闭最后一个标签页（X / Cmd+W / 中键）只关闭标签页，workspace 随之一并移除，窗口保留并进入空状态（没有任何 workspace、没有任何标签页），侧栏 + 号 / Cmd+T / 命令面板可新建；启动时若会话快照为空也恢复成空窗口，不再自动补一个 `Terminal 1`；**不带会话快照的普通启动与新建窗口（Cmd+N）同样默认是空窗口**，只有显式带了工作目录 / 终端输入 / 标题的调用才创建初始 workspace（`cmux <目录>` 这类用法不受影响）。保留项：侧栏 workspace 关闭确认、pinned / agent mid-turn / 未保存内容确认、窗口 Dock 进程确认、「Keep Workspace Open」开启时保留 workspace 的现有行为；窗口级关闭（红点 / Close Window / Cmd+Q）仍退出应用。
-- **切换完成（2026-11-03）**：新仓库以 `xhqing/cmux` 名义接管（`isFork=false`，GitHub 侧算下来 36.5 MiB），旧 fork 让位改名为 `xhqing/cmux-upstream-fork-archive` 待删（本机 gh token 无 `delete_repo` 权限，见 `TODO.md` T9）。`main` 保护按旧仓库存档重设：禁直推、禁 force push、禁删除、线性历史、squash-only、enforce admins，并加上 required status check `checks`（strict）；PR 门禁与 `build-macos` 在新仓库均已实跑通过（后者 run 41469693363 全绿，产物 107MB）。
+- **关闭最后一个标签页 / 工作区后保留空窗口（Issue #2，P2）**：以前窗口只剩一个 workspace、其中只有一个标签页时，点标签页 X 会弹确认、确认后整个 cmdr 窗口关闭并退出应用。现在关闭最后一个标签页（X / Cmd+W / 中键）只关闭标签页，workspace 随之一并移除，窗口保留并进入空状态（没有任何 workspace、没有任何标签页），侧栏 + 号 / Cmd+T / 命令面板可新建；启动时若会话快照为空也恢复成空窗口，不再自动补一个 `Terminal 1`；**不带会话快照的普通启动与新建窗口（Cmd+N）同样默认是空窗口**，只有显式带了工作目录 / 终端输入 / 标题的调用才创建初始 workspace（`cmdr <目录>` 这类用法不受影响）。保留项：侧栏 workspace 关闭确认、pinned / agent mid-turn / 未保存内容确认、窗口 Dock 进程确认、「Keep Workspace Open」开启时保留 workspace 的现有行为；窗口级关闭（红点 / Close Window / Cmd+Q）仍退出应用。
+- **切换完成（2026-11-03）**：新仓库以 `xhqing/cmdr` 名义接管（`isFork=false`，GitHub 侧算下来 36.5 MiB），旧 fork 让位改名为 `xhqing/cmdr-upstream-fork-archive` 待删（本机 gh token 无 `delete_repo` 权限，见 `TODO.md` T9）。`main` 保护按旧仓库存档重设：禁直推、禁 force push、禁删除、线性历史、squash-only、enforce admins，并加上 required status check `checks`（strict）；PR 门禁与 `build-macos` 在新仓库均已实跑通过（后者 run 41469693363 全绿，产物 107MB）。
 - **修掉构建设置转发缺失（同时解决 T6）**：`build.yml` 把 `ARCHS` / `ONLY_ACTIVE_ARCH` / `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 写进环境变量，但 `scripts/reloads.sh` 从未把它们转成 `xcodebuild` 的构建设置——xcodebuild 不读环境变量，于是「只编 arm64」静默失效（实测 arm64 构建里仍有 4662 次 x86_64 编译调用，等于每次都编通用二进制、耗时数小时），`MARKETING_VERSION` 注入也一直不生效（Info.plist 里始终是工程硬编码的 `0.65.2`，即 T6）。现在 `reloads.sh` 统一把这几项转发为构建设置；本地不设这些环境变量时行为不变。
 - **仓库脱离 fork network，重建为独立仓库（2026-11-02）**：原 fork 带着上游 20,328 个提交，仓库体积 1.11 GiB，超过 GitHub「Leave fork network」要求的 1 GiB 上限，按钮走不通。做法是把上游 `v0.65.2.2` 的树**剥掉非 macOS 构建内容**后压平成一条基线提交，再把我们自己的 14 个补丁提交逐个重放到上面，得到 15 个提交、约 137 MiB 的新历史；随后删除旧 fork、以同名新建独立仓库并推上去。上游历史需要时按 `SYNC.md` 浅拉 tag，同步流程本身不变（`rebase --onto` 的「旧基线」改为压平后的基线提交）。
-- **剥离非 macOS 内容**：删除 `web/`（官网，含 62 MB 博客视频与字体）、`docs/`、`ios/`（iOS app：只保留 Xcode 工程真正依赖的 6 个 `Packages/iOS/CmuxMobile*` 包）、`cmux-tui/`、`webviews/`、`daemon/`、`coderouter/`、`agent-chat/`、`services/`、`tests/`、`tests_v2/`、`vault/`、`plans/`、`design/`、`dogfood/`、`examples/`、`experiments/`、`Prototypes/`、`KeyboardPinningLab/`、`artifacts/`、上游 24 个语种的翻译 README，以及上游的 `CLA / CODE_OF_CONDUCT / CONTRIBUTING / SECURITY / STYLE / CODEOWNERS` 等社区文件。`workers/` 只留 `cmux-paste-text`（Xcode 构建阶段要用）。剩下的部分全部落在 GPL-3.0-or-later（采用 BUSL 的服务端目录已随 `web/` 等一起删除）。
-- **移除 `homebrew-cmux` 子模块**：那是上游自己的 Homebrew tap，与本 app 构建无关；子模块只剩 `ghostty`（终端内核）与 `vendor/bonsplit`。
+- **剥离非 macOS 内容**：删除 `web/`（官网，含 62 MB 博客视频与字体）、`docs/`、`ios/`（iOS app：只保留 Xcode 工程真正依赖的 6 个 `Packages/iOS/CmdrMobile*` 包）、`cmdr-tui/`、`webviews/`、`daemon/`、`coderouter/`、`agent-chat/`、`services/`、`tests/`、`tests_v2/`、`vault/`、`plans/`、`design/`、`dogfood/`、`examples/`、`experiments/`、`Prototypes/`、`KeyboardPinningLab/`、`artifacts/`、上游 24 个语种的翻译 README，以及上游的 `CLA / CODE_OF_CONDUCT / CONTRIBUTING / SECURITY / STYLE / CODEOWNERS` 等社区文件。`workers/` 只留 `cmdr-paste-text`（Xcode 构建阶段要用）。剩下的部分全部落在 GPL-3.0-or-later（采用 BUSL 的服务端目录已随 `web/` 等一起删除）。
+- **移除 `homebrew-cmdr` 子模块**：那是上游自己的 Homebrew tap，与本 app 构建无关；子模块只剩 `ghostty`（终端内核）与 `vendor/bonsplit`。
 - **删除上游继承来的 145 个 workflow**：`.github/workflows/` 现在只有 `build.yml`（构建）与 `pr-checks.yml`（PR 门禁），不再需要「批量 disable + 清队列」的 housekeeping。
 - `pr-checks.yml` 的配置 schema 检查去掉 `web/data/*.schema.json` 的 JSON 校验（`web/` 已删），只保留「生成的 Swift 与源码同步」这一项。
 - **仓库分支布局改回标准形态**：`main` = 分叉线，同时是默认分支并开启分支保护（禁止直推、禁止 force push、线性历史、只允许 squash 合并；required check `checks` 待仓库 Actions 恢复后补上，见 `TODO.md` T7）；上游 `main` 改为一个只读快照 ref `upstream-main`。原来是「`main` = 上游镜像、`xhqing` = 分叉线、默认分支 `xhqing`」，`xhqing` 与 `atlas-fork-base` 两条分支已删除。
@@ -752,7 +760,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - 上游同步流程改为经 PR + squash 合并（`main` 受保护后不能再直推）。
 
 ### Tests
-- 新增 `cmuxTests/EmptyWindowStateTests.swift`（五条新契约 + 四类回归），并更新锁定旧行为的存量用例（`AppDelegateShortcutRoutingTests` / `TabManagerUnitTests` / `TabManagerSessionSnapshotTests`）。⚠️ 本机与 macmini 均未装 Xcode，`cmuxTests` 尚未接入 CI，本批测试只做了 `swiftc -parse` 与 `lint-pbxproj-test-wiring.sh` 静态检查，尚未实际跑红 / 绿。`TODO.md` 新增 T10（把测试接入 CI）。
+- 新增 `cmdrTests/EmptyWindowStateTests.swift`（五条新契约 + 四类回归），并更新锁定旧行为的存量用例（`AppDelegateShortcutRoutingTests` / `TabManagerUnitTests` / `TabManagerSessionSnapshotTests`）。⚠️ 本机与 macmini 均未装 Xcode，`cmdrTests` 尚未接入 CI，本批测试只做了 `swiftc -parse` 与 `lint-pbxproj-test-wiring.sh` 静态检查，尚未实际跑红 / 绿。`TODO.md` 新增 T10（把测试接入 CI）。
 
 ### 文档
 - `README.md` 重写为自有的中英双版（`README.md` / `README_cn.md`）：只描述本仓库是什么、和官方版的差别、仓库结构、安装与构建，并保留上游（Manaflow / Ghostty）的版权与许可声明。
@@ -785,7 +793,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.2.2] - 2026-10-27
 
 ### Fixed
-- cmux no longer trusts four leaked emSign (eMudhra) root certificates for its own network connections; it checks certificates against the macOS trust store ([#25452](https://github.com/manaflow-ai/cmux/issues/25452))
+- cmdr no longer trusts four leaked emSign (eMudhra) root certificates for its own network connections; it checks certificates against the macOS trust store ([#25452](https://github.com/manaflow-ai/cmux/issues/25452))
 
 ## [0.65.2] - 2026-10-14
 
@@ -802,15 +810,15 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fixes invisible terminal text on light themes when `minimum-contrast` is set ([#19921](https://github.com/manaflow-ai/cmux/pull/19921)) -- thanks @teamleaderleo, and thanks @travisp for the report!
 - Canvas mode shows the translucent window backdrop when `background-opacity` is below 1 ([#17548](https://github.com/manaflow-ai/cmux/pull/17548)) -- thanks @csyio, and thanks @CinnamonRolls1 for the report!
 - The Cloud CLI bridge keeps its owner across remote reconnects ([#16213](https://github.com/manaflow-ai/cmux/pull/16213)) -- thanks @teamleaderleo!
-- `cmux browser` rejects invalid automation arguments instead of running them ([#18838](https://github.com/manaflow-ai/cmux/pull/18838)) -- thanks @soyeladice-svg, and thanks @teamleaderleo for the report!
+- `cmdr browser` rejects invalid automation arguments instead of running them ([#18838](https://github.com/manaflow-ai/cmux/pull/18838)) -- thanks @soyeladice-svg, and thanks @teamleaderleo for the report!
 - Sign-in refreshes its token only when it is close to expiring, retries when the sign-in service is busy instead of failing, and shows the error details when sign-in fails ([#20237](https://github.com/manaflow-ai/cmux/pull/20237), [#20270](https://github.com/manaflow-ai/cmux/pull/20270))
 - Cmd-N and the controls that share it run a custom `ui.newWorkspace.action` again ([#20287](https://github.com/manaflow-ai/cmux/pull/20287)) -- thanks @nebullii, and thanks @clain23 for the report!
-- Restored `cmux ssh` workspaces keep connecting instead of showing SSH errors, and cmux's private route marker no longer leaks into `scp` and `ssh` ([#20586](https://github.com/manaflow-ai/cmux/pull/20586), [#20279](https://github.com/manaflow-ai/cmux/pull/20279)) -- thanks @nebullii, and thanks @dericknwq for the report!
+- Restored `cmdr ssh` workspaces keep connecting instead of showing SSH errors, and cmdr's private route marker no longer leaks into `scp` and `ssh` ([#20586](https://github.com/manaflow-ai/cmux/pull/20586), [#20279](https://github.com/manaflow-ai/cmux/pull/20279)) -- thanks @nebullii, and thanks @dericknwq for the report!
 - Agent Running/Idle status stays accurate when a Stop hook never arrives, and Claude stays idle after a helper's PreToolUse follows Stop ([#20564](https://github.com/manaflow-ai/cmux/pull/20564), [#20262](https://github.com/manaflow-ai/cmux/pull/20262)) -- thanks @BMeyendriesch for the report!
 - Acknowledged agent notifications stay dismissed ([#20547](https://github.com/manaflow-ai/cmux/pull/20547))
 - Agent sessions restore more reliably after a relaunch: Codex lock contention is retried, a Claude session that never wrote a transcript is not restored, Claude Code resumes in the right directory, and agy and OpenCode auto-resume ([#20246](https://github.com/manaflow-ai/cmux/pull/20246), [#20499](https://github.com/manaflow-ai/cmux/pull/20499), [#20498](https://github.com/manaflow-ai/cmux/pull/20498), [#20249](https://github.com/manaflow-ai/cmux/pull/20249), [#20226](https://github.com/manaflow-ai/cmux/pull/20226), [#20441](https://github.com/manaflow-ai/cmux/pull/20441))
 - OpenCode lifecycle notifications work again ([#20444](https://github.com/manaflow-ai/cmux/pull/20444))
-- Codex no longer asks to review cmux's own hooks, locally or on Cloud machines ([#20482](https://github.com/manaflow-ai/cmux/pull/20482), [#20524](https://github.com/manaflow-ai/cmux/pull/20524))
+- Codex no longer asks to review cmdr's own hooks, locally or on Cloud machines ([#20482](https://github.com/manaflow-ai/cmux/pull/20482), [#20524](https://github.com/manaflow-ai/cmux/pull/20524))
 - Backspace no longer drops text an input method commits on the same keypress ([#20466](https://github.com/manaflow-ai/cmux/pull/20466)) -- thanks @vjintageboy!
 - Return reaches forms in browser panes ([#20449](https://github.com/manaflow-ai/cmux/pull/20449))
 - Windows stay on their own Space after a display reconnects ([#20428](https://github.com/manaflow-ai/cmux/pull/20428)) -- thanks @MinsehKim for the report!
@@ -819,7 +827,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - A custom upload command gets the right remote paths ([#20260](https://github.com/manaflow-ai/cmux/pull/20260))
 - Fixes hangs from per-render tab-strip work ([#20238](https://github.com/manaflow-ai/cmux/pull/20238))
 - Shared team members can enable Cloud, a failed team or plan fetch is no longer read as no team or the free plan, a full Cloud resource pool is explained instead of reported as a missing plan, and the first upgrade click opens checkout ([#20425](https://github.com/manaflow-ai/cmux/pull/20425), [#20056](https://github.com/manaflow-ai/cmux/pull/20056), [#20066](https://github.com/manaflow-ai/cmux/pull/20066), [#20252](https://github.com/manaflow-ai/cmux/pull/20252))
-- Cloud machines recover when frozen, machine stats and pause no longer hang on an unresponsive machine, wedged terminal links recover, and `cmux vm restart` prints OK like pause and resume ([#20361](https://github.com/manaflow-ai/cmux/pull/20361), [#20345](https://github.com/manaflow-ai/cmux/pull/20345), [#20376](https://github.com/manaflow-ai/cmux/pull/20376), [#20526](https://github.com/manaflow-ai/cmux/pull/20526))
+- Cloud machines recover when frozen, machine stats and pause no longer hang on an unresponsive machine, wedged terminal links recover, and `cmdr vm restart` prints OK like pause and resume ([#20361](https://github.com/manaflow-ai/cmux/pull/20361), [#20345](https://github.com/manaflow-ai/cmux/pull/20345), [#20376](https://github.com/manaflow-ai/cmux/pull/20376), [#20526](https://github.com/manaflow-ai/cmux/pull/20526))
 
 ### Removed
 - Claude Code and Codex terminals no longer draw the agent turn rail or the restoring-session banner, so their text lines up with plain terminals again after a relaunch; the Previous/Next Agent Turn shortcuts (Cmd-Shift-Up/Down) and their command palette entries are gone with it ([#20060](https://github.com/manaflow-ai/cmux/pull/20060))
@@ -852,35 +860,35 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Ctrl-Cmd-E focuses the workspace sidebar, and Ctrl-Cmd-1…9 focuses a pane by number; all are rebindable ([#19324](https://github.com/manaflow-ai/cmux/pull/19324), [#19263](https://github.com/manaflow-ai/cmux/pull/19263))
 - Cmd-Shift-B jumps back to the pane where you last sent a prompt ([#18951](https://github.com/manaflow-ai/cmux/pull/18951)) -- thanks @lucasr1b!
 - Cmd-Option-F global search finds open Claude Code and Codex sessions by what was said in them ([#18962](https://github.com/manaflow-ai/cmux/pull/18962)) -- thanks @lucasr1b!
-- Programs can report idle, working, blocked, done, or error status with OSC 7501, shown in the workspace sidebar and published as `program_status.changed` on the `cmux-events` stream ([#18742](https://github.com/manaflow-ai/cmux/pull/18742), [#19091](https://github.com/manaflow-ai/cmux/pull/19091))
-- `cmux ssh-tmux <destination> list` and `cmux ssh-tmux <destination> attach <session>` list and attach remote tmux sessions ([#18645](https://github.com/manaflow-ai/cmux/pull/18645)) -- thanks @dev-fennek for the report!
+- Programs can report idle, working, blocked, done, or error status with OSC 7501, shown in the workspace sidebar and published as `program_status.changed` on the `cmdr-events` stream ([#18742](https://github.com/manaflow-ai/cmux/pull/18742), [#19091](https://github.com/manaflow-ai/cmux/pull/19091))
+- `cmdr ssh-tmux <destination> list` and `cmdr ssh-tmux <destination> attach <session>` list and attach remote tmux sessions ([#18645](https://github.com/manaflow-ai/cmux/pull/18645)) -- thanks @dev-fennek for the report!
 - Browser panes show a link's URL at the bottom-left on hover or keyboard focus (`browser.showLinkHoverURL`) ([#17258](https://github.com/manaflow-ai/cmux/pull/17258)) -- thanks @jfexyz!
 - My Devices finds your Macs on the same account even when they have different teams selected ([#17394](https://github.com/manaflow-ai/cmux/pull/17394), [#17390](https://github.com/manaflow-ai/cmux/pull/17390))
 - `workspaceColors.brightenInDarkMode` can be turned off to show workspace colors exactly as chosen in dark mode ([#17308](https://github.com/manaflow-ai/cmux/pull/17308)) -- thanks @csyio, and thanks @jalnanco for the report!
 - Settings has a separate Warn Before Closing Active Agent Session option (`app.warnBeforeClosingAgentSession`) ([#17430](https://github.com/manaflow-ai/cmux/pull/17430))
-- `cmux.json` covers classic font sizes, Sleepy Mode, and more settings sections, and edits apply live without a restart ([#17467](https://github.com/manaflow-ai/cmux/pull/17467), [#17466](https://github.com/manaflow-ai/cmux/pull/17466), [#17446](https://github.com/manaflow-ai/cmux/pull/17446), [#17442](https://github.com/manaflow-ai/cmux/pull/17442))
+- `cmdr.json` covers classic font sizes, Sleepy Mode, and more settings sections, and edits apply live without a restart ([#17467](https://github.com/manaflow-ai/cmux/pull/17467), [#17466](https://github.com/manaflow-ai/cmux/pull/17466), [#17446](https://github.com/manaflow-ai/cmux/pull/17446), [#17442](https://github.com/manaflow-ai/cmux/pull/17442))
 - Settings > Sidebar > Show Cloud and Device Icons in Sidebar shows or hides the Cloud and device icons in the sidebar ([#18630](https://github.com/manaflow-ai/cmux/pull/18630))
 - A one-time Cloud welcome shows what's new in 0.65.1, and Cmd-Y and Cmd-Shift-Y introduce Cloud when it is off ([#17243](https://github.com/manaflow-ai/cmux/pull/17243), [#18886](https://github.com/manaflow-ai/cmux/pull/18886), [#19093](https://github.com/manaflow-ai/cmux/pull/19093), [#19689](https://github.com/manaflow-ai/cmux/pull/19689), [#19876](https://github.com/manaflow-ai/cmux/pull/19876)) -- thanks @lucasr1b!
 - Claude Code and Codex terminals have an agent turn rail: one tick per prompt, hover for a preview, click to jump, and Cmd-Shift-Up/Down for the previous or next turn ([#15398](https://github.com/manaflow-ai/cmux/pull/15398)) -- thanks @Arktomson for the report!
 - Drag a sidebar workspace onto a pane to merge its tabs into that pane ([#18837](https://github.com/manaflow-ai/cmux/pull/18837))
 - Click by Hint (beta): with Beta Features > Click by Hint on, Cmd-J labels sidebar rows, the sidebar footer, titlebar buttons, and browser page elements so you can click them from the keyboard ([#19338](https://github.com/manaflow-ai/cmux/pull/19338), [#19577](https://github.com/manaflow-ai/cmux/pull/19577), [#19520](https://github.com/manaflow-ai/cmux/pull/19520), [#19523](https://github.com/manaflow-ai/cmux/pull/19523), [#19496](https://github.com/manaflow-ai/cmux/pull/19496), [#19484](https://github.com/manaflow-ai/cmux/pull/19484))
 - Go to Workspace can list workspaces by most recent focus with `app.goToWorkspaceOrder: "recent"` (opt-in) ([#18646](https://github.com/manaflow-ai/cmux/pull/18646)) -- thanks @s4ff0x for the report!
-- Remote tmux (beta): `cmux ssh-tmux --transport et` connects over EternalTerminal, and hosts can share one connection so you approve sign-in once ([#8721](https://github.com/manaflow-ai/cmux/pull/8721)) -- thanks @ejc3!
+- Remote tmux (beta): `cmdr ssh-tmux --transport et` connects over EternalTerminal, and hosts can share one connection so you approve sign-in once ([#8721](https://github.com/manaflow-ai/cmux/pull/8721)) -- thanks @ejc3!
 - Agent chat panes (beta) notify when a turn finishes or fails, and OpenCode events stream again ([#19617](https://github.com/manaflow-ai/cmux/pull/19617), [#19684](https://github.com/manaflow-ai/cmux/pull/19684))
 
 ### Changed
 - Cmd-N always creates a local workspace, Cmd-Y creates a Cloud workspace, and Cmd-Shift-Y opens New Cloud Machine ([#18895](https://github.com/manaflow-ai/cmux/pull/18895))
 - Cmd-click on a path opens relative paths as files, opens folders in Finder, opens `notes.md:12` in the Markdown viewer, and does nothing for missing paths; Cmd-hover underlines only paths that exist ([#19376](https://github.com/manaflow-ai/cmux/pull/19376), [#19397](https://github.com/manaflow-ai/cmux/pull/19397), [#19443](https://github.com/manaflow-ai/cmux/pull/19443), [#19452](https://github.com/manaflow-ai/cmux/pull/19452))
-- cmux downloads are smaller: stable ships thin arm64 and x86_64 builds in an LZMA-compressed DMG with a one-hop update path, and the app drops duplicate binaries and unused libraries ([#19255](https://github.com/manaflow-ai/cmux/pull/19255), [#19211](https://github.com/manaflow-ai/cmux/pull/19211), [#19386](https://github.com/manaflow-ai/cmux/pull/19386), [#19356](https://github.com/manaflow-ai/cmux/pull/19356), [#19428](https://github.com/manaflow-ai/cmux/pull/19428), [#19379](https://github.com/manaflow-ai/cmux/pull/19379), [#19355](https://github.com/manaflow-ai/cmux/pull/19355))
+- cmdr downloads are smaller: stable ships thin arm64 and x86_64 builds in an LZMA-compressed DMG with a one-hop update path, and the app drops duplicate binaries and unused libraries ([#19255](https://github.com/manaflow-ai/cmux/pull/19255), [#19211](https://github.com/manaflow-ai/cmux/pull/19211), [#19386](https://github.com/manaflow-ai/cmux/pull/19386), [#19356](https://github.com/manaflow-ai/cmux/pull/19356), [#19428](https://github.com/manaflow-ai/cmux/pull/19428), [#19379](https://github.com/manaflow-ai/cmux/pull/19379), [#19355](https://github.com/manaflow-ai/cmux/pull/19355))
 - SSH helper payloads for Linux and macOS hosts download on demand instead of shipping inside the app ([#19305](https://github.com/manaflow-ai/cmux/pull/19305), [#19361](https://github.com/manaflow-ai/cmux/pull/19361))
-- When the `cmux` CLI and the app are different versions, the CLI explains the mismatch instead of printing `method_not_found`, and strips terminal control characters from printed errors ([#17561](https://github.com/manaflow-ai/cmux/pull/17561), [#18171](https://github.com/manaflow-ai/cmux/pull/18171), [#18190](https://github.com/manaflow-ai/cmux/pull/18190))
+- When the `cmdr` CLI and the app are different versions, the CLI explains the mismatch instead of printing `method_not_found`, and strips terminal control characters from printed errors ([#17561](https://github.com/manaflow-ai/cmux/pull/17561), [#18171](https://github.com/manaflow-ai/cmux/pull/18171), [#18190](https://github.com/manaflow-ai/cmux/pull/18190))
 - Agent auto-resume waits for the retry time the error gives, plus jitter, and clears its marker after recovery ([#18096](https://github.com/manaflow-ai/cmux/pull/18096))
 - Collaborators who have a workspace open but not focused stay in the sidebar as dimmed avatars, and focused collaborators get the visible slots first ([#18501](https://github.com/manaflow-ai/cmux/pull/18501))
-- `cmux welcome` lists the default shortcuts again ([#18110](https://github.com/manaflow-ai/cmux/pull/18110))
+- `cmdr welcome` lists the default shortcuts again ([#18110](https://github.com/manaflow-ai/cmux/pull/18110))
 - Cloud and the Upgrade badge are available to everyone without a rollout gate, Pro accounts no longer see the Upgrade badge, and the in-app Upgrade page shows your signed-in plan ([#18279](https://github.com/manaflow-ai/cmux/pull/18279), [#18292](https://github.com/manaflow-ai/cmux/pull/18292), [#19865](https://github.com/manaflow-ai/cmux/pull/19865)) -- thanks @azooz2003-bit for the report!
 - A dragged tab settles smoothly into its slot in the tab bar ([#19593](https://github.com/manaflow-ai/cmux/pull/19593))
-- The OpenCode Go provider in the Cloud sidebar's CodeRouter section is labeled Opencode, and `cmux` suggests your Claude Code login email as the account label ([#18499](https://github.com/manaflow-ai/cmux/pull/18499), [#18538](https://github.com/manaflow-ai/cmux/pull/18538), [#19231](https://github.com/manaflow-ai/cmux/pull/19231)) -- thanks @samuelpatro!
-- cmux Cloud (beta): Cloud machine create and resize options follow your plan's limits, and the Cloud sidebar gets hover, copy, refresh, empty-row, and tab-switch polish ([#18481](https://github.com/manaflow-ai/cmux/pull/18481), [#18303](https://github.com/manaflow-ai/cmux/pull/18303), [#18693](https://github.com/manaflow-ai/cmux/pull/18693), [#19085](https://github.com/manaflow-ai/cmux/pull/19085)) -- thanks @lucasr1b, @azooz2003-bit!
+- The OpenCode Go provider in the Cloud sidebar's CodeRouter section is labeled Opencode, and `cmdr` suggests your Claude Code login email as the account label ([#18499](https://github.com/manaflow-ai/cmux/pull/18499), [#18538](https://github.com/manaflow-ai/cmux/pull/18538), [#19231](https://github.com/manaflow-ai/cmux/pull/19231)) -- thanks @samuelpatro!
+- cmdr Cloud (beta): Cloud machine create and resize options follow your plan's limits, and the Cloud sidebar gets hover, copy, refresh, empty-row, and tab-switch polish ([#18481](https://github.com/manaflow-ai/cmux/pull/18481), [#18303](https://github.com/manaflow-ai/cmux/pull/18303), [#18693](https://github.com/manaflow-ai/cmux/pull/18693), [#19085](https://github.com/manaflow-ai/cmux/pull/19085)) -- thanks @lucasr1b, @azooz2003-bit!
 
 ### Fixed
 - The Cloud VM limit header names the machines it counts and no longer counts paused ones ([#19968](https://github.com/manaflow-ai/cmux/pull/19968))
@@ -888,10 +896,10 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Cloud connects on the first try, re-enrolls a dead tunnel instead of timing out on every machine, and scopes sign-out to its own build ([#19961](https://github.com/manaflow-ai/cmux/pull/19961), [#19977](https://github.com/manaflow-ai/cmux/pull/19977))
 - Account-owned Macs stay in My Devices across team switches ([#18518](https://github.com/manaflow-ai/cmux/pull/18518)) -- thanks @azooz2003-bit!
 - Fixes the terminal mode reset after a hibernated agent is reaped ([#19806](https://github.com/manaflow-ai/cmux/pull/19806)) -- thanks @russell7 for the report!
-- Agent status is reported in `cmux ssh-tmux` mirrors ([#19104](https://github.com/manaflow-ai/cmux/pull/19104))
+- Agent status is reported in `cmdr ssh-tmux` mirrors ([#19104](https://github.com/manaflow-ai/cmux/pull/19104))
 - Cloud workspaces are selected in the window that owns them, and a window closed during Cloud workspace creation is released ([#19970](https://github.com/manaflow-ai/cmux/pull/19970), [#20001](https://github.com/manaflow-ai/cmux/pull/20001))
 - New Machine is created in process ([#18700](https://github.com/manaflow-ai/cmux/pull/18700))
-- Fixes a startup exception crash in CmuxMain ([#18452](https://github.com/manaflow-ai/cmux/pull/18452))
+- Fixes a startup exception crash in CmdrMain ([#18452](https://github.com/manaflow-ai/cmux/pull/18452))
 - Fixes a crash from a stack overflow while the Settings window is built ([#18457](https://github.com/manaflow-ai/cmux/pull/18457))
 - Fixes a crash on Edit > Undo after a text editor was closed ([#18467](https://github.com/manaflow-ai/cmux/pull/18467))
 - Fixes a crash when a focused SwiftUI view outlives its hosting view, and makes Quick Look teardown reentrant-safe ([#18250](https://github.com/manaflow-ai/cmux/pull/18250))
@@ -907,7 +915,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Cmd-Q skips an unneeded synchronous scan for unsaved work ([#18644](https://github.com/manaflow-ai/cmux/pull/18644))
 - Browser TLS challenges no longer evaluate trust on the main thread ([#19731](https://github.com/manaflow-ai/cmux/pull/19731)) -- thanks @AdamDureyAtWillship for the report!
 - Typing in the browser address bar stays responsive with large history ([#19098](https://github.com/manaflow-ai/cmux/pull/19098))
-- Dropping a screenshot into a browser pane no longer freezes cmux ([#18643](https://github.com/manaflow-ai/cmux/pull/18643)) -- thanks @alinbui for the report!
+- Dropping a screenshot into a browser pane no longer freezes cmdr ([#18643](https://github.com/manaflow-ai/cmux/pull/18643)) -- thanks @alinbui for the report!
 - Text pastes no longer wait behind slow image or file pastes, and the image paste deadline starts only once its worker is running ([#18650](https://github.com/manaflow-ai/cmux/pull/18650), [#19164](https://github.com/manaflow-ai/cmux/pull/19164)) -- thanks @pengqun for the report!
 - Fixes memory growth in idle Claude inbox-wait hooks ([#18632](https://github.com/manaflow-ai/cmux/pull/18632)) -- thanks @RuslanTar for the report!
 - A blocking `feed.push` no longer holds a control-socket slot ([#19680](https://github.com/manaflow-ai/cmux/pull/19680)) -- thanks @zelig81 for the report!
@@ -920,51 +928,51 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Escape in a find field closes only its own find bar ([#19563](https://github.com/manaflow-ai/cmux/pull/19563))
 - Command palette text fields can select to the start and end of the line ([#17369](https://github.com/manaflow-ai/cmux/pull/17369)) -- thanks @jacob-carlborg, and thanks @jacob-carlborg-apoex for the report!
 - New terminals honor Ghostty's inherit-working-directory keys ([#19685](https://github.com/manaflow-ai/cmux/pull/19685)) -- thanks @dansisan for the report!
-- Deferred focus no longer pulls cmux in front of another app ([#19814](https://github.com/manaflow-ai/cmux/pull/19814)) -- thanks @apoorvdarshan for the report!
+- Deferred focus no longer pulls cmdr in front of another app ([#19814](https://github.com/manaflow-ai/cmux/pull/19814)) -- thanks @apoorvdarshan for the report!
 - The global show/hide hotkey leaves minimized windows in the Dock ([#18533](https://github.com/manaflow-ai/cmux/pull/18533)) -- thanks @jacob-carlborg, and thanks @jacob-carlborg-apoex for the report!
-- No more spurious startup config errors for cmux-owned Ghostty keys such as `surface-tab-bar-font-size` ([#18272](https://github.com/manaflow-ai/cmux/pull/18272)) -- thanks @ernotuovinen for the report!
-- `cmux ssh` browser panes load pages, forward localhost to the SSH host, and stop their forward when cmux exits ([#18956](https://github.com/manaflow-ai/cmux/pull/18956), [#19808](https://github.com/manaflow-ai/cmux/pull/19808)) -- thanks @lucasr1b, and thanks @dericknwq for the report!
-- `cmux ssh` panes restore copy-on-select, and mirror panes copy with Cmd-C and Edit > Copy ([#19099](https://github.com/manaflow-ai/cmux/pull/19099), [#19630](https://github.com/manaflow-ai/cmux/pull/19630)) -- thanks @kj648, @f1shb0n3 for the reports!
+- No more spurious startup config errors for cmdr-owned Ghostty keys such as `surface-tab-bar-font-size` ([#18272](https://github.com/manaflow-ai/cmux/pull/18272)) -- thanks @ernotuovinen for the report!
+- `cmdr ssh` browser panes load pages, forward localhost to the SSH host, and stop their forward when cmdr exits ([#18956](https://github.com/manaflow-ai/cmux/pull/18956), [#19808](https://github.com/manaflow-ai/cmux/pull/19808)) -- thanks @lucasr1b, and thanks @dericknwq for the report!
+- `cmdr ssh` panes restore copy-on-select, and mirror panes copy with Cmd-C and Edit > Copy ([#19099](https://github.com/manaflow-ai/cmux/pull/19099), [#19630](https://github.com/manaflow-ai/cmux/pull/19630)) -- thanks @kj648, @f1shb0n3 for the reports!
 - Pasting or dropping images and files into SSH terminals uploads them and inserts absolute remote paths ([#18160](https://github.com/manaflow-ai/cmux/pull/18160), [#18280](https://github.com/manaflow-ai/cmux/pull/18280)) -- thanks @hpasic, @jeremywhelchel for the reports!
-- `cmux ssh` passes the full local environment to ProxyCommand, fixes agent environment and relay auth errors, and retries the recovery read before failing an open ([#18285](https://github.com/manaflow-ai/cmux/pull/18285), [#18662](https://github.com/manaflow-ai/cmux/pull/18662), [#19330](https://github.com/manaflow-ai/cmux/pull/19330)) -- thanks @xybio, @ataraxiat for the reports!
+- `cmdr ssh` passes the full local environment to ProxyCommand, fixes agent environment and relay auth errors, and retries the recovery read before failing an open ([#18285](https://github.com/manaflow-ai/cmux/pull/18285), [#18662](https://github.com/manaflow-ai/cmux/pull/18662), [#19330](https://github.com/manaflow-ai/cmux/pull/19330)) -- thanks @xybio, @ataraxiat for the reports!
 - Codex agent status shows in remote SSH workspaces ([#18792](https://github.com/manaflow-ai/cmux/pull/18792))
 - Local tmux detached-session recovery is reliable, and remote tmux mirrored panes no longer race during grid resize ([#18654](https://github.com/manaflow-ai/cmux/pull/18654), [#18663](https://github.com/manaflow-ai/cmux/pull/18663))
-- Restored agent sessions reattach their live views after relaunch, take their status from live evidence, and keep a running `cmux restore` ([#17435](https://github.com/manaflow-ai/cmux/pull/17435), [#17475](https://github.com/manaflow-ai/cmux/pull/17475), [#17521](https://github.com/manaflow-ai/cmux/pull/17521))
+- Restored agent sessions reattach their live views after relaunch, take their status from live evidence, and keep a running `cmdr restore` ([#17435](https://github.com/manaflow-ai/cmux/pull/17435), [#17475](https://github.com/manaflow-ai/cmux/pull/17475), [#17521](https://github.com/manaflow-ai/cmux/pull/17521))
 - Panes showing a Claude Code background session reattach after relaunch, including Dock panes ([#18599](https://github.com/manaflow-ai/cmux/pull/18599), [#18651](https://github.com/manaflow-ai/cmux/pull/18651))
 - The sidebar shows the running state right after agent input, and Claude questions and plan approvals show Needs input immediately ([#17456](https://github.com/manaflow-ai/cmux/pull/17456), [#17454](https://github.com/manaflow-ai/cmux/pull/17454))
 - Claude sessions that completed normally auto-resume, recovered StopFailure states are retired, and late idle reminders no longer revive completed agents ([#18668](https://github.com/manaflow-ai/cmux/pull/18668), [#18970](https://github.com/manaflow-ai/cmux/pull/18970), [#18631](https://github.com/manaflow-ai/cmux/pull/18631)) -- thanks @PEKEW, @T-Necat for the reports!
 - Restoring an agent keeps its original executable, including OMP behind a Bun shim, and Copilot sessions launched with value flags restore ([#18658](https://github.com/manaflow-ai/cmux/pull/18658), [#18660](https://github.com/manaflow-ai/cmux/pull/18660), [#18470](https://github.com/manaflow-ai/cmux/pull/18470)) -- thanks @BlueRaddish, @bbeirouti1990, and thanks @Junyeopp for the report!
 - OpenCode V2 restore, Feed events, and replies go to the TUI that owns the session ([#18659](https://github.com/manaflow-ai/cmux/pull/18659)) -- thanks @swarajban for the report!
-- Pi is found in PATH directories containing wildcard characters, and Pi one-shot flags no longer skip the cmux wrapper ([#17567](https://github.com/manaflow-ai/cmux/pull/17567), [#18269](https://github.com/manaflow-ai/cmux/pull/18269)) -- thanks @tizerluo for the report!
+- Pi is found in PATH directories containing wildcard characters, and Pi one-shot flags no longer skip the cmdr wrapper ([#17567](https://github.com/manaflow-ai/cmux/pull/17567), [#18269](https://github.com/manaflow-ai/cmux/pull/18269)) -- thanks @tizerluo for the report!
 - Queued agent messages are kept in hooks, and Claude user-settings hooks route inside tmux on macOS hosts ([#19105](https://github.com/manaflow-ai/cmux/pull/19105), [#19163](https://github.com/manaflow-ai/cmux/pull/19163)) -- thanks @marcioaltoe for the report!
-- Claude sessions can reach the cmux Computer Use MCP again ([#18288](https://github.com/manaflow-ai/cmux/pull/18288)) -- thanks @jfearnside for the report!
+- Claude sessions can reach the cmdr Computer Use MCP again ([#18288](https://github.com/manaflow-ai/cmux/pull/18288)) -- thanks @jfearnside for the report!
 - Codex completion hooks keep working when Codex's notify is set to Computer Use, and Codex Computer Use clicks blocked by another window retry in the foreground ([#18666](https://github.com/manaflow-ai/cmux/pull/18666), [#18629](https://github.com/manaflow-ai/cmux/pull/18629)) -- thanks @bigbrainw for the report!
-- `cmux claude-teams` launches when Claude Code integration is off, and Codex Teams remote resume and fork keep prompt text after `--` and drop the bypass-sandbox flag ([#18276](https://github.com/manaflow-ai/cmux/pull/18276), [#18167](https://github.com/manaflow-ai/cmux/pull/18167)) -- thanks @globalsecurepayments for the report!
+- `cmdr claude-teams` launches when Claude Code integration is off, and Codex Teams remote resume and fork keep prompt text after `--` and drop the bypass-sandbox flag ([#18276](https://github.com/manaflow-ai/cmux/pull/18276), [#18167](https://github.com/manaflow-ai/cmux/pull/18167)) -- thanks @globalsecurepayments for the report!
 - Claude background-session settings are no longer written to TMPDIR, and Claude managed policies keep their per-key defaults ([#18284](https://github.com/manaflow-ai/cmux/pull/18284), [#18982](https://github.com/manaflow-ai/cmux/pull/18982)) -- thanks @busyagent for the report!
 - Codex sessions are no longer blank after being dragged between panes ([#18283](https://github.com/manaflow-ai/cmux/pull/18283))
 - Hermes install and uninstall keep hook entries other tools added, and skip source venvs built for another Python version ([#19068](https://github.com/manaflow-ai/cmux/pull/19068), [#19160](https://github.com/manaflow-ai/cmux/pull/19160)) -- thanks @nebullii, and thanks @cavemanriju, @counterposition for the reports!
 - The OMX HUD pane is recognized by how it was launched, not by text that mentions omx and hud ([#18576](https://github.com/manaflow-ai/cmux/pull/18576)) -- thanks @nebullii, and thanks @STRML for the report!
 - tmux compatibility renders `#{socket_path}` and `#{pid}`, so OMC 5.6+ team startup works, and `tmux list-panes` no longer lists Dock panes ([#18396](https://github.com/manaflow-ai/cmux/pull/18396), [#18623](https://github.com/manaflow-ai/cmux/pull/18623)) -- thanks @aidaodedjl, and thanks @maschenborn for the report!
-- Markdown panel links follow your browser link settings, and local file URLs open in cmux preview ([#19159](https://github.com/manaflow-ai/cmux/pull/19159), [#19097](https://github.com/manaflow-ai/cmux/pull/19097)) -- thanks @pipitmart, @zhechenzhu for the reports!
+- Markdown panel links follow your browser link settings, and local file URLs open in cmdr preview ([#19159](https://github.com/manaflow-ai/cmux/pull/19159), [#19097](https://github.com/manaflow-ai/cmux/pull/19097)) -- thanks @pipitmart, @zhechenzhu for the reports!
 - The browser REPL runtime is bundled again ([#18373](https://github.com/manaflow-ai/cmux/pull/18373)) -- thanks @tarsis-viana for the report!
 - CLI browser dialog accept and dismiss complete the right dialog, even while the page is blocked ([#19753](https://github.com/manaflow-ai/cmux/pull/19753)) -- thanks @FabianSperrle for the report!
-- Browser automation clears the selected frame and element refs when the page navigates, and `cmux browser storage get` keeps `__proto__` keys ([#18577](https://github.com/manaflow-ai/cmux/pull/18577), [#18527](https://github.com/manaflow-ai/cmux/pull/18527)) -- thanks @nebullii, @scs0209!
+- Browser automation clears the selected frame and element refs when the page navigates, and `cmdr browser storage get` keeps `__proto__` keys ([#18577](https://github.com/manaflow-ai/cmux/pull/18577), [#18527](https://github.com/manaflow-ai/cmux/pull/18527)) -- thanks @nebullii, @scs0209!
 - Automated input reaches browser panes in a background workspace during workspace switches ([#18479](https://github.com/manaflow-ai/cmux/pull/18479))
 - Middle-click closes pane tabs again, and minimal-mode pane tab clicks no longer start a window drag ([#17688](https://github.com/manaflow-ai/cmux/pull/17688), [#19100](https://github.com/manaflow-ai/cmux/pull/19100)) -- thanks @knpwrs, and thanks @bengry, @ANRlm for the reports!
 - Surface commands such as `close-surface` reach a moved pane by its surface ID ([#19073](https://github.com/manaflow-ai/cmux/pull/19073)) -- thanks @nebullii, and thanks @roypadina for the report!
 - A rejected confirmed tab close no longer leaves a force-close bypass behind ([#18414](https://github.com/manaflow-ai/cmux/pull/18414)) -- thanks @tk1475!
-- `cmux vault fork` rejects `--checkpoint` and `--turn` used together ([#18415](https://github.com/manaflow-ai/cmux/pull/18415)) -- thanks @tk1475!
+- `cmdr vault fork` rejects `--checkpoint` and `--turn` used together ([#18415](https://github.com/manaflow-ai/cmux/pull/18415)) -- thanks @tk1475!
 - Workspace color swatches, Design Mode composer card clicks, and aggregate memory coverage work on macOS 27 ([#18884](https://github.com/manaflow-ai/cmux/pull/18884), [#19190](https://github.com/manaflow-ai/cmux/pull/19190), [#19095](https://github.com/manaflow-ai/cmux/pull/19095)) -- thanks @nilbus, and thanks @myeolinmalchi for the report!
 - The shortcut discovery popover and Settings in a small window lay out correctly ([#18513](https://github.com/manaflow-ai/cmux/pull/18513), [#18784](https://github.com/manaflow-ai/cmux/pull/18784))
-- The cmux accent color shows again in the titlebar and update notification views ([#17382](https://github.com/manaflow-ai/cmux/pull/17382))
+- The cmdr accent color shows again in the titlebar and update notification views ([#17382](https://github.com/manaflow-ai/cmux/pull/17382))
 - Team role changes in Settings > Account > Members show right away and revert if the save fails, and Members no longer says unreachable right after sign-in ([#18475](https://github.com/manaflow-ai/cmux/pull/18475), [#18703](https://github.com/manaflow-ai/cmux/pull/18703))
-- Launching cmux a second time no longer terminates the running instance ([#18520](https://github.com/manaflow-ai/cmux/pull/18520))
+- Launching cmdr a second time no longer terminates the running instance ([#18520](https://github.com/manaflow-ai/cmux/pull/18520))
 - Install and Relaunch no longer stops at the quit confirmation, and the control socket stays up while an automatic update prepares to relaunch ([#17459](https://github.com/manaflow-ai/cmux/pull/17459), [#18161](https://github.com/manaflow-ai/cmux/pull/18161)) -- thanks @benjaminbelaga for the report!
 - Restore falls back to session history instead of starting with no workspaces when snapshots are unreadable ([#18857](https://github.com/manaflow-ai/cmux/pull/18857))
 - Typing from an iPhone makes that phone the Follow Latest owner ([#18766](https://github.com/manaflow-ai/cmux/pull/18766)) -- thanks @azooz2003-bit!
-- cmux Cloud (beta): Cloud workspace browsers route to the remote machine, New Cloud Machine keeps reconnecting until its deadline, Cloud activation no longer waits for the local WireGuard hub, imported Claude accounts are visible to the team, and Cmd-Y Cloud creation no longer retains a closed window ([#19032](https://github.com/manaflow-ai/cmux/pull/19032), [#13981](https://github.com/manaflow-ai/cmux/pull/13981), [#18585](https://github.com/manaflow-ai/cmux/pull/18585), [#18672](https://github.com/manaflow-ai/cmux/pull/18672), [#18656](https://github.com/manaflow-ai/cmux/pull/18656), [#19153](https://github.com/manaflow-ai/cmux/pull/19153))
-- cmux Cloud (beta): CodeRouter accounts belong to the selected team, removed accounts stay hidden, refresh stops after the CLI exits, account setup opens in a new terminal, and the help guide opens as a pane ([#18946](https://github.com/manaflow-ai/cmux/pull/18946), [#18948](https://github.com/manaflow-ai/cmux/pull/18948)) -- thanks @azooz2003-bit!
-- `cmux vpn` rejects invalid or trailing arguments before connecting ([#19253](https://github.com/manaflow-ai/cmux/pull/19253), [#18704](https://github.com/manaflow-ai/cmux/pull/18704)) -- thanks @soyeladice-svg!
+- cmdr Cloud (beta): Cloud workspace browsers route to the remote machine, New Cloud Machine keeps reconnecting until its deadline, Cloud activation no longer waits for the local WireGuard hub, imported Claude accounts are visible to the team, and Cmd-Y Cloud creation no longer retains a closed window ([#19032](https://github.com/manaflow-ai/cmux/pull/19032), [#13981](https://github.com/manaflow-ai/cmux/pull/13981), [#18585](https://github.com/manaflow-ai/cmux/pull/18585), [#18672](https://github.com/manaflow-ai/cmux/pull/18672), [#18656](https://github.com/manaflow-ai/cmux/pull/18656), [#19153](https://github.com/manaflow-ai/cmux/pull/19153))
+- cmdr Cloud (beta): CodeRouter accounts belong to the selected team, removed accounts stay hidden, refresh stops after the CLI exits, account setup opens in a new terminal, and the help guide opens as a pane ([#18946](https://github.com/manaflow-ai/cmux/pull/18946), [#18948](https://github.com/manaflow-ai/cmux/pull/18948)) -- thanks @azooz2003-bit!
+- `cmdr vpn` rejects invalid or trailing arguments before connecting ([#19253](https://github.com/manaflow-ai/cmux/pull/19253), [#18704](https://github.com/manaflow-ai/cmux/pull/18704)) -- thanks @soyeladice-svg!
 - Remote tmux (beta): New Workspace can be routed to the host, origin colors and host suffixes are repaired, and detach no longer adds a second replacement terminal ([#19112](https://github.com/manaflow-ai/cmux/pull/19112), [#19096](https://github.com/manaflow-ai/cmux/pull/19096), [#19148](https://github.com/manaflow-ai/cmux/pull/19148))
 - Custom sidebars (beta) autofocus only after a user gesture, and `clipboard.write` is gesture-gated and write-only ([#19372](https://github.com/manaflow-ai/cmux/pull/19372), [#19333](https://github.com/manaflow-ai/cmux/pull/19333))
 
@@ -1042,62 +1050,62 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.65.0] - 2026-10-05
 
 ### Added
-- `cmux session move <session-id> --to <ssh-destination|local>` moves a stopped Claude Code session, its transcript, memory and git working tree, between this Mac and an SSH host and resumes it there ([#14959](https://github.com/manaflow-ai/cmux/pull/14959))
-- Claude Code and Codex agents on a `cmux ssh` host show Running, Needs input, or Idle in the sidebar; cmux installs their hooks on the host when the Integrations toggles are on, including under proxy or account-switching launchers ([#14902](https://github.com/manaflow-ai/cmux/pull/14902), [#14908](https://github.com/manaflow-ai/cmux/pull/14908))
+- `cmdr session move <session-id> --to <ssh-destination|local>` moves a stopped Claude Code session, its transcript, memory and git working tree, between this Mac and an SSH host and resumes it there ([#14959](https://github.com/manaflow-ai/cmux/pull/14959))
+- Claude Code and Codex agents on a `cmdr ssh` host show Running, Needs input, or Idle in the sidebar; cmdr installs their hooks on the host when the Integrations toggles are on, including under proxy or account-switching launchers ([#14902](https://github.com/manaflow-ai/cmux/pull/14902), [#14908](https://github.com/manaflow-ai/cmux/pull/14908))
 - Settings > Terminal > Reflow Hard-Wrapped Text on Copy (`terminal.reflowHardWrapOnCopy`, off by default) rejoins lines a program wrapped at exactly the terminal width when you copy ([#6923](https://github.com/manaflow-ai/cmux/pull/6923)) -- thanks @mvanhorn!
-- Pi is offered in the Machines Open Cloud Agent menu, `vm.cloud_agent_open`, and `cmux vm prompt --open pi` ([#14819](https://github.com/manaflow-ai/cmux/pull/14819)) -- thanks @aliyansajid!
-- `cmux resize-window --window <handle> --width <w> --height <h>` resizes a window from the CLI or socket, keeping its top-left corner in place ([#9826](https://github.com/manaflow-ai/cmux/pull/9826)) -- thanks @ejc3!
+- Pi is offered in the Machines Open Cloud Agent menu, `vm.cloud_agent_open`, and `cmdr vm prompt --open pi` ([#14819](https://github.com/manaflow-ai/cmux/pull/14819)) -- thanks @aliyansajid!
+- `cmdr resize-window --window <handle> --width <w> --height <h>` resizes a window from the CLI or socket, keeping its top-left corner in place ([#9826](https://github.com/manaflow-ai/cmux/pull/9826)) -- thanks @ejc3!
 - Global search finds text in the scrollback of open terminals, and Return on a terminal hit opens that pane's find bar on the match ([#11665](https://github.com/manaflow-ai/cmux/pull/11665)) -- thanks @smoreg, and thanks @azooz2003-bit for the report!
 - Open Folder dialogs have a New Folder button, so you can create a directory and open it as a workspace without going to Finder ([#5559](https://github.com/manaflow-ai/cmux/pull/5559)) -- thanks @bcharleson!
-- `cmux sessions --json` shows `launch_rejection_reason`, explaining why a captured agent launch command was rejected for restore ([#10347](https://github.com/manaflow-ai/cmux/pull/10347), [#10440](https://github.com/manaflow-ai/cmux/pull/10440)) -- thanks @smoreg, and thanks @WTF-Am-ID for the report!
-- `agents.launchers` in `cmux.json` declares an external wrapper (such as a multi-account router) so session restore resumes the agent through it instead of dropping it ([#10503](https://github.com/manaflow-ai/cmux/pull/10503)) -- thanks @smoreg!
+- `cmdr sessions --json` shows `launch_rejection_reason`, explaining why a captured agent launch command was rejected for restore ([#10347](https://github.com/manaflow-ai/cmux/pull/10347), [#10440](https://github.com/manaflow-ai/cmux/pull/10440)) -- thanks @smoreg, and thanks @WTF-Am-ID for the report!
+- `agents.launchers` in `cmdr.json` declares an external wrapper (such as a multi-account router) so session restore resumes the agent through it instead of dropping it ([#10503](https://github.com/manaflow-ai/cmux/pull/10503)) -- thanks @smoreg!
 - My Devices can discover your other Macs on the same account (opt-in) and open their workspaces as mirrors that keep splits, tab order, and scrollback ([#12105](https://github.com/manaflow-ai/cmux/pull/12105), [#13472](https://github.com/manaflow-ai/cmux/pull/13472))
 - Option-Z toggles word wrap in the focused file editor, with the state shown in the View menu (rebindable as `shortcuts.bindings.toggleFileEditorWordWrap`) ([#12814](https://github.com/manaflow-ai/cmux/pull/12814))
-- A managed `SocketControlMode` profile key (`com.cmuxterm.app`) forces the automation socket to `cmuxOnly` or `off`, and `cmux socket-status --json` reports the effective mode ([#12955](https://github.com/manaflow-ai/cmux/pull/12955))
-- `cmux config doctor` (also `check` and `validate`) checks cmux.json values against the settings schema, and invalid setting writes from the CLI or Settings leave the file unchanged ([#13146](https://github.com/manaflow-ai/cmux/pull/13146))
+- A managed `SocketControlMode` profile key (`com.cmdrterm.app`) forces the automation socket to `cmdrOnly` or `off`, and `cmdr socket-status --json` reports the effective mode ([#12955](https://github.com/manaflow-ai/cmux/pull/12955))
+- `cmdr config doctor` (also `check` and `validate`) checks cmdr.json values against the settings schema, and invalid setting writes from the CLI or Settings leave the file unchanged ([#13146](https://github.com/manaflow-ai/cmux/pull/13146))
 - The Command Palette can launch Claude Code Teams and Codex Teams in a new terminal tab when those agents are installed ([#13147](https://github.com/manaflow-ai/cmux/pull/13147))
 - Headless OMP and Pi subagents appear as children of their parent session in custom sidebars ([#13161](https://github.com/manaflow-ai/cmux/pull/13161)) -- thanks @BedirT!
-- `cmux docs workflows` (or `cmux docs templates`) lists the bundled workflow examples, what each creates and needs, and the commands for saved layouts ([#13189](https://github.com/manaflow-ai/cmux/pull/13189))
+- `cmdr docs workflows` (or `cmdr docs templates`) lists the bundled workflow examples, what each creates and needs, and the commands for saved layouts ([#13189](https://github.com/manaflow-ai/cmux/pull/13189))
 - Vault's Sessions sidebar has a Reload Vault button again ([#13203](https://github.com/manaflow-ai/cmux/pull/13203)) -- thanks @takuhirokosa, and thanks @mensa23 for the report!
-- Settings > Terminal > Keep Local Sessions Alive lists local tmux sessions with Start and Attach actions for `cmux local-tmux` ([#13210](https://github.com/manaflow-ai/cmux/pull/13210))
+- Settings > Terminal > Keep Local Sessions Alive lists local tmux sessions with Start and Attach actions for `cmdr local-tmux` ([#13210](https://github.com/manaflow-ai/cmux/pull/13210))
 - The sidebar Help menu has a Settings item ([#13211](https://github.com/manaflow-ai/cmux/pull/13211))
 - Settings > Automation shows an Automation Rules card with rule counts and Edit Rules and Reload buttons ([#13223](https://github.com/manaflow-ai/cmux/pull/13223))
-- Settings > Terminal > Theme has a Choose button that opens the interactive `cmux themes` picker with live preview ([#13224](https://github.com/manaflow-ai/cmux/pull/13224))
+- Settings > Terminal > Theme has a Choose button that opens the interactive `cmdr themes` picker with live preview ([#13224](https://github.com/manaflow-ai/cmux/pull/13224))
 - Settings > Custom Sidebars can create a starter sidebar, install a bundled example, open the sidebars folder, and edit discovered sidebars ([#13230](https://github.com/manaflow-ai/cmux/pull/13230))
 - Surface catalog reads include `stable_surface_id` and `stable_workspace_id`, so scripts can find a surface again after restore ([#13247](https://github.com/manaflow-ai/cmux/pull/13247))
-- `cmux current [--json] [--limit <n>]` and Find Work in the Command Palette list your current workspaces, agents, attention and PRs, local and Cloud ([#13269](https://github.com/manaflow-ai/cmux/pull/13269), [#13274](https://github.com/manaflow-ai/cmux/pull/13274))
-- `cmux ssh-tmux --name <title>` sets the local workspace title without renaming the remote tmux session ([#13287](https://github.com/manaflow-ai/cmux/pull/13287)) -- thanks @iamcobolt!
-- `cmux.json` can list local config packs under `packs` (directories resolve through `cmux.pack.json`), adding their actions, commands, workspaces, and buttons; direct config still wins ([#13356](https://github.com/manaflow-ai/cmux/pull/13356))
+- `cmdr current [--json] [--limit <n>]` and Find Work in the Command Palette list your current workspaces, agents, attention and PRs, local and Cloud ([#13269](https://github.com/manaflow-ai/cmux/pull/13269), [#13274](https://github.com/manaflow-ai/cmux/pull/13274))
+- `cmdr ssh-tmux --name <title>` sets the local workspace title without renaming the remote tmux session ([#13287](https://github.com/manaflow-ai/cmux/pull/13287)) -- thanks @iamcobolt!
+- `cmdr.json` can list local config packs under `packs` (directories resolve through `cmdr.pack.json`), adding their actions, commands, workspaces, and buttons; direct config still wins ([#13356](https://github.com/manaflow-ai/cmux/pull/13356))
 - The terminal scrollbar shows a marker for each submitted agent prompt; click a marker to jump to that prompt in scrollback ([#13595](https://github.com/manaflow-ai/cmux/pull/13595)) -- thanks @hamaney for the report!
 - Settings > Sidebar > Workspace Description Color (`sidebar.workspaceDescriptionColor`) sets the sidebar workspace description color; unset, it follows the theme ([#13597](https://github.com/manaflow-ai/cmux/pull/13597)) -- thanks @godfreyponce for the report!
 - Swap With Session… in the terminal context menu and command palette lets you click another pane to swap places with; Escape cancels ([#13601](https://github.com/manaflow-ai/cmux/pull/13601)) -- thanks @moonfruit for the report!
 - Custom JavaScript sidebars can show drop-target feedback while a row is dragged, via `Reorderable({ onDragChange })` ([#13841](https://github.com/manaflow-ai/cmux/pull/13841), [#14117](https://github.com/manaflow-ai/cmux/pull/14117))
 - `terminal.paste` returns `delivery: delivered` or `queued`, so scripts can tell whether text reached a live terminal or was queued ([#13849](https://github.com/manaflow-ai/cmux/pull/13849)) -- thanks @chriskr7 for the report!
 - After relaunch, restored zsh and Bash terminals recall their own commands first in shell history; new terminals keep global history ([#13851](https://github.com/manaflow-ai/cmux/pull/13851))
-- Cmd-clicking a file path printed in a `cmux ssh` terminal downloads the remote file and opens it in cmux's preview, instead of doing nothing or opening a same-named local file ([#13866](https://github.com/manaflow-ai/cmux/pull/13866))
+- Cmd-clicking a file path printed in a `cmdr ssh` terminal downloads the remote file and opens it in cmdr's preview, instead of doing nothing or opening a same-named local file ([#13866](https://github.com/manaflow-ai/cmux/pull/13866))
 - Settings > Terminal > Text Editing Gestures (`terminal.textEditingGestures`, off by default) makes Cmd/Option arrows and deletes move and delete by line and word at the shell prompt ([#13921](https://github.com/manaflow-ai/cmux/pull/13921))
 - Settings > Terminal > Predictive Local Echo (on by default, opt out with `terminal.predictiveLocalEcho: false`) shows characters typed over a slow remote link immediately, underlined until the remote confirms them ([#13967](https://github.com/manaflow-ai/cmux/pull/13967), [#14860](https://github.com/manaflow-ai/cmux/pull/14860), [#15217](https://github.com/manaflow-ai/cmux/pull/15217))
-- `agent.hook.UserPromptSubmit` events in `cmux events` include `prompt_length`, the submitted prompt's length in characters ([#14045](https://github.com/manaflow-ai/cmux/pull/14045)) -- thanks @jtsternberg for the report!
-- `app.defaultWorkspacePath` in cmux.json sets the folder Open Folder starts in, from both the File menu and the command palette ([#14455](https://github.com/manaflow-ai/cmux/pull/14455)) -- thanks @su-record for the report!
+- `agent.hook.UserPromptSubmit` events in `cmdr events` include `prompt_length`, the submitted prompt's length in characters ([#14045](https://github.com/manaflow-ai/cmux/pull/14045)) -- thanks @jtsternberg for the report!
+- `app.defaultWorkspacePath` in cmdr.json sets the folder Open Folder starts in, from both the File menu and the command palette ([#14455](https://github.com/manaflow-ai/cmux/pull/14455)) -- thanks @su-record for the report!
 - Right-clicking a file path in a terminal offers Reveal in Finder, which selects that file in Finder ([#14697](https://github.com/manaflow-ai/cmux/pull/14697)) -- thanks @masterleopold for the report!
 - Focus Last (History menu, `focusHistoryLast`, no default shortcut) jumps back to where focus just was; pressing it again toggles between the last two positions ([#14700](https://github.com/manaflow-ai/cmux/pull/14700)) -- thanks @idr4n for the report!
 - Settings > App > Equalize Splits on Create (`app.equalizeSplitsOnCreate`, off by default) gives each new split equal-sized panes in that row or column ([#14703](https://github.com/manaflow-ai/cmux/pull/14703)) -- thanks @aibakun for the report!
 - The command palette lists fourteen actions that were only reachable by shortcut, including Toggle Terminal Copy Mode, workspace font size, pane focus moves and Group Selected Workspaces ([#14815](https://github.com/manaflow-ai/cmux/pull/14815), [#14848](https://github.com/manaflow-ai/cmux/pull/14848))
-- `cmux paste --surface <ref>` sends text from an argument or stdin as a Cmd+V paste, keeping multi-line prompts intact; `--submit` presses the agent's submit key ([#14837](https://github.com/manaflow-ai/cmux/pull/14837))
+- `cmdr paste --surface <ref>` sends text from an argument or stdin as a Cmd+V paste, keeping multi-line prompts intact; `--submit` presses the agent's submit key ([#14837](https://github.com/manaflow-ai/cmux/pull/14837))
 - Settings > Terminal > Password Input Indicator (`terminal.showPasswordInputIndicator`, on by default) shows a lock badge while a program reads a password with echo off; Show Typed Password Dots adds one dot per key ([#14867](https://github.com/manaflow-ai/cmux/pull/14867), [#14905](https://github.com/manaflow-ai/cmux/pull/14905))
-- Claude Code agents in `cmux ssh` panes report their Claude session id to the Mac, so cmux can resume them ([#14906](https://github.com/manaflow-ai/cmux/pull/14906))
-- cmux appears in Finder's Open With menu for Markdown, source code, JSON, YAML and plain text files, and opens them in its viewer without running executable scripts ([#14968](https://github.com/manaflow-ai/cmux/pull/14968)) -- thanks @Jamie-z-Jianmin for the report!
+- Claude Code agents in `cmdr ssh` panes report their Claude session id to the Mac, so cmdr can resume them ([#14906](https://github.com/manaflow-ai/cmux/pull/14906))
+- cmdr appears in Finder's Open With menu for Markdown, source code, JSON, YAML and plain text files, and opens them in its viewer without running executable scripts ([#14968](https://github.com/manaflow-ai/cmux/pull/14968)) -- thanks @Jamie-z-Jianmin for the report!
 - With more tabs than fit, a mouse wheel over a pane's tab strip scrolls it sideways; trackpad scrolling is unchanged ([#14985](https://github.com/manaflow-ai/cmux/pull/14985)) -- thanks @NestDream for the report!
-- cmux TUI: short aliases (`ws`, `p`, `ls`, `rm`) and tmux-style commands (`splitw`, `selectp`, `neww`, `send-keys` and more); `cmux help shorthands` lists them ([#12863](https://github.com/manaflow-ai/cmux/pull/12863))
-- cmux TUI: move a tab to another workspace by dragging it onto a sidebar workspace or + new workspace, or with Move tab to workspace in its context menu ([#12864](https://github.com/manaflow-ai/cmux/pull/12864))
-- cmux Cloud (beta): Links in Cloud terminals open the VM's private address in a browser pane, with a separate origin per VM and no system VPN ([#12669](https://github.com/manaflow-ai/cmux/pull/12669))
-- cmux Cloud (beta): Cloud machines have an expandable Resources section showing CPU, RAM, Disk, and token usage ([#12740](https://github.com/manaflow-ai/cmux/pull/12740), [#13084](https://github.com/manaflow-ai/cmux/pull/13084))
-- cmux Cloud (beta): Browser sign-in URLs opened by CLI tools inside a Cloud VM open on your Mac instead of in the VM's hidden browser ([#12741](https://github.com/manaflow-ai/cmux/pull/12741))
-- cmux Cloud (beta): The Cloud panel has a team picker for switching and creating teams, which scopes Cloud; `cmux auth team list|use|create` does the same from the CLI ([#13051](https://github.com/manaflow-ai/cmux/pull/13051), [#14337](https://github.com/manaflow-ai/cmux/pull/14337))
-- cmux Cloud (beta): Cloud machines can be dragged to reorder them in the Cloud sidebar, within their pinned or unpinned section, or moved from the context menu and workspace-reorder shortcuts ([#13090](https://github.com/manaflow-ai/cmux/pull/13090))
-- cmux Cloud (beta): Double-clicking a Cloud machine or remote workspace row in the Cloud sidebar renames it ([#13164](https://github.com/manaflow-ai/cmux/pull/13164))
-- cmux Cloud (beta): A New Display action on Cloud machines opens additional independent remote desktops, and each display shows its own connection progress and errors ([#13196](https://github.com/manaflow-ai/cmux/pull/13196))
-- cmux Cloud (beta): Cloud workspace rows in the right sidebar show profile heads for the people currently viewing that workspace, with names on hover ([#13307](https://github.com/manaflow-ai/cmux/pull/13307))
+- cmdr TUI: short aliases (`ws`, `p`, `ls`, `rm`) and tmux-style commands (`splitw`, `selectp`, `neww`, `send-keys` and more); `cmdr help shorthands` lists them ([#12863](https://github.com/manaflow-ai/cmux/pull/12863))
+- cmdr TUI: move a tab to another workspace by dragging it onto a sidebar workspace or + new workspace, or with Move tab to workspace in its context menu ([#12864](https://github.com/manaflow-ai/cmux/pull/12864))
+- cmdr Cloud (beta): Links in Cloud terminals open the VM's private address in a browser pane, with a separate origin per VM and no system VPN ([#12669](https://github.com/manaflow-ai/cmux/pull/12669))
+- cmdr Cloud (beta): Cloud machines have an expandable Resources section showing CPU, RAM, Disk, and token usage ([#12740](https://github.com/manaflow-ai/cmux/pull/12740), [#13084](https://github.com/manaflow-ai/cmux/pull/13084))
+- cmdr Cloud (beta): Browser sign-in URLs opened by CLI tools inside a Cloud VM open on your Mac instead of in the VM's hidden browser ([#12741](https://github.com/manaflow-ai/cmux/pull/12741))
+- cmdr Cloud (beta): The Cloud panel has a team picker for switching and creating teams, which scopes Cloud; `cmdr auth team list|use|create` does the same from the CLI ([#13051](https://github.com/manaflow-ai/cmux/pull/13051), [#14337](https://github.com/manaflow-ai/cmux/pull/14337))
+- cmdr Cloud (beta): Cloud machines can be dragged to reorder them in the Cloud sidebar, within their pinned or unpinned section, or moved from the context menu and workspace-reorder shortcuts ([#13090](https://github.com/manaflow-ai/cmux/pull/13090))
+- cmdr Cloud (beta): Double-clicking a Cloud machine or remote workspace row in the Cloud sidebar renames it ([#13164](https://github.com/manaflow-ai/cmux/pull/13164))
+- cmdr Cloud (beta): A New Display action on Cloud machines opens additional independent remote desktops, and each display shows its own connection progress and errors ([#13196](https://github.com/manaflow-ai/cmux/pull/13196))
+- cmdr Cloud (beta): Cloud workspace rows in the right sidebar show profile heads for the people currently viewing that workspace, with names on hover ([#13307](https://github.com/manaflow-ai/cmux/pull/13307))
 - iOS (beta): Push notifications and replies sent from the iPhone are end-to-end encrypted ([#12384](https://github.com/manaflow-ai/cmux/pull/12384)) -- thanks @azooz2003-bit!
 - iOS (beta): Full-screen terminal apps fit the visible area above the keyboard and toolbar; Settings > Terminal > Use Full Terminal Height restores the old sizing ([#12844](https://github.com/manaflow-ai/cmux/pull/12844)) -- thanks @azooz2003-bit!
 - iOS (beta): Settings > Diagnostics > Copy Debug Information copies account, build, device, and connection details for support ([#13007](https://github.com/manaflow-ai/cmux/pull/13007))
@@ -1106,33 +1114,33 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - iOS (beta): Settings > Reset > Erase All Data on This Device signs out and returns the app to a fresh-install state ([#14140](https://github.com/manaflow-ai/cmux/pull/14140))
 - Settings > App > Warn Before Closing Workspace (`app.warnBeforeClosingWorkspace`, on by default) turns off the "Close workspace?" prompts; pinned workspaces still ask ([#14979](https://github.com/manaflow-ai/cmux/pull/14979))
 - Close confirmation dialogs for tabs, panes and workspaces have a "Don’t ask again" checkbox that turns off the warning behind that dialog; "Close pinned workspace?" still always asks ([#15052](https://github.com/manaflow-ai/cmux/pull/15052))
-- `cmux.copyWorkingDirectory`, `cmux.copyProjectRoot`, and `cmux.copyScreen` built-in actions copy a terminal's working directory, its git project root, or its visible screen from a tab bar button, shortcut, or the Command Palette ([#14858](https://github.com/manaflow-ai/cmux/pull/14858))
-- `cmux pr <url-or-number>` attaches, replaces, or clears a workspace's pull request link without changing app focus ([#12809](https://github.com/manaflow-ai/cmux/pull/12809))
-- Actions · cmux.json lists configured actions and their placements; setting actions, presets, and `cmux config set` apply validated settings through the shared config writer ([#13232](https://github.com/manaflow-ai/cmux/pull/13232), [#14868](https://github.com/manaflow-ai/cmux/pull/14868), [#16222](https://github.com/manaflow-ai/cmux/pull/16222), [#16223](https://github.com/manaflow-ai/cmux/pull/16223))
+- `cmdr.copyWorkingDirectory`, `cmdr.copyProjectRoot`, and `cmdr.copyScreen` built-in actions copy a terminal's working directory, its git project root, or its visible screen from a tab bar button, shortcut, or the Command Palette ([#14858](https://github.com/manaflow-ai/cmux/pull/14858))
+- `cmdr pr <url-or-number>` attaches, replaces, or clears a workspace's pull request link without changing app focus ([#12809](https://github.com/manaflow-ai/cmux/pull/12809))
+- Actions · cmdr.json lists configured actions and their placements; setting actions, presets, and `cmdr config set` apply validated settings through the shared config writer ([#13232](https://github.com/manaflow-ai/cmux/pull/13232), [#14868](https://github.com/manaflow-ai/cmux/pull/14868), [#16222](https://github.com/manaflow-ai/cmux/pull/16222), [#16223](https://github.com/manaflow-ai/cmux/pull/16223))
 - Setting changes can return an undo receipt that restores the previous value only while the changed setting still holds its installed value; unrelated existing config issues no longer prevent Computer Use toggles from saving ([#13254](https://github.com/manaflow-ai/cmux/pull/13254), [#14183](https://github.com/manaflow-ai/cmux/pull/14183))
 - Conversations sidebar (beta): The opt-in Conversations sidebar lists live agent sessions and searchable history across providers, with provider filters and normal workspace routing for reopening sessions ([#13322](https://github.com/manaflow-ai/cmux/pull/13322))
 - Import Browser Data recognizes Aside and its Chromium profiles ([#13379](https://github.com/manaflow-ai/cmux/pull/13379)) -- thanks @gurbaaz27!
-- `notifications.suppressWhenAppFocused` can suppress notifications while cmux is the active app (off by default) ([#14701](https://github.com/manaflow-ai/cmux/pull/14701))
+- `notifications.suppressWhenAppFocused` can suppress notifications while cmdr is the active app (off by default) ([#14701](https://github.com/manaflow-ai/cmux/pull/14701))
 - Settings > Sidebar > Compact Agent Status (`sidebar.compactAgentStatus`, off by default) combines agent, PR, and branch state into a compact status glyph with tooltip and VoiceOver details ([#14838](https://github.com/manaflow-ai/cmux/pull/14838))
-- Terminal scrollback is checkpointed, and interrupted Claude sessions can be recovered from the agent journal after a crash or through `cmux session restore`; recovery preserves account routing and avoids duplicate launches ([#14852](https://github.com/manaflow-ai/cmux/pull/14852), [#14870](https://github.com/manaflow-ai/cmux/pull/14870), [#15324](https://github.com/manaflow-ai/cmux/pull/15324), [#15375](https://github.com/manaflow-ai/cmux/pull/15375))
+- Terminal scrollback is checkpointed, and interrupted Claude sessions can be recovered from the agent journal after a crash or through `cmdr session restore`; recovery preserves account routing and avoids duplicate launches ([#14852](https://github.com/manaflow-ai/cmux/pull/14852), [#14870](https://github.com/manaflow-ai/cmux/pull/14870), [#15324](https://github.com/manaflow-ai/cmux/pull/15324), [#15375](https://github.com/manaflow-ai/cmux/pull/15375))
 - Ghostty config and theme files reload when saved, including under `XDG_CONFIG_HOME`, and invalid config appears in a visible error card ([#14859](https://github.com/manaflow-ai/cmux/pull/14859), [#15191](https://github.com/manaflow-ai/cmux/pull/15191))
-- `cmux restore-session --from` imports another cmux install's saved windows, and `--export` writes a portable session snapshot ([#14861](https://github.com/manaflow-ai/cmux/pull/14861))
+- `cmdr restore-session --from` imports another cmdr install's saved windows, and `--export` writes a portable session snapshot ([#14861](https://github.com/manaflow-ai/cmux/pull/14861))
 - Settings > Sidebar offers an opt-in subtle selection highlight ([#14890](https://github.com/manaflow-ai/cmux/pull/14890))
-- `cmux send --paste` sends multi-line text through bracketed paste, and large multi-line sends explain when to use it ([#14937](https://github.com/manaflow-ai/cmux/pull/14937))
+- `cmdr send --paste` sends multi-line text through bracketed paste, and large multi-line sends explain when to use it ([#14937](https://github.com/manaflow-ai/cmux/pull/14937))
 - `terminal.confirmUnsafePaste` can require confirmation in a window sheet before an unsafe paste ([#14951](https://github.com/manaflow-ai/cmux/pull/14951))
 - Paste Last Screenshot inserts the most recent screenshot into the terminal, with an editable shortcut that is unbound by default ([#14955](https://github.com/manaflow-ai/cmux/pull/14955))
-- Settings > Appearance has preset and custom accent colors, shared by cmux chrome ([#14988](https://github.com/manaflow-ai/cmux/pull/14988), [#15510](https://github.com/manaflow-ai/cmux/pull/15510))
+- Settings > Appearance has preset and custom accent colors, shared by cmdr chrome ([#14988](https://github.com/manaflow-ai/cmux/pull/14988), [#15510](https://github.com/manaflow-ai/cmux/pull/15510))
 - Settings > Terminal has a native theme gallery with searchable previews and live theme selection ([#14996](https://github.com/manaflow-ai/cmux/pull/14996))
 - Settings > Keyboard Shortcuts has Base Keymap presets for users coming from other terminals, with matching Command Palette actions ([#15003](https://github.com/manaflow-ai/cmux/pull/15003))
-- `cmux import` discovers and imports terminal settings from iTerm2, Terminal, Alacritty, Kitty, WezTerm, and Warp through the shared Ghostty config writers ([#15004](https://github.com/manaflow-ai/cmux/pull/15004), [#15055](https://github.com/manaflow-ai/cmux/pull/15055))
+- `cmdr import` discovers and imports terminal settings from iTerm2, Terminal, Alacritty, Kitty, WezTerm, and Warp through the shared Ghostty config writers ([#15004](https://github.com/manaflow-ai/cmux/pull/15004), [#15055](https://github.com/manaflow-ai/cmux/pull/15055))
 - Settings > Terminal edits Ghostty font, size, cursor, padding, opacity, blur, Option as Alt, and scrollback options without hand-editing config ([#15005](https://github.com/manaflow-ai/cmux/pull/15005))
 - Directional pane focus remembers the previously focused pane, and New Pane (Auto Layout), bound to Ctrl-Cmd-N by default, picks a split automatically ([#15125](https://github.com/manaflow-ai/cmux/pull/15125))
 - Workspace auto-reordering has an Agent Activity mode that surfaces finished turns and requests for attention without reordering on every tool event ([#15216](https://github.com/manaflow-ai/cmux/pull/15216), [#15362](https://github.com/manaflow-ai/cmux/pull/15362))
 - Paste as One Line in the terminal context menu removes line breaks before pasting ([#15230](https://github.com/manaflow-ai/cmux/pull/15230))
 - Cloud machine lists and sidebar rows show who created each machine ([#15261](https://github.com/manaflow-ai/cmux/pull/15261), [#16001](https://github.com/manaflow-ai/cmux/pull/16001))
-- `cmux agent message` delivers messages through a separate agent inbox instead of inserting them into a person's prompt draft; owned remote sessions can use it through the SSH relay ([#15279](https://github.com/manaflow-ai/cmux/pull/15279), [#15863](https://github.com/manaflow-ai/cmux/pull/15863))
+- `cmdr agent message` delivers messages through a separate agent inbox instead of inserting them into a person's prompt draft; owned remote sessions can use it through the SSH relay ([#15279](https://github.com/manaflow-ai/cmux/pull/15279), [#15863](https://github.com/manaflow-ai/cmux/pull/15863))
 - `app.tabBarVisibility` can hide a pane's tab bar when it has only one tab ([#15294](https://github.com/manaflow-ai/cmux/pull/15294))
-- `cmux agent hibernate` and `wake` control an individual agent, preserving safety checks and verifying that a resumed agent came back ([#15308](https://github.com/manaflow-ai/cmux/pull/15308), [#15312](https://github.com/manaflow-ai/cmux/pull/15312))
+- `cmdr agent hibernate` and `wake` control an individual agent, preserving safety checks and verifying that a resumed agent came back ([#15308](https://github.com/manaflow-ai/cmux/pull/15308), [#15312](https://github.com/manaflow-ai/cmux/pull/15312))
 - The web dashboard and Mac app support team invitations and member management, the dashboard has a Settings hub and in-app plan changes, and Pro teams support three members ([#15348](https://github.com/manaflow-ai/cmux/pull/15348), [#16006](https://github.com/manaflow-ai/cmux/pull/16006), [#16219](https://github.com/manaflow-ai/cmux/pull/16219), [#16265](https://github.com/manaflow-ai/cmux/pull/16265))
 - Agents whose turn ends on a retryable error, such as model capacity or a dropped connection, are told to continue automatically; authentication, billing, usage-limit, and invalid-request failures stay visible for you to resolve. Turn this off in Settings > Automation > Auto-Resume Agents After Errors ([#15373](https://github.com/manaflow-ai/cmux/pull/15373))
 - A bundled btop-style custom sidebar shows recent agent activity, status, and progress per workspace ([#15393](https://github.com/manaflow-ai/cmux/pull/15393))
@@ -1145,7 +1153,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Custom sidebars support a pointer cursor modifier ([#16263](https://github.com/manaflow-ai/cmux/pull/16263))
 - The Cloud team menu includes Sign Out ([#16363](https://github.com/manaflow-ai/cmux/pull/16363)) -- thanks @lucasr1b!
 - iOS (beta): Feed combines agent activity and notification history across paired Macs, with replies and a full-text Markdown reader ([#10218](https://github.com/manaflow-ai/cmux/pull/10218)) -- thanks @azooz2003-bit!
-- iOS (beta): Direct SSH connects to computers without a paired Mac or cmux account, with host-key pinning, keys, jump hosts, SFTP, and local port forwarding ([#14149](https://github.com/manaflow-ai/cmux/pull/14149)) -- thanks @azooz2003-bit!
+- iOS (beta): Direct SSH connects to computers without a paired Mac or cmdr account, with host-key pinning, keys, jump hosts, SFTP, and local port forwarding ([#14149](https://github.com/manaflow-ai/cmux/pull/14149)) -- thanks @azooz2003-bit!
 - iOS (beta): The On iPhone browser can load paired-Mac workspace services through the Mac ([#14301](https://github.com/manaflow-ai/cmux/pull/14301)) -- thanks @azooz2003-bit!
 - iOS (beta): Connected Devices is available from the app's navigation ([#15883](https://github.com/manaflow-ai/cmux/pull/15883))
 - Browser file-input uploads are available through the CLI ([#14550](https://github.com/manaflow-ai/cmux/pull/14550))
@@ -1155,33 +1163,33 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Dock is now enabled by default for new and existing users, and its former Beta Features toggle has been removed; hide or reorder it under Settings > Sidebar > Right Sidebar Tabs ([#15453](https://github.com/manaflow-ai/cmux/issues/15453), [#15456](https://github.com/manaflow-ai/cmux/pull/15456))
 - Each Settings toggle and picker row shows one fixed subtitle instead of text that changes with the selected value, and localized Settings titles and Feed, Dock, and Cloud Machines labels use corrected wording ([#14883](https://github.com/manaflow-ai/cmux/pull/14883)) -- thanks @agoodkind!
 - The Settings > Mobile pairing row says Open Pairing and no longer promises a Tailscale QR code, which pairing does not use ([#14817](https://github.com/manaflow-ai/cmux/pull/14817)) -- thanks @aliyansajid!
-- `cmux browser snapshot` names form fields by their `<label>` text, so plain HTML form inputs are no longer nameless ([#10231](https://github.com/manaflow-ai/cmux/pull/10231)) -- thanks @thingnoy!
+- `cmdr browser snapshot` names form fields by their `<label>` text, so plain HTML form inputs are no longer nameless ([#10231](https://github.com/manaflow-ai/cmux/pull/10231)) -- thanks @thingnoy!
 - `agent.resolve_delivery_target` socket responses echo the requested PID ([#11166](https://github.com/manaflow-ai/cmux/pull/11166)) -- thanks @danielraffel!
 - OMP integration reads `OMP_AGENT_DIR` before `PI_CODING_AGENT_DIR`, so OMP and Pi can use separate directories ([#11483](https://github.com/manaflow-ai/cmux/pull/11483)) -- thanks @STRML!
-- Persistent `cmux ssh` sessions run on cmux-tui, keeping reconnect, restore, splits, and tabs on the same remote session ([#12956](https://github.com/manaflow-ai/cmux/pull/12956))
+- Persistent `cmdr ssh` sessions run on cmdr-tui, keeping reconnect, restore, splits, and tabs on the same remote session ([#12956](https://github.com/manaflow-ai/cmux/pull/12956))
 - Settings shows one section at a time instead of one long scrolling page ([#12993](https://github.com/manaflow-ai/cmux/pull/12993)) -- thanks @agoodkind and @scarere for the reports!
 - Socket and RPC requests that spell a target as `surfaceId` or another camelCase alias are rejected with an error naming the snake_case key, instead of acting on the focused terminal ([#13214](https://github.com/manaflow-ai/cmux/pull/13214)) -- thanks @jtsternberg for the report!
 - The Settings sidebar groups its sections into categories such as General, Workspace, Sidebar & Dock, and Agents & Automation ([#13222](https://github.com/manaflow-ai/cmux/pull/13222))
-- `cmux --help` groups commands by task, and `cmux help <topic>` shows one group ([#13233](https://github.com/manaflow-ai/cmux/pull/13233))
+- `cmdr --help` groups commands by task, and `cmdr help <topic>` shows one group ([#13233](https://github.com/manaflow-ai/cmux/pull/13233))
 - Diff viewer window titles include the repository name, and the repo selector tooltip shows the repository's full path ([#13587](https://github.com/manaflow-ai/cmux/pull/13587)) -- thanks @xhqing for the report!
-- `cmux last-window` and the tmux `-` window target toggle between the two most recent workspaces, like Focus Last in the History menu, instead of walking further back ([#14760](https://github.com/manaflow-ai/cmux/pull/14760))
-- The first-launch welcome banner prints from shell startup instead of typing `cmux welcome`, so it no longer lands in your shell history ([#14809](https://github.com/manaflow-ai/cmux/pull/14809), [#14857](https://github.com/manaflow-ai/cmux/pull/14857))
-- `cmux welcome` points to the command palette and Settings > Keyboard Shortcuts (or `cmux shortcuts`) instead of listing fixed default shortcuts ([#14810](https://github.com/manaflow-ai/cmux/pull/14810))
-- `cmux set-buffer` stores text exactly as given (keeping leading spaces and trailing newlines) and reads from stdin when no text or `-` is passed ([#14836](https://github.com/manaflow-ai/cmux/pull/14836))
+- `cmdr last-window` and the tmux `-` window target toggle between the two most recent workspaces, like Focus Last in the History menu, instead of walking further back ([#14760](https://github.com/manaflow-ai/cmux/pull/14760))
+- The first-launch welcome banner prints from shell startup instead of typing `cmdr welcome`, so it no longer lands in your shell history ([#14809](https://github.com/manaflow-ai/cmux/pull/14809), [#14857](https://github.com/manaflow-ai/cmux/pull/14857))
+- `cmdr welcome` points to the command palette and Settings > Keyboard Shortcuts (or `cmdr shortcuts`) instead of listing fixed default shortcuts ([#14810](https://github.com/manaflow-ai/cmux/pull/14810))
+- `cmdr set-buffer` stores text exactly as given (keeping leading spaces and trailing newlines) and reads from stdin when no text or `-` is passed ([#14836](https://github.com/manaflow-ai/cmux/pull/14836))
 - Unfocused terminal panes redraw at about 30 FPS, so agents streaming into background panes cost less; scrolling an unfocused pane is also paced until it takes focus ([#14843](https://github.com/manaflow-ai/cmux/pull/14843))
 - Shortcut hint pills, titlebar controls and button hover highlights appear instantly and only fade out, the pane drop-zone overlay no longer slides between zones, and canvas focus moves pan only when the target pane is off screen ([#14984](https://github.com/manaflow-ai/cmux/pull/14984))
-- cmux Cloud (beta): Cmd-Y creates a new Cloud machine and Cmd-N creates a workspace on the selected Cloud machine; Cmd-Shift-Y stays New Cloud Workspace ([#12604](https://github.com/manaflow-ai/cmux/pull/12604))
-- cmux Cloud (beta): Cloud terminal creation failures show in a card centered in the failed terminal, with Retry and a right-click Copy Error ([#12609](https://github.com/manaflow-ai/cmux/pull/12609))
-- cmux Cloud (beta): Cloud machine pins appear immediately and are saved per account and team, Cloud tree rows are more compact, and workspace renames and deletes show right away ([#12743](https://github.com/manaflow-ai/cmux/pull/12743))
-- cmux Cloud (beta): New Machine in Cloud shows the new workspace and a pending machine row right away while the machine is created ([#12919](https://github.com/manaflow-ai/cmux/pull/12919))
-- cmux Cloud (beta): New Cloud terminals opened with Cmd-D or Cmd-T show `terminal` without a tab spinner ([#12979](https://github.com/manaflow-ai/cmux/pull/12979))
-- cmux Cloud (beta): Cloud workspace rows in the sidebar show the machine's friendly name once, and Show Branch + Directory in Sidebar and Hide All Sidebar Details hide Cloud badges and directories too ([#13082](https://github.com/manaflow-ai/cmux/pull/13082))
-- cmux Cloud (beta): In Cloud VMs, `cmux coderouter`, `cmux cr`, `coderouter` and `cr` all run the full CodeRouter CLI, including interactive `add` ([#13100](https://github.com/manaflow-ai/cmux/pull/13100))
-- cmux Cloud (beta): Creating a Cloud workspace shows the new workspace with a loading pane in both sidebars right away, instead of waiting for the remote terminal ([#13152](https://github.com/manaflow-ai/cmux/pull/13152), [#13155](https://github.com/manaflow-ai/cmux/pull/13155))
-- cmux Cloud (beta): New Cloud Workspace (⇧⌘Y) opens on the machine of your most recent Cloud workspace, or the first machine in the Cloud sidebar; the default machine star is removed ([#13193](https://github.com/manaflow-ai/cmux/pull/13193))
-- cmux Cloud (beta): Tab and Cloud sidebar agent icons follow the detected agent instead of guessing from the tab title, and new Cloud machines connect faster after creation ([#13299](https://github.com/manaflow-ai/cmux/pull/13299))
-- cmux Cloud (beta): New Cloud machines boot with their first terminal's shell already running, so the first prompt appears sooner ([#14125](https://github.com/manaflow-ai/cmux/pull/14125))
-- iOS (beta): The "No workspaces yet" screen offers Retry and Set Up cmux iOS actions ([#12926](https://github.com/manaflow-ai/cmux/pull/12926)) -- thanks @azooz2003-bit!
+- cmdr Cloud (beta): Cmd-Y creates a new Cloud machine and Cmd-N creates a workspace on the selected Cloud machine; Cmd-Shift-Y stays New Cloud Workspace ([#12604](https://github.com/manaflow-ai/cmux/pull/12604))
+- cmdr Cloud (beta): Cloud terminal creation failures show in a card centered in the failed terminal, with Retry and a right-click Copy Error ([#12609](https://github.com/manaflow-ai/cmux/pull/12609))
+- cmdr Cloud (beta): Cloud machine pins appear immediately and are saved per account and team, Cloud tree rows are more compact, and workspace renames and deletes show right away ([#12743](https://github.com/manaflow-ai/cmux/pull/12743))
+- cmdr Cloud (beta): New Machine in Cloud shows the new workspace and a pending machine row right away while the machine is created ([#12919](https://github.com/manaflow-ai/cmux/pull/12919))
+- cmdr Cloud (beta): New Cloud terminals opened with Cmd-D or Cmd-T show `terminal` without a tab spinner ([#12979](https://github.com/manaflow-ai/cmux/pull/12979))
+- cmdr Cloud (beta): Cloud workspace rows in the sidebar show the machine's friendly name once, and Show Branch + Directory in Sidebar and Hide All Sidebar Details hide Cloud badges and directories too ([#13082](https://github.com/manaflow-ai/cmux/pull/13082))
+- cmdr Cloud (beta): In Cloud VMs, `cmdr coderouter`, `cmdr cr`, `coderouter` and `cr` all run the full CodeRouter CLI, including interactive `add` ([#13100](https://github.com/manaflow-ai/cmux/pull/13100))
+- cmdr Cloud (beta): Creating a Cloud workspace shows the new workspace with a loading pane in both sidebars right away, instead of waiting for the remote terminal ([#13152](https://github.com/manaflow-ai/cmux/pull/13152), [#13155](https://github.com/manaflow-ai/cmux/pull/13155))
+- cmdr Cloud (beta): New Cloud Workspace (⇧⌘Y) opens on the machine of your most recent Cloud workspace, or the first machine in the Cloud sidebar; the default machine star is removed ([#13193](https://github.com/manaflow-ai/cmux/pull/13193))
+- cmdr Cloud (beta): Tab and Cloud sidebar agent icons follow the detected agent instead of guessing from the tab title, and new Cloud machines connect faster after creation ([#13299](https://github.com/manaflow-ai/cmux/pull/13299))
+- cmdr Cloud (beta): New Cloud machines boot with their first terminal's shell already running, so the first prompt appears sooner ([#14125](https://github.com/manaflow-ai/cmux/pull/14125))
+- iOS (beta): The "No workspaces yet" screen offers Retry and Set Up cmdr iOS actions ([#12926](https://github.com/manaflow-ai/cmux/pull/12926)) -- thanks @azooz2003-bit!
 - iOS (beta): Task Composer's Photo Library attachment accepts videos and other media, not just images ([#13441](https://github.com/manaflow-ai/cmux/pull/13441)) -- thanks @azooz2003-bit!
 - iOS (beta): The pairing onboarding page shows a Mac Settings screenshot pointing to the Enable iOS pairing row ([#13457](https://github.com/manaflow-ai/cmux/pull/13457)) -- thanks @azooz2003-bit!
 - iOS (beta): Retry on the empty computer picker keeps its button in place and shows progress in the Reconnecting status line, and See Docs opens in an in-app browser ([#13469](https://github.com/manaflow-ai/cmux/pull/13469)) -- thanks @azooz2003-bit!
@@ -1208,9 +1216,9 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Team members can reach shared Cloud VMs concurrently, keep surfaces from several teams open, and lose access promptly when removed from a team ([#14818](https://github.com/manaflow-ai/cmux/pull/14818), [#15869](https://github.com/manaflow-ai/cmux/pull/15869), [#16169](https://github.com/manaflow-ai/cmux/pull/16169))
 - JavaScript custom sidebars support `fixedSize` and reactive frame specifications ([#14845](https://github.com/manaflow-ai/cmux/pull/14845)) -- thanks @bquigley1!
 - Renaming edits inline or in the Command Palette instead of opening an alert ([#14986](https://github.com/manaflow-ai/cmux/pull/14986))
-- cmux honors macOS Differentiate Without Color, Increase Contrast, and Reduce Transparency preferences ([#14991](https://github.com/manaflow-ai/cmux/pull/14991))
+- cmdr honors macOS Differentiate Without Color, Increase Contrast, and Reduce Transparency preferences ([#14991](https://github.com/manaflow-ai/cmux/pull/14991))
 - Closing a window or tab asks for confirmation when work would be lost, and close controls stay usable in narrow tabs ([#15041](https://github.com/manaflow-ai/cmux/pull/15041), [#15613](https://github.com/manaflow-ai/cmux/pull/15613), [#15957](https://github.com/manaflow-ai/cmux/pull/15957))
-- `cmux ssh` opens faster, avoids typing lag, restores after relaunch, and opens splits in the focused remote location ([#15079](https://github.com/manaflow-ai/cmux/pull/15079))
+- `cmdr ssh` opens faster, avoids typing lag, restores after relaunch, and opens splits in the focused remote location ([#15079](https://github.com/manaflow-ai/cmux/pull/15079))
 - Browser Memory Saver preserves hidden page state, and browser state restores in the correct order ([#15154](https://github.com/manaflow-ai/cmux/pull/15154), [#16204](https://github.com/manaflow-ai/cmux/pull/16204))
 - Deleting a Cloud machine updates the sidebar immediately and reconciles with the server result ([#15190](https://github.com/manaflow-ai/cmux/pull/15190))
 - Terminal scrollbars use the macOS overlay style unless Show scroll bars is set to Always ([#15214](https://github.com/manaflow-ai/cmux/pull/15214))
@@ -1249,21 +1257,21 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Closing the last workspace no longer unfolds a collapsed sidebar group above it ([#10169](https://github.com/manaflow-ai/cmux/pull/10169)) -- thanks @AvoChang!
 - The focused pane border follows a zoomed terminal or browser pane instead of remaining at its pre-zoom split size, including when window chrome changes the overlay reference coordinates ([#14646](https://github.com/manaflow-ai/cmux/pull/14646)) -- thanks @classicluna!
 - Reopening an agent pane no longer tries to resume through the pane's shell (for example `bash --resume <id>`) when the captured launch command was the shell bootstrap ([#5848](https://github.com/manaflow-ai/cmux/pull/5848)) -- thanks @STRML!
-- Edits to a symlinked `~/.config/cmux/cmux.json` apply on reload instead of needing an app restart ([#8562](https://github.com/manaflow-ai/cmux/pull/8562)) -- thanks @lucidash!
-- `cmux ssh-tmux <host> --new-window` works in release builds instead of failing with `method_not_found` ([#8608](https://github.com/manaflow-ai/cmux/pull/8608)) -- thanks @thejiajun!
-- Agent hook commands no longer leave idle cmux app processes running when CLI forwarding loops back to the app binary ([#8788](https://github.com/manaflow-ai/cmux/pull/8788)) -- thanks @kunsanglee!
-- Signing in with a YubiKey or other hardware security key in the browser no longer crashes cmux when the key returns no user handle ([#9060](https://github.com/manaflow-ai/cmux/pull/9060)) -- thanks @marius-jacobs!
+- Edits to a symlinked `~/.config/cmdr/cmdr.json` apply on reload instead of needing an app restart ([#8562](https://github.com/manaflow-ai/cmux/pull/8562)) -- thanks @lucidash!
+- `cmdr ssh-tmux <host> --new-window` works in release builds instead of failing with `method_not_found` ([#8608](https://github.com/manaflow-ai/cmux/pull/8608)) -- thanks @thejiajun!
+- Agent hook commands no longer leave idle cmdr app processes running when CLI forwarding loops back to the app binary ([#8788](https://github.com/manaflow-ai/cmux/pull/8788)) -- thanks @kunsanglee!
+- Signing in with a YubiKey or other hardware security key in the browser no longer crashes cmdr when the key returns no user handle ([#9060](https://github.com/manaflow-ai/cmux/pull/9060)) -- thanks @marius-jacobs!
 - The Files pane shows files added or removed inside an expanded folder, keeping expanded folders and the selection ([#9589](https://github.com/manaflow-ai/cmux/pull/9589)) -- thanks @jiancui-research!
 - Remote PTY sessions report `TERM_PROGRAM=ghostty` and `COLORTERM=truecolor` instead of inheriting the remote host's terminal identity ([#9610](https://github.com/manaflow-ai/cmux/pull/9610)) -- thanks @hdimer!
-- cmux no longer crashes when a `cmux` command (for example from a shell rc file) arrives while the previous session is still restoring at launch ([#9627](https://github.com/manaflow-ai/cmux/pull/9627)) -- thanks @hdimer, and thanks @bondijois for the report!
+- cmdr no longer crashes when a `cmdr` command (for example from a shell rc file) arrives while the previous session is still restoring at launch ([#9627](https://github.com/manaflow-ai/cmux/pull/9627)) -- thanks @hdimer, and thanks @bondijois for the report!
 - Double-clicking the empty sidebar area runs your `ui.newWorkspace.action`, like the `+` button and File > New Workspace ([#10248](https://github.com/manaflow-ai/cmux/pull/10248)) -- thanks @smoreg, and thanks @CarlRodabaugh for the report!
 - A finished Claude subagent no longer marks the pane as needing input while the main agent is still working ([#10343](https://github.com/manaflow-ai/cmux/pull/10343)) -- thanks @smoreg, and thanks @Daniel-Brestoiu for the report!
 - Agent spinner titles keep animating in the tab without waking the sidebar and titlebar on every frame ([#10351](https://github.com/manaflow-ai/cmux/pull/10351)) -- thanks @STRML!
 - Shell prompts keep a block cursor instead of switching to a bar cursor after each command ([#10670](https://github.com/manaflow-ai/cmux/pull/10670)) -- thanks @sabinm677 for the report!
-- `cmux --json list-panes` and `list-pane-surfaces` include pane and surface UUIDs alongside refs, fixing oh-my-claudecode worker pane splits ([#10674](https://github.com/manaflow-ai/cmux/pull/10674)) -- thanks @basselalsayed for the report!
-- A terminal editor such as `nvim` set as the preferred editor no longer leaves hidden editor processes running; cmux opens the file with the system default app instead ([#10681](https://github.com/manaflow-ai/cmux/pull/10681)) -- thanks @josonchou for the report!
-- `cmux events` run from outside cmux shows a clear access-denied message instead of a JSON parse error ([#10712](https://github.com/manaflow-ai/cmux/pull/10712)) -- thanks @taiseii for the report!
-- Remote tmux (beta): `cmux ssh-tmux` mirrored splits keep pane titles set in tmux (for example with `select-pane -T`) instead of showing only the window name and index ([#10714](https://github.com/manaflow-ai/cmux/pull/10714))
+- `cmdr --json list-panes` and `list-pane-surfaces` include pane and surface UUIDs alongside refs, fixing oh-my-claudecode worker pane splits ([#10674](https://github.com/manaflow-ai/cmux/pull/10674)) -- thanks @basselalsayed for the report!
+- A terminal editor such as `nvim` set as the preferred editor no longer leaves hidden editor processes running; cmdr opens the file with the system default app instead ([#10681](https://github.com/manaflow-ai/cmux/pull/10681)) -- thanks @josonchou for the report!
+- `cmdr events` run from outside cmdr shows a clear access-denied message instead of a JSON parse error ([#10712](https://github.com/manaflow-ai/cmux/pull/10712)) -- thanks @taiseii for the report!
+- Remote tmux (beta): `cmdr ssh-tmux` mirrored splits keep pane titles set in tmux (for example with `select-pane -T`) instead of showing only the window name and index ([#10714](https://github.com/manaflow-ai/cmux/pull/10714))
 - The native resize cursor appears at the main window's edges instead of being covered by the terminal cursor ([#10835](https://github.com/manaflow-ai/cmux/pull/10835)) -- thanks @ctopherwilliams for the report!
 - The sidebar edge, tab bar underline, and pane borders are visible in light mode ([#10967](https://github.com/manaflow-ai/cmux/pull/10967)) -- thanks @lrytz!
 - Shell PR and git watchers exit when their pane closes even after macOS reuses the shell's PID, so they no longer pile up and spawn many `gh` processes ([#11035](https://github.com/manaflow-ai/cmux/pull/11035)) -- thanks @geonguk for the report!
@@ -1271,26 +1279,26 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - A failed file upload to a remote host shows a notification with the reason instead of only beeping ([#11476](https://github.com/manaflow-ai/cmux/pull/11476)) -- thanks @ejc3!
 - `terminal.uploadCommands` rules match on the ssh `HostName` for hosts reached through a ProxyCommand or jump host ([#11477](https://github.com/manaflow-ai/cmux/pull/11477)) -- thanks @ejc3!
 - Windows no longer end up off-screen or smaller than the display after display changes, and zoomed windows stay zoomed after a titlebar click ([#12053](https://github.com/manaflow-ai/cmux/pull/12053)) -- thanks @aparente for the report!
-- Ghostty's `split-divider-color` (including named colors like `orange`) sets the pane divider color, unless a cmux pane border color is set ([#12066](https://github.com/manaflow-ai/cmux/pull/12066)) -- thanks @wooters for the report!
-- Custom upload commands and notification hooks no longer stall until their own timeouts because of signals blocked in cmux ([#12383](https://github.com/manaflow-ai/cmux/pull/12383)) -- thanks @ejc3!
+- Ghostty's `split-divider-color` (including named colors like `orange`) sets the pane divider color, unless a cmdr pane border color is set ([#12066](https://github.com/manaflow-ai/cmux/pull/12066)) -- thanks @wooters for the report!
+- Custom upload commands and notification hooks no longer stall until their own timeouts because of signals blocked in cmdr ([#12383](https://github.com/manaflow-ai/cmux/pull/12383)) -- thanks @ejc3!
 - `goto_split` left and right move to the adjacent column in nested layouts instead of skipping to the far pane ([#12397](https://github.com/manaflow-ai/cmux/pull/12397)) -- thanks @brodynies, and thanks @geodimm for the report!
 - `goto_split` at the edge of the layout reports that focus did not move, matching Ghostty ([#12401](https://github.com/manaflow-ai/cmux/pull/12401)) -- thanks @brodynies, and thanks @geodimm for the report!
 - Trackpad scrolling and system-wide multi-finger gestures stay responsive with many workspaces open ([#12607](https://github.com/manaflow-ai/cmux/pull/12607))
-- cmux no longer crashes when a session snapshot reads text from a terminal that just closed ([#12623](https://github.com/manaflow-ai/cmux/pull/12623)) -- thanks @ejc3!
+- cmdr no longer crashes when a session snapshot reads text from a terminal that just closed ([#12623](https://github.com/manaflow-ai/cmux/pull/12623)) -- thanks @ejc3!
 - The Computer Use cursor follows pane divider drags instead of jumping to the end when released ([#12665](https://github.com/manaflow-ai/cmux/pull/12665))
 - Relay connections trust certificate authorities in the macOS System keychain (enterprise TLS), and Settings shows the certificate error when trust fails ([#12723](https://github.com/manaflow-ai/cmux/pull/12723))
-- Resizing or splitting terminals no longer hangs cmux in nested geometry updates ([#12725](https://github.com/manaflow-ai/cmux/pull/12725))
+- Resizing or splitting terminals no longer hangs cmdr in nested geometry updates ([#12725](https://github.com/manaflow-ai/cmux/pull/12725))
 - A cancelled or timed-out paste no longer lets a clipboard write run while the paste is still reading the clipboard ([#12727](https://github.com/manaflow-ai/cmux/pull/12727))
 - Workspace todos (beta): Checklist remove buttons show an X instead of a solid gray dot, and appear when a row is already under the pointer ([#12783](https://github.com/manaflow-ai/cmux/pull/12783)) -- thanks @azooz2003-bit!
 - Copy Mode scrolls scrollback with the wheel and Page Up/Page Down in programs that use mouse reporting or the alternate screen ([#12817](https://github.com/manaflow-ai/cmux/pull/12817))
-- Quitting cmux waits for Codex to exit, so restored Codex sessions no longer open read-only ([#12822](https://github.com/manaflow-ai/cmux/pull/12822))
+- Quitting cmdr waits for Codex to exit, so restored Codex sessions no longer open read-only ([#12822](https://github.com/manaflow-ai/cmux/pull/12822))
 - Korean filenames with decomposed Hangul render correctly with fonts like D2Coding instead of showing unrelated symbols ([#12826](https://github.com/manaflow-ai/cmux/pull/12826)) -- thanks @bigtruth for the report!
 - tmux-compatible commands such as `display-message -t` and Claude Code teammate `split-window` no longer fail with `rate_limited` ([#12832](https://github.com/manaflow-ai/cmux/pull/12832)) -- thanks @jonahscohen for the report!
 - Creating and closing many workspaces no longer grows sidebar memory, and browser discovery and file watching no longer block the main thread ([#12834](https://github.com/manaflow-ai/cmux/pull/12834))
 - Closing a tab in a zoomed pane keeps the pane zoomed when it has other tabs ([#12853](https://github.com/manaflow-ai/cmux/pull/12853)) -- thanks @kugesh-Rajasekaran!
 - Pi extensions that wake an idle agent show its running status and completion notification, including after Pi reloads ([#12861](https://github.com/manaflow-ai/cmux/pull/12861)) -- thanks @jayjanssen!
 - Minimal Mode sidebar and titlebar no longer break when an overlay appears ([#12929](https://github.com/manaflow-ai/cmux/pull/12929)) -- thanks @jaeyongjaykim for the report!
-- cmux no longer keeps the macOS `lsd` process at high CPU, even when cmux is not running ([#12990](https://github.com/manaflow-ai/cmux/pull/12990)) -- thanks @Bug-Proof for the report!
+- cmdr no longer keeps the macOS `lsd` process at high CPU, even when cmdr is not running ([#12990](https://github.com/manaflow-ai/cmux/pull/12990)) -- thanks @Bug-Proof for the report!
 - The Hermes gateway works when the venv Python is a symlink (uv or Homebrew installs) ([#12996](https://github.com/manaflow-ai/cmux/pull/12996)) -- thanks @tizerluo for the report!
 - Option dead keys (for example Option-E on a US layout) compose accented characters in the terminal ([#12997](https://github.com/manaflow-ai/cmux/pull/12997)) -- thanks @imTHAI for the report!
 - Reloading a page after a failed form submission resends the original request instead of turning it into a GET ([#13003](https://github.com/manaflow-ai/cmux/pull/13003))
@@ -1301,131 +1309,131 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - The Codex monitor helper no longer grows in memory as a long session's transcript updates ([#13057](https://github.com/manaflow-ai/cmux/pull/13057), [#13606](https://github.com/manaflow-ai/cmux/pull/13606)) -- thanks @napaholic for the report!
 - Plain-text paste into a terminal no longer takes over a second on a fresh clipboard ([#13110](https://github.com/manaflow-ai/cmux/pull/13110)) -- thanks @ChenYunerer and @stormjing for the reports!
 - SSH retry notices read correctly in every language, including immediate retries, and SSH connection sharing respects your OpenSSH config defaults ([#13190](https://github.com/manaflow-ai/cmux/pull/13190))
-- Changing a setting from Settings or `cmux-settings` keeps the comments, ordering and formatting in your cmux.json ([#13218](https://github.com/manaflow-ai/cmux/pull/13218))
+- Changing a setting from Settings or `cmdr-settings` keeps the comments, ordering and formatting in your cmdr.json ([#13218](https://github.com/manaflow-ai/cmux/pull/13218))
 - The Resume Commands menu no longer offers to override a Dock terminal whose resume command an agent manages ([#13219](https://github.com/manaflow-ai/cmux/pull/13219))
 - With several windows open, the sidebar's new workspace button creates the workspace in its own window ([#13228](https://github.com/manaflow-ai/cmux/pull/13228))
 - The control socket recovers when its socket file is deleted or replaced while starting up ([#13229](https://github.com/manaflow-ai/cmux/pull/13229))
-- `cmux --json ping`, `capabilities` and `list-workspaces` work again from an SSH or Mosh session through the relay ([#13237](https://github.com/manaflow-ai/cmux/pull/13237)) -- thanks @poof86 for the report!
-- `cmux-settings validate` in the bundled skill accepts every supported setting path, such as `sidebar.showPorts` ([#13250](https://github.com/manaflow-ai/cmux/pull/13250))
-- Grok hooks run again when cmux socket environment variables are not set ([#13271](https://github.com/manaflow-ai/cmux/pull/13271))
+- `cmdr --json ping`, `capabilities` and `list-workspaces` work again from an SSH or Mosh session through the relay ([#13237](https://github.com/manaflow-ai/cmux/pull/13237)) -- thanks @poof86 for the report!
+- `cmdr-settings validate` in the bundled skill accepts every supported setting path, such as `sidebar.showPorts` ([#13250](https://github.com/manaflow-ai/cmux/pull/13250))
+- Grok hooks run again when cmdr socket environment variables are not set ([#13271](https://github.com/manaflow-ai/cmux/pull/13271))
 - Browser automation commands no longer time out waiting for a page that already loaded after the web view is rebuilt or its content process restarts ([#13288](https://github.com/manaflow-ai/cmux/pull/13288))
-- cmux no longer crashes when a control socket connection closes while it is being read or written ([#13292](https://github.com/manaflow-ai/cmux/pull/13292)) -- thanks @attrip for the report!
-- Running `open` inside a cmux terminal with a multibyte argument, such as a Japanese filename, no longer crashes with a segmentation fault ([#13301](https://github.com/manaflow-ai/cmux/pull/13301)) -- thanks @aerosmooth!
+- cmdr no longer crashes when a control socket connection closes while it is being read or written ([#13292](https://github.com/manaflow-ai/cmux/pull/13292)) -- thanks @attrip for the report!
+- Running `open` inside a cmdr terminal with a multibyte argument, such as a Japanese filename, no longer crashes with a segmentation fault ([#13301](https://github.com/manaflow-ai/cmux/pull/13301)) -- thanks @aerosmooth!
 - Mouse clicks in browser panes work again, including after a Finder drag ends over the pane ([#13376](https://github.com/manaflow-ai/cmux/pull/13376))
 - Splitting a pane no longer briefly shows the source terminal's content under the new pane's tab bar ([#13404](https://github.com/manaflow-ai/cmux/pull/13404))
 - Local panes running a noninteractive `ssh -T` helper are no longer treated as remote SSH panes for image transfer ([#13509](https://github.com/manaflow-ai/cmux/pull/13509)) -- thanks @cameronsjo for the report!
-- A window resized by an accessibility tool or window manager no longer snaps back to its zoomed size when you switch back to cmux ([#13574](https://github.com/manaflow-ai/cmux/pull/13574)) -- thanks @artisticmedic for the report!
+- A window resized by an accessibility tool or window manager no longer snaps back to its zoomed size when you switch back to cmdr ([#13574](https://github.com/manaflow-ai/cmux/pull/13574)) -- thanks @artisticmedic for the report!
 - Backspace during Japanese IME conversion deletes only the requested character instead of the whole composition ([#13581](https://github.com/manaflow-ai/cmux/pull/13581)) -- thanks @ShotaNagafuchi for the report!
 - Exiting the last terminal with `exit` or Ctrl-D honors the quit confirmation setting, including "Don't warn again" ([#13583](https://github.com/manaflow-ai/cmux/pull/13583)) -- thanks @mykelscappin for the report!
 - After `/clear`, a Claude session shows as idle instead of running until you submit the next prompt ([#13586](https://github.com/manaflow-ai/cmux/pull/13586)) -- thanks @ddarbyson for the report!
-- Turning off the Claude Code integration setting also stops cmux from wrapping the `claude` command in new terminals ([#13590](https://github.com/manaflow-ai/cmux/pull/13590)) -- thanks @gorosun for the report!
+- Turning off the Claude Code integration setting also stops cmdr from wrapping the `claude` command in new terminals ([#13590](https://github.com/manaflow-ai/cmux/pull/13590)) -- thanks @gorosun for the report!
 - An empty Dock pane no longer breaks Claude Teams pane discovery through the tmux shim ([#13604](https://github.com/manaflow-ai/cmux/pull/13604)) -- thanks @Idan-Or for the report!
 - The tmux shim expands short format aliases such as `#S`, `#I`, `#P` and `#W`, in local and SSH sessions ([#13608](https://github.com/manaflow-ai/cmux/pull/13608)) -- thanks @hohoShin and @hongmono for the reports!
-- cmux no longer crashes on Intel Macs shortly after waking from sleep ([#13611](https://github.com/manaflow-ai/cmux/pull/13611))
+- cmdr no longer crashes on Intel Macs shortly after waking from sleep ([#13611](https://github.com/manaflow-ai/cmux/pull/13611))
 - A short ref such as `surface:7` saved before an app restart fails as unknown instead of targeting a different terminal ([#13633](https://github.com/manaflow-ai/cmux/pull/13633))
-- Codex hooks no longer create a stray `~/.cmuxterm` folder inside the project directory ([#13635](https://github.com/manaflow-ai/cmux/pull/13635)) -- thanks @bobguo for the report!
-- Moving the anchor workspace of a pinned sidebar group no longer crashes cmux ([#13688](https://github.com/manaflow-ai/cmux/pull/13688))
+- Codex hooks no longer create a stray `~/.cmdrterm` folder inside the project directory ([#13635](https://github.com/manaflow-ai/cmux/pull/13635)) -- thanks @bobguo for the report!
+- Moving the anchor workspace of a pinned sidebar group no longer crashes cmdr ([#13688](https://github.com/manaflow-ai/cmux/pull/13688))
 - `surface.resume.set` from the socket or CLI no longer hangs the socket behind an approval dialog; its reply includes `approval_required` ([#13704](https://github.com/manaflow-ai/cmux/pull/13704))
 - `workspace.prompt.submitted` events report the full prompt length in `message_length` instead of capping it at 240 ([#13728](https://github.com/manaflow-ai/cmux/pull/13728)) -- thanks @jtsternberg for the report!
-- Gatekeeper no longer asks to open "cmux Computer Use" again after each cmux update, Homebrew upgrade, or quarantined download ([#13819](https://github.com/manaflow-ai/cmux/pull/13819), [#13602](https://github.com/manaflow-ai/cmux/pull/13602)) -- thanks @ptntp for the report!
-- Claude Code subcommands run in a cmux terminal reach Claude unchanged instead of starting a session with the command as the prompt, including commands added in newer Claude releases ([#13826](https://github.com/manaflow-ai/cmux/pull/13826)) -- thanks @mtnjwr for the report!
+- Gatekeeper no longer asks to open "cmdr Computer Use" again after each cmdr update, Homebrew upgrade, or quarantined download ([#13819](https://github.com/manaflow-ai/cmux/pull/13819), [#13602](https://github.com/manaflow-ai/cmux/pull/13602)) -- thanks @ptntp for the report!
+- Claude Code subcommands run in a cmdr terminal reach Claude unchanged instead of starting a session with the command as the prompt, including commands added in newer Claude releases ([#13826](https://github.com/manaflow-ai/cmux/pull/13826)) -- thanks @mtnjwr for the report!
 - Workspace auto-naming with OMP generates titles again instead of failing on Pi-only flags ([#13840](https://github.com/manaflow-ai/cmux/pull/13840)) -- thanks @enterprisetrapper for the report!
-- `cmux reorder-workspace` with an unknown `--before`, `--after`, or `--workspace` ref fails with an error naming that ref, instead of "Specify exactly one target" or naming the wrong workspace ([#13843](https://github.com/manaflow-ai/cmux/pull/13843), [#13961](https://github.com/manaflow-ai/cmux/pull/13961), [#13964](https://github.com/manaflow-ai/cmux/pull/13964))
-- cmux no longer quits unrelated helper apps (such as Expo's) that register under cmux's bundle identifier ([#13845](https://github.com/manaflow-ai/cmux/pull/13845)) -- thanks @alechemy for the report!
-- `cmux events --reconnect` no longer exits with "Failed to configure socket receive timeout" when replaying a backlog of events ([#13888](https://github.com/manaflow-ai/cmux/pull/13888)) -- thanks @LuckVd, and thanks @sebikoux for the report!
+- `cmdr reorder-workspace` with an unknown `--before`, `--after`, or `--workspace` ref fails with an error naming that ref, instead of "Specify exactly one target" or naming the wrong workspace ([#13843](https://github.com/manaflow-ai/cmux/pull/13843), [#13961](https://github.com/manaflow-ai/cmux/pull/13961), [#13964](https://github.com/manaflow-ai/cmux/pull/13964))
+- cmdr no longer quits unrelated helper apps (such as Expo's) that register under cmdr's bundle identifier ([#13845](https://github.com/manaflow-ai/cmux/pull/13845)) -- thanks @alechemy for the report!
+- `cmdr events --reconnect` no longer exits with "Failed to configure socket receive timeout" when replaying a backlog of events ([#13888](https://github.com/manaflow-ai/cmux/pull/13888)) -- thanks @LuckVd, and thanks @sebikoux for the report!
 - Restoring a Codex session no longer types a `printf` notice into a shell that is not ready yet, and keeps the saved conversation when the ownership check times out ([#13891](https://github.com/manaflow-ai/cmux/pull/13891))
-- `CMUX_SSH_RECONNECT_LIMIT` values above 20 (up to 86400) are honored for SSH terminals, and an unusable value prints a warning naming the fallback ([#13959](https://github.com/manaflow-ai/cmux/pull/13959))
+- `CMDR_SSH_RECONNECT_LIMIT` values above 20 (up to 86400) are honored for SSH terminals, and an unusable value prints a warning naming the fallback ([#13959](https://github.com/manaflow-ai/cmux/pull/13959))
 - A terminal pane focused while its shell is still starting comes up focused instead of waiting for a keystroke or window switch ([#13968](https://github.com/manaflow-ai/cmux/pull/13968))
 - The Computer Use helper no longer shows a Finder alert every few seconds when it fails to launch in the background ([#14028](https://github.com/manaflow-ai/cmux/pull/14028)) -- thanks @azooz2003-bit!
-- Switching to a connected `cmux ssh` workspace no longer stalls on a redundant terminal refresh when its screen is already drawn ([#14044](https://github.com/manaflow-ai/cmux/pull/14044))
+- Switching to a connected `cmdr ssh` workspace no longer stalls on a redundant terminal refresh when its screen is already drawn ([#14044](https://github.com/manaflow-ai/cmux/pull/14044))
 - Changing a setting or resizing a pane no longer re-renders the whole window and sidebar, reducing lag ([#14058](https://github.com/manaflow-ai/cmux/pull/14058))
 - Terminals no longer flicker when a display is connected or disconnected ([#14116](https://github.com/manaflow-ai/cmux/pull/14116))
 - Cmd-V paste is fast again when copied text also carries HTML or RTF formatting ([#14121](https://github.com/manaflow-ai/cmux/pull/14121))
-- cmux no longer hangs in a layout loop when displays are reconfigured ([#14122](https://github.com/manaflow-ai/cmux/pull/14122))
+- cmdr no longer hangs in a layout loop when displays are reconfigured ([#14122](https://github.com/manaflow-ai/cmux/pull/14122))
 - Remote tmux (beta): Native tmux mirrors report the pane's real foreground and background colors, so apps that query terminal colors no longer see black on black ([#14175](https://github.com/manaflow-ai/cmux/pull/14175)) -- thanks @ArtixZ!
-- With Settings > App > Dock Badge on, the unread count shows on the Dock icon once you enable Badge application icon for cmux in System Settings > Notifications ([#14242](https://github.com/manaflow-ai/cmux/pull/14242)) -- thanks @sergeykaplich, and thanks @gilsiun and @tuzisang for the reports!
+- With Settings > App > Dock Badge on, the unread count shows on the Dock icon once you enable Badge application icon for cmdr in System Settings > Notifications ([#14242](https://github.com/manaflow-ai/cmux/pull/14242)) -- thanks @sergeykaplich, and thanks @gilsiun and @tuzisang for the reports!
 - A terminal no longer takes keyboard focus while it is hidden or zero-sized; focus is applied once it becomes visible ([#14276](https://github.com/manaflow-ai/cmux/pull/14276))
 - Clicking a custom sidebar tab that targets a surface in another workspace focuses it on the first click instead of the second ([#14284](https://github.com/manaflow-ai/cmux/pull/14284)) -- thanks @matheusslg for the report!
-- `cmux restore codex <session>` no longer fails when the Codex session database is briefly unreadable ([#14291](https://github.com/manaflow-ai/cmux/pull/14291))
+- `cmdr restore codex <session>` no longer fails when the Codex session database is briefly unreadable ([#14291](https://github.com/manaflow-ai/cmux/pull/14291))
 - Dragging a split or Dock divider no longer resizes terminals as if no drag were happening when another window handled the previous event ([#14355](https://github.com/manaflow-ai/cmux/pull/14355))
 - Updating the Computer Use helper from a read-only app location no longer fills the disk with repeated helper copies ([#14371](https://github.com/manaflow-ai/cmux/pull/14371)) -- thanks @levonk for the report!
-- A URL in a workspace description no longer crashes cmux when an accessibility client such as VoiceOver reads the sidebar ([#14382](https://github.com/manaflow-ai/cmux/pull/14382)) -- thanks @yann-lauwers for the report!
+- A URL in a workspace description no longer crashes cmdr when an accessibility client such as VoiceOver reads the sidebar ([#14382](https://github.com/manaflow-ai/cmux/pull/14382)) -- thanks @yann-lauwers for the report!
 - The "Hold Shift to open as split" hint no longer stays on screen after a file drag ends or its window loses focus ([#14384](https://github.com/manaflow-ai/cmux/pull/14384))
 - A deferred agent restore resumes once the old agent process exits instead of leaving a plain shell ([#14392](https://github.com/manaflow-ai/cmux/pull/14392))
-- Concurrent workspace-create requests from the iOS app can no longer crash cmux ([#14395](https://github.com/manaflow-ai/cmux/pull/14395))
+- Concurrent workspace-create requests from the iOS app can no longer crash cmdr ([#14395](https://github.com/manaflow-ai/cmux/pull/14395))
 - Claude sessions started through a routed launcher's proxy resume through that proxy again when a workspace is restored ([#14412](https://github.com/manaflow-ai/cmux/pull/14412)) -- thanks @danielraffel!
-- Installing cmux from the Homebrew tap no longer prints a deprecation warning about `depends_on macos` ([#14424](https://github.com/manaflow-ai/cmux/pull/14424)) -- thanks @jacula for the report!
-- `cmux ssh` sessions see your own `ZDOTDIR`, so zsh setups like zimfw and oh-my-zsh load your prompt and stop reinstalling modules on every connect ([#14441](https://github.com/manaflow-ai/cmux/pull/14441)) -- thanks @nguyenlc1993 for the report!
+- Installing cmdr from the Homebrew tap no longer prints a deprecation warning about `depends_on macos` ([#14424](https://github.com/manaflow-ai/cmux/pull/14424)) -- thanks @jacula for the report!
+- `cmdr ssh` sessions see your own `ZDOTDIR`, so zsh setups like zimfw and oh-my-zsh load your prompt and stop reinstalling modules on every connect ([#14441](https://github.com/manaflow-ai/cmux/pull/14441)) -- thanks @nguyenlc1993 for the report!
 - Pasting text that contains a few separate question marks, like two questions or two URLs with query strings, takes the fast plain-text path again ([#14442](https://github.com/manaflow-ai/cmux/pull/14442)) -- thanks @thehaffk for the report!
-- Ctrl-clicking a row in the Files sidebar no longer crashes cmux ([#14451](https://github.com/manaflow-ai/cmux/pull/14451)) -- thanks @atsukanrock for the report!
+- Ctrl-clicking a row in the Files sidebar no longer crashes cmdr ([#14451](https://github.com/manaflow-ai/cmux/pull/14451)) -- thanks @atsukanrock for the report!
 - Edit > Copy and Cmd+C work again on agent TUI panes like Claude Code and Codex when text is selected ([#14557](https://github.com/manaflow-ai/cmux/pull/14557))
 - Korean characters drawn from a fallback font no longer show extra spacing between them ([#14653](https://github.com/manaflow-ai/cmux/pull/14653)) -- thanks @itsinseong for the report!
 - The tmux compatibility shim accepts a whole command in one argument, so Claude Code agent teammate spawns no longer fail with "Could not determine current tmux pane/window" ([#14670](https://github.com/manaflow-ai/cmux/pull/14670)) -- thanks @Y72253 for the report!
 - `surface.read_text` and `read_screen` work on a terminal in a background workspace that has never been shown, instead of failing ([#14673](https://github.com/manaflow-ai/cmux/pull/14673)) -- thanks @EtanHey for the report!
-- `cmux close-surface` reports the ref of the surface it closed instead of a new, unknown ref ([#14698](https://github.com/manaflow-ai/cmux/pull/14698))
+- `cmdr close-surface` reports the ref of the surface it closed instead of a new, unknown ref ([#14698](https://github.com/manaflow-ai/cmux/pull/14698))
 - Closing a surface whose tab mapping was lost no longer closes a different tab; `surface.close` returns an error instead ([#14704](https://github.com/manaflow-ai/cmux/pull/14704))
-- `cmux close-surface` with a blank `--workspace` or `--window` fails with an error instead of closing the focused surface ([#14706](https://github.com/manaflow-ai/cmux/pull/14706))
+- `cmdr close-surface` with a blank `--workspace` or `--window` fails with an error instead of closing the focused surface ([#14706](https://github.com/manaflow-ai/cmux/pull/14706))
 - The Cancel button in close-tab, close-workspace and Dock split confirmation dialogs is translated in all supported languages ([#14780](https://github.com/manaflow-ai/cmux/pull/14780))
 - opencode notifications target the pane the agent runs in instead of falling back to the focused pane ([#14781](https://github.com/manaflow-ai/cmux/pull/14781))
 - Session autosave no longer hangs the app when a terminal renderer is stuck ([#14784](https://github.com/manaflow-ai/cmux/pull/14784))
-- A very deep chain of child processes no longer crashes cmux while it builds the process tree ([#14785](https://github.com/manaflow-ai/cmux/pull/14785))
-- Typing Japanese or other IME input at the end of the text box no longer crashes cmux ([#14786](https://github.com/manaflow-ai/cmux/pull/14786))
-- A deeply nested split layout no longer crashes cmux during session autosave ([#14787](https://github.com/manaflow-ai/cmux/pull/14787))
+- A very deep chain of child processes no longer crashes cmdr while it builds the process tree ([#14785](https://github.com/manaflow-ai/cmux/pull/14785))
+- Typing Japanese or other IME input at the end of the text box no longer crashes cmdr ([#14786](https://github.com/manaflow-ai/cmux/pull/14786))
+- A deeply nested split layout no longer crashes cmdr during session autosave ([#14787](https://github.com/manaflow-ai/cmux/pull/14787))
 - Restoring a session that holds only empty windows (for example after a power loss) no longer wedges WindowServer; those windows are dropped ([#14788](https://github.com/manaflow-ai/cmux/pull/14788))
-- The fork conversation option no longer drops out right after cmux checks a freshly installed or updated agent executable ([#14799](https://github.com/manaflow-ai/cmux/pull/14799))
-- `cmux hooks opencode install` no longer escapes `/` in `opencode.json`, so `{file:./AGENTS.md}` references keep loading, and a config it already broke is repaired on the next install ([#14805](https://github.com/manaflow-ai/cmux/pull/14805)) -- thanks @praxstack for the report!
-- With the native Claude Code install, cmux no longer leaks its injected `NODE_OPTIONS` to programs Claude starts, which could crash-loop sandboxed apps ([#14812](https://github.com/manaflow-ai/cmux/pull/14812)) -- thanks @aliyansajid, and thanks @kensenzhao for the report!
-- Node tools started from a long-running Claude session no longer fail with `MODULE_NOT_FOUND` after macOS purges the temp directory, locally and over `cmux ssh` ([#14814](https://github.com/manaflow-ai/cmux/pull/14814), [#14851](https://github.com/manaflow-ai/cmux/pull/14851)) -- thanks @dmsdc-ai for the report!
-- `automation.codexIntegration` in cmux.json turns Codex hooks on or off, and `cmux config validate` accepts several keys cmux already reads ([#14816](https://github.com/manaflow-ai/cmux/pull/14816))
-- Two quick restarts after a crash no longer wipe the saved layout; cmux keeps recent session snapshots and holds back a poorer early save ([#14824](https://github.com/manaflow-ai/cmux/pull/14824))
-- With several agent sessions running, cmux uses less idle CPU writing its event log ([#14828](https://github.com/manaflow-ai/cmux/pull/14828), [#14829](https://github.com/manaflow-ai/cmux/pull/14829))
+- The fork conversation option no longer drops out right after cmdr checks a freshly installed or updated agent executable ([#14799](https://github.com/manaflow-ai/cmux/pull/14799))
+- `cmdr hooks opencode install` no longer escapes `/` in `opencode.json`, so `{file:./AGENTS.md}` references keep loading, and a config it already broke is repaired on the next install ([#14805](https://github.com/manaflow-ai/cmux/pull/14805)) -- thanks @praxstack for the report!
+- With the native Claude Code install, cmdr no longer leaks its injected `NODE_OPTIONS` to programs Claude starts, which could crash-loop sandboxed apps ([#14812](https://github.com/manaflow-ai/cmux/pull/14812)) -- thanks @aliyansajid, and thanks @kensenzhao for the report!
+- Node tools started from a long-running Claude session no longer fail with `MODULE_NOT_FOUND` after macOS purges the temp directory, locally and over `cmdr ssh` ([#14814](https://github.com/manaflow-ai/cmux/pull/14814), [#14851](https://github.com/manaflow-ai/cmux/pull/14851)) -- thanks @dmsdc-ai for the report!
+- `automation.codexIntegration` in cmdr.json turns Codex hooks on or off, and `cmdr config validate` accepts several keys cmdr already reads ([#14816](https://github.com/manaflow-ai/cmux/pull/14816))
+- Two quick restarts after a crash no longer wipe the saved layout; cmdr keeps recent session snapshots and holds back a poorer early save ([#14824](https://github.com/manaflow-ai/cmux/pull/14824))
+- With several agent sessions running, cmdr uses less idle CPU writing its event log ([#14828](https://github.com/manaflow-ai/cmux/pull/14828), [#14829](https://github.com/manaflow-ai/cmux/pull/14829))
 - An open sidebar checklist popover no longer disappears when its workspace row is moved or redrawn ([#14830](https://github.com/manaflow-ai/cmux/pull/14830), [#14895](https://github.com/manaflow-ai/cmux/pull/14895))
-- Launching another cmux bundle with the same bundle id no longer force-quits the running cmux; it activates the running app instead ([#14831](https://github.com/manaflow-ai/cmux/pull/14831))
+- Launching another cmdr bundle with the same bundle id no longer force-quits the running cmdr; it activates the running app instead ([#14831](https://github.com/manaflow-ai/cmux/pull/14831))
 - Sidebar agent spinners animate at their own step rate and stop while hidden, so they no longer keep WindowServer busy at full display refresh ([#14832](https://github.com/manaflow-ai/cmux/pull/14832))
-- Shell prompts in cmux zsh, bash and fish no longer spawn tmux on every command when tmux is installed but no server is running ([#14833](https://github.com/manaflow-ai/cmux/pull/14833))
-- Codex launched through cmux starts faster, since the wrapper checks the Computer Use helper path with one process instead of dozens ([#14835](https://github.com/manaflow-ai/cmux/pull/14835))
+- Shell prompts in cmdr zsh, bash and fish no longer spawn tmux on every command when tmux is installed but no server is running ([#14833](https://github.com/manaflow-ai/cmux/pull/14833))
+- Codex launched through cmdr starts faster, since the wrapper checks the Computer Use helper path with one process instead of dozens ([#14835](https://github.com/manaflow-ai/cmux/pull/14835))
 - With the app set to Light and a dark terminal theme, a separate left sidebar draws dark text on its light background instead of white ([#14841](https://github.com/manaflow-ai/cmux/pull/14841)) -- thanks @stoptypingnow!
 - New terminals open faster: shell integration no longer spawns processes for disabled git and PR watching before and between prompts ([#14847](https://github.com/manaflow-ai/cmux/pull/14847))
 - The menu bar Global Search palette opens reliably, even when the menu bar is full or hidden or a previous close never finished ([#14881](https://github.com/manaflow-ai/cmux/pull/14881))
-- `cmux omo` resolves relative file references in your OpenCode config, such as `{file:./prompts/chief.md}`, without loading agents or commands twice ([#14935](https://github.com/manaflow-ai/cmux/pull/14935)) -- thanks @aliyansajid!
+- `cmdr omo` resolves relative file references in your OpenCode config, such as `{file:./prompts/chief.md}`, without loading agents or commands twice ([#14935](https://github.com/manaflow-ai/cmux/pull/14935)) -- thanks @aliyansajid!
 - Settings panes open at their top, section clicks no longer land partway down, and the App pane no longer grows after a search hit scrolls to it ([#14950](https://github.com/manaflow-ai/cmux/pull/14950))
 - Agent sessions keep their resume bindings across an update relaunch and other background saves, so they resume afterwards ([#14971](https://github.com/manaflow-ai/cmux/pull/14971))
 - The Files sidebar in SSH workspaces lists and opens files with non-ASCII names, such as Japanese or accented names, on Linux hosts ([#14978](https://github.com/manaflow-ai/cmux/pull/14978)) -- thanks @hiromasa-hayashi for the report!
-- Agent turns in repositories with huge untracked trees no longer make cmux hang, and `cmux diff --last-turn` stays bounded ([#14980](https://github.com/manaflow-ai/cmux/pull/14980)) -- thanks @Crosery for the report!
+- Agent turns in repositories with huge untracked trees no longer make cmdr hang, and `cmdr diff --last-turn` stays bounded ([#14980](https://github.com/manaflow-ai/cmux/pull/14980)) -- thanks @Crosery for the report!
 - Remote tmux (beta): Files dropped onto a remote tmux mirror pane upload to that pane instead of being rejected ([#14981](https://github.com/manaflow-ai/cmux/pull/14981)) -- thanks @jeremywhelchel for the report!
-- cmux Cloud (beta): Cloud VM loading and error panel text stays readable on a dark terminal theme under a light system appearance, and the reverse ([#7538](https://github.com/manaflow-ai/cmux/pull/7538))
-- cmux Cloud (beta): Opening a new Cloud machine no longer fails while its tunnel is starting, and dropping onto a Cloud terminal focuses its pane ([#12612](https://github.com/manaflow-ai/cmux/pull/12612))
-- cmux Cloud (beta): Cloud machine lists and stats no longer stall when a sign-in token refresh hangs, and a late refresh after sign-out no longer brings back old credentials ([#12628](https://github.com/manaflow-ai/cmux/pull/12628))
-- cmux Cloud (beta): A Cloud machine is no longer marked destroyed when the provider returns a temporary 502 error that mentions a missing VM ([#12634](https://github.com/manaflow-ai/cmux/pull/12634))
-- cmux Cloud (beta): Closing the last Cloud browser or Desktop view in a workspace no longer opens an unrelated terminal, and reopening it restores the split layout ([#12675](https://github.com/manaflow-ai/cmux/pull/12675))
-- cmux Cloud (beta): Cloud VM file watch uploads no longer fail with `Broken pipe` after sitting idle, and Cloud Diagnostics shows transfer failures with Copy Error ([#12759](https://github.com/manaflow-ai/cmux/pull/12759))
-- cmux Cloud (beta): Cancelling and reconnecting cmux Cloud VPN no longer fails, or shows Connected while private traffic goes nowhere ([#12886](https://github.com/manaflow-ai/cmux/pull/12886))
-- cmux Cloud (beta): Cloud terminals no longer garble and flicker after a pane resize when macOS shows legacy scroll bars ([#12903](https://github.com/manaflow-ai/cmux/pull/12903), [#12918](https://github.com/manaflow-ai/cmux/pull/12918))
-- cmux Cloud (beta): Cloud port and desktop previews stay open when their workspace refreshes, show the pane background instead of a white page while loading, and connect page WebSockets ([#12912](https://github.com/manaflow-ai/cmux/pull/12912))
-- cmux Cloud (beta): Cloud workspace rows update their directory after a remote `cd`, and the Cloud icon shows the machine's name ([#12978](https://github.com/manaflow-ai/cmux/pull/12978))
-- cmux Cloud (beta): Renaming a Cloud workspace shows the new name in the sidebar row, title bar, and Cloud tree ([#13002](https://github.com/manaflow-ai/cmux/pull/13002))
-- cmux Cloud (beta): Dismissing a Cloud notification also clears its dot in the Cloud tree ([#13004](https://github.com/manaflow-ai/cmux/pull/13004))
-- cmux Cloud (beta): The sidebar `+` menu's New Workspace creates a local workspace even when a Cloud workspace is selected ([#13020](https://github.com/manaflow-ai/cmux/pull/13020))
-- cmux Cloud (beta): Cloud machine headers in the Cloud sidebar use the same icon-to-name spacing as folder and terminal rows ([#13081](https://github.com/manaflow-ai/cmux/pull/13081))
-- cmux Cloud (beta): Using Cloud for the first time no longer triggers a macOS Local Network permission prompt, and the first Cloud terminal opens faster after sign-in ([#13085](https://github.com/manaflow-ai/cmux/pull/13085))
-- cmux Cloud (beta): Rapid splits or new terminals in a Cloud workspace no longer open some panes as local terminals ([#13098](https://github.com/manaflow-ai/cmux/pull/13098))
-- cmux Cloud (beta): Disabling Cloud, switching teams, or deleting a machine cancels terminal creates still waiting on that machine ([#13150](https://github.com/manaflow-ai/cmux/pull/13150))
-- cmux Cloud (beta): Cloud shows a retryable offline state when the network changes during the first machine list load, and overlapping Cloud reads no longer pile up ([#13151](https://github.com/manaflow-ai/cmux/pull/13151))
-- cmux Cloud (beta): cmux no longer crashes on macOS 14 during Cloud operations ([#13200](https://github.com/manaflow-ai/cmux/pull/13200))
-- cmux Cloud (beta): Cloud no longer briefly shows a new terminal in the wrong pane or blanks the desktop view while it connects, and stays responsive with many machines ([#13202](https://github.com/manaflow-ai/cmux/pull/13202))
-- cmux Cloud (beta): In a Cloud workspace, the Files and Find sidebar tools browse and search the workspace's VM instead of the local Mac ([#13302](https://github.com/manaflow-ai/cmux/pull/13302))
-- cmux Cloud (beta): Dragging a single-tab pane to a split edge in a Cloud workspace creates the new terminal on the Cloud machine instead of a local shell ([#13331](https://github.com/manaflow-ai/cmux/pull/13331))
-- cmux Cloud (beta): Cloud terminals no longer print repeated "No such file or directory" errors from ble.sh after the desktop session that created them closes ([#13351](https://github.com/manaflow-ai/cmux/pull/13351))
-- cmux Cloud (beta): In the Cloud sidebar, the unread dot sits on the left before the pin, icon, and title, and read rows no longer reserve space for it ([#13367](https://github.com/manaflow-ai/cmux/pull/13367))
-- cmux Cloud (beta): A Cloud tunnel that drops while still connecting fails right away instead of waiting out the full connect timeout ([#13433](https://github.com/manaflow-ai/cmux/pull/13433))
-- cmux Cloud (beta): Cloud sidebar icons no longer intermittently render blank on Intel Macs ([#13713](https://github.com/manaflow-ai/cmux/pull/13713))
-- cmux Cloud (beta): Opening a Cloud Desktop view from the Cloud sidebar goes to the workspace you clicked from and loads reliably, even if the selection changes while it opens ([#13897](https://github.com/manaflow-ai/cmux/pull/13897), [#13938](https://github.com/manaflow-ai/cmux/pull/13938))
-- cmux Cloud (beta): The delete, close, and add buttons on a Cloud sidebar machine row act instead of expanding or collapsing the row ([#13982](https://github.com/manaflow-ai/cmux/pull/13982))
-- cmux Cloud (beta): A restored Cloud terminal no longer shows stale or duplicated rows after a hidden pane is revealed at a different size ([#14090](https://github.com/manaflow-ai/cmux/pull/14090))
-- cmux Cloud (beta): Cloud terminal rows keep showing their last known working directory while the machine is refreshing or reconnecting ([#14293](https://github.com/manaflow-ai/cmux/pull/14293))
-- cmux Cloud (beta): A new Cloud machine's first workspace takes the remote workspace name instead of staying titled "Cloud VM" ([#14459](https://github.com/manaflow-ai/cmux/pull/14459))
-- cmux Cloud (beta): Renaming a Cloud workspace no longer fails with "Couldn't update the machine workspace" while its terminal is producing output ([#14512](https://github.com/manaflow-ai/cmux/pull/14512))
-- cmux Cloud (beta): Agent names such as Codex and OpenCode in the Machines Open Cloud Agent menu are no longer machine-translated ([#14922](https://github.com/manaflow-ai/cmux/pull/14922))
+- cmdr Cloud (beta): Cloud VM loading and error panel text stays readable on a dark terminal theme under a light system appearance, and the reverse ([#7538](https://github.com/manaflow-ai/cmux/pull/7538))
+- cmdr Cloud (beta): Opening a new Cloud machine no longer fails while its tunnel is starting, and dropping onto a Cloud terminal focuses its pane ([#12612](https://github.com/manaflow-ai/cmux/pull/12612))
+- cmdr Cloud (beta): Cloud machine lists and stats no longer stall when a sign-in token refresh hangs, and a late refresh after sign-out no longer brings back old credentials ([#12628](https://github.com/manaflow-ai/cmux/pull/12628))
+- cmdr Cloud (beta): A Cloud machine is no longer marked destroyed when the provider returns a temporary 502 error that mentions a missing VM ([#12634](https://github.com/manaflow-ai/cmux/pull/12634))
+- cmdr Cloud (beta): Closing the last Cloud browser or Desktop view in a workspace no longer opens an unrelated terminal, and reopening it restores the split layout ([#12675](https://github.com/manaflow-ai/cmux/pull/12675))
+- cmdr Cloud (beta): Cloud VM file watch uploads no longer fail with `Broken pipe` after sitting idle, and Cloud Diagnostics shows transfer failures with Copy Error ([#12759](https://github.com/manaflow-ai/cmux/pull/12759))
+- cmdr Cloud (beta): Cancelling and reconnecting cmdr Cloud VPN no longer fails, or shows Connected while private traffic goes nowhere ([#12886](https://github.com/manaflow-ai/cmux/pull/12886))
+- cmdr Cloud (beta): Cloud terminals no longer garble and flicker after a pane resize when macOS shows legacy scroll bars ([#12903](https://github.com/manaflow-ai/cmux/pull/12903), [#12918](https://github.com/manaflow-ai/cmux/pull/12918))
+- cmdr Cloud (beta): Cloud port and desktop previews stay open when their workspace refreshes, show the pane background instead of a white page while loading, and connect page WebSockets ([#12912](https://github.com/manaflow-ai/cmux/pull/12912))
+- cmdr Cloud (beta): Cloud workspace rows update their directory after a remote `cd`, and the Cloud icon shows the machine's name ([#12978](https://github.com/manaflow-ai/cmux/pull/12978))
+- cmdr Cloud (beta): Renaming a Cloud workspace shows the new name in the sidebar row, title bar, and Cloud tree ([#13002](https://github.com/manaflow-ai/cmux/pull/13002))
+- cmdr Cloud (beta): Dismissing a Cloud notification also clears its dot in the Cloud tree ([#13004](https://github.com/manaflow-ai/cmux/pull/13004))
+- cmdr Cloud (beta): The sidebar `+` menu's New Workspace creates a local workspace even when a Cloud workspace is selected ([#13020](https://github.com/manaflow-ai/cmux/pull/13020))
+- cmdr Cloud (beta): Cloud machine headers in the Cloud sidebar use the same icon-to-name spacing as folder and terminal rows ([#13081](https://github.com/manaflow-ai/cmux/pull/13081))
+- cmdr Cloud (beta): Using Cloud for the first time no longer triggers a macOS Local Network permission prompt, and the first Cloud terminal opens faster after sign-in ([#13085](https://github.com/manaflow-ai/cmux/pull/13085))
+- cmdr Cloud (beta): Rapid splits or new terminals in a Cloud workspace no longer open some panes as local terminals ([#13098](https://github.com/manaflow-ai/cmux/pull/13098))
+- cmdr Cloud (beta): Disabling Cloud, switching teams, or deleting a machine cancels terminal creates still waiting on that machine ([#13150](https://github.com/manaflow-ai/cmux/pull/13150))
+- cmdr Cloud (beta): Cloud shows a retryable offline state when the network changes during the first machine list load, and overlapping Cloud reads no longer pile up ([#13151](https://github.com/manaflow-ai/cmux/pull/13151))
+- cmdr Cloud (beta): cmdr no longer crashes on macOS 14 during Cloud operations ([#13200](https://github.com/manaflow-ai/cmux/pull/13200))
+- cmdr Cloud (beta): Cloud no longer briefly shows a new terminal in the wrong pane or blanks the desktop view while it connects, and stays responsive with many machines ([#13202](https://github.com/manaflow-ai/cmux/pull/13202))
+- cmdr Cloud (beta): In a Cloud workspace, the Files and Find sidebar tools browse and search the workspace's VM instead of the local Mac ([#13302](https://github.com/manaflow-ai/cmux/pull/13302))
+- cmdr Cloud (beta): Dragging a single-tab pane to a split edge in a Cloud workspace creates the new terminal on the Cloud machine instead of a local shell ([#13331](https://github.com/manaflow-ai/cmux/pull/13331))
+- cmdr Cloud (beta): Cloud terminals no longer print repeated "No such file or directory" errors from ble.sh after the desktop session that created them closes ([#13351](https://github.com/manaflow-ai/cmux/pull/13351))
+- cmdr Cloud (beta): In the Cloud sidebar, the unread dot sits on the left before the pin, icon, and title, and read rows no longer reserve space for it ([#13367](https://github.com/manaflow-ai/cmux/pull/13367))
+- cmdr Cloud (beta): A Cloud tunnel that drops while still connecting fails right away instead of waiting out the full connect timeout ([#13433](https://github.com/manaflow-ai/cmux/pull/13433))
+- cmdr Cloud (beta): Cloud sidebar icons no longer intermittently render blank on Intel Macs ([#13713](https://github.com/manaflow-ai/cmux/pull/13713))
+- cmdr Cloud (beta): Opening a Cloud Desktop view from the Cloud sidebar goes to the workspace you clicked from and loads reliably, even if the selection changes while it opens ([#13897](https://github.com/manaflow-ai/cmux/pull/13897), [#13938](https://github.com/manaflow-ai/cmux/pull/13938))
+- cmdr Cloud (beta): The delete, close, and add buttons on a Cloud sidebar machine row act instead of expanding or collapsing the row ([#13982](https://github.com/manaflow-ai/cmux/pull/13982))
+- cmdr Cloud (beta): A restored Cloud terminal no longer shows stale or duplicated rows after a hidden pane is revealed at a different size ([#14090](https://github.com/manaflow-ai/cmux/pull/14090))
+- cmdr Cloud (beta): Cloud terminal rows keep showing their last known working directory while the machine is refreshing or reconnecting ([#14293](https://github.com/manaflow-ai/cmux/pull/14293))
+- cmdr Cloud (beta): A new Cloud machine's first workspace takes the remote workspace name instead of staying titled "Cloud VM" ([#14459](https://github.com/manaflow-ai/cmux/pull/14459))
+- cmdr Cloud (beta): Renaming a Cloud workspace no longer fails with "Couldn't update the machine workspace" while its terminal is producing output ([#14512](https://github.com/manaflow-ai/cmux/pull/14512))
+- cmdr Cloud (beta): Agent names such as Codex and OpenCode in the Machines Open Cloud Agent menu are no longer machine-translated ([#14922](https://github.com/manaflow-ai/cmux/pull/14922))
 - iOS (beta): Signing out stops push notifications, including ones already being delivered ([#12924](https://github.com/manaflow-ai/cmux/pull/12924)) -- thanks @azooz2003-bit!
 - iOS (beta): Active terminal accessory buttons are legible in Dark and Light Mode ([#12995](https://github.com/manaflow-ai/cmux/pull/12995))
 - iOS (beta): The workspace list no longer stays clipped at the keyboard's top edge after you return from a terminal or task composer ([#13318](https://github.com/manaflow-ai/cmux/pull/13318)) -- thanks @azooz2003-bit!
@@ -1468,7 +1476,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Cloud mirror tabs honor the requested insertion index ([#13998](https://github.com/manaflow-ai/cmux/pull/13998))
 - Cloud stops redialing a refused address family and skips connection preparation while signed out ([#14059](https://github.com/manaflow-ai/cmux/pull/14059))
 - Restored agents lose their tab marks when they exit back to the shell ([#14062](https://github.com/manaflow-ai/cmux/pull/14062))
-- Legacy SSH configurations and file-preview restores preserve their original session ownership instead of being treated as new cmux-tui sessions ([#14119](https://github.com/manaflow-ai/cmux/pull/14119), [#14216](https://github.com/manaflow-ai/cmux/pull/14216))
+- Legacy SSH configurations and file-preview restores preserve their original session ownership instead of being treated as new cmdr-tui sessions ([#14119](https://github.com/manaflow-ai/cmux/pull/14119), [#14216](https://github.com/manaflow-ai/cmux/pull/14216))
 - Nushell exposes the Claude integration wrapper when its toggle is enabled ([#14263](https://github.com/manaflow-ai/cmux/pull/14263))
 - A Pi feed with an unresolved explicit workspace fails instead of leaking another workspace's events ([#14277](https://github.com/manaflow-ai/cmux/pull/14277))
 - Codex and organization discovery in Cloud VMs accept signed VM authorization without database type errors or falling into the browser login path ([#14286](https://github.com/manaflow-ai/cmux/pull/14286), [#14328](https://github.com/manaflow-ai/cmux/pull/14328))
@@ -1506,7 +1514,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Model-account requests wait for an in-progress credential refresh instead of racing it ([#15087](https://github.com/manaflow-ai/cmux/pull/15087))
 - `read_text` reports an unavailable terminal with its reason and how to wake it ([#15101](https://github.com/manaflow-ai/cmux/pull/15101), [#15159](https://github.com/manaflow-ai/cmux/pull/15159))
 - Codex team watchers and auto-naming keep socket passwords and provider credentials out of process arguments ([#15140](https://github.com/manaflow-ai/cmux/pull/15140), [#16201](https://github.com/manaflow-ai/cmux/pull/16201), [#16233](https://github.com/manaflow-ai/cmux/pull/16233))
-- Ghostty's config error card ignores cmux-owned keys, and restored scrollback ends on a new line ([#15152](https://github.com/manaflow-ai/cmux/pull/15152))
+- Ghostty's config error card ignores cmdr-owned keys, and restored scrollback ends on a new line ([#15152](https://github.com/manaflow-ai/cmux/pull/15152))
 - Deciding a Claude permission in the terminal clears the stale Needs input badge ([#15170](https://github.com/manaflow-ai/cmux/pull/15170))
 - Late tool results and delayed reminders do not make a finished Claude turn appear Running again ([#15173](https://github.com/manaflow-ai/cmux/pull/15173), [#16257](https://github.com/manaflow-ai/cmux/pull/16257))
 - New and active Cloud workspaces are revealed and selected in the sidebar ([#15186](https://github.com/manaflow-ai/cmux/pull/15186), [#16370](https://github.com/manaflow-ai/cmux/pull/16370))
@@ -1515,11 +1523,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Predictive echo applies only to remote terminals, withdraws on pasted or sent input, and preserves terminal control replies ([#15211](https://github.com/manaflow-ai/cmux/pull/15211), [#15848](https://github.com/manaflow-ai/cmux/pull/15848), [#15849](https://github.com/manaflow-ai/cmux/pull/15849))
 - Bash preserves `$?` for later `PROMPT_COMMAND` hooks ([#15255](https://github.com/manaflow-ai/cmux/pull/15255)) -- thanks @tk1475!
 - When panes share an agent key, the sidebar shows the most urgent pane's status ([#15260](https://github.com/manaflow-ai/cmux/pull/15260))
-- `cmux terminal screen wait` exits with status 1 on timeout ([#15282](https://github.com/manaflow-ai/cmux/pull/15282))
+- `cmdr terminal screen wait` exits with status 1 on timeout ([#15282](https://github.com/manaflow-ai/cmux/pull/15282))
 - Cloud graphs recover from missing cursors, equal-cursor conflicts, and overlapping forced refreshes instead of freezing ([#15283](https://github.com/manaflow-ai/cmux/pull/15283), [#15328](https://github.com/manaflow-ai/cmux/pull/15328), [#15830](https://github.com/manaflow-ai/cmux/pull/15830))
 - Explicit SSH control options reach an existing idle carrier ([#15285](https://github.com/manaflow-ai/cmux/pull/15285))
 - Cloud prompt names keep a machine's chosen name instead of changing to its slug ([#15288](https://github.com/manaflow-ai/cmux/pull/15288))
-- `cmux send` refuses to overwrite an agent prompt draft or send through an open dialog ([#15302](https://github.com/manaflow-ai/cmux/pull/15302))
+- `cmdr send` refuses to overwrite an agent prompt draft or send through an open dialog ([#15302](https://github.com/manaflow-ai/cmux/pull/15302))
 - Cloud machine accessibility and rename prompts use readable machine labels, preserving row identity at narrow widths ([#15326](https://github.com/manaflow-ai/cmux/pull/15326), [#16202](https://github.com/manaflow-ai/cmux/pull/16202), [#16287](https://github.com/manaflow-ai/cmux/pull/16287))
 - SSH exit prompts no longer block draining terminal output ([#15337](https://github.com/manaflow-ai/cmux/pull/15337))
 - A failed Cloud owner-network lookup rolls back the machine creation ([#15358](https://github.com/manaflow-ai/cmux/pull/15358))
@@ -1534,14 +1542,14 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - The Codex transcript monitor starts watching before its initial read so it cannot miss a completion ([#15913](https://github.com/manaflow-ai/cmux/pull/15913))
 - Codex TUI approval prompts appear as Needs input ([#15926](https://github.com/manaflow-ai/cmux/pull/15926))
 - `send-key` Ctrl-letter input works with the Kitty keyboard protocol ([#15928](https://github.com/manaflow-ai/cmux/pull/15928))
-- Paused Cloud machines stay asleep while cmux is open ([#15934](https://github.com/manaflow-ai/cmux/pull/15934))
+- Paused Cloud machines stay asleep while cmdr is open ([#15934](https://github.com/manaflow-ai/cmux/pull/15934))
 - Lost or malformed machine-create replies preserve idempotency instead of creating duplicate VMs ([#15946](https://github.com/manaflow-ai/cmux/pull/15946), [#16240](https://github.com/manaflow-ai/cmux/pull/16240))
 - Codex auto-naming preserves messages containing HTML-like text ([#15984](https://github.com/manaflow-ai/cmux/pull/15984)) -- thanks @soyeladice-svg!
 - Idle Cloud row clicks remain available ([#15996](https://github.com/manaflow-ai/cmux/pull/15996))
-- Stripping the cmux Node preload preserves quoted `NODE_OPTIONS` values ([#16031](https://github.com/manaflow-ai/cmux/pull/16031))
+- Stripping the cmdr Node preload preserves quoted `NODE_OPTIONS` values ([#16031](https://github.com/manaflow-ai/cmux/pull/16031))
 - Cloud link failures retain the last relevant stderr lines while keeping diagnostics isolated to their link ([#16057](https://github.com/manaflow-ai/cmux/pull/16057), [#16303](https://github.com/manaflow-ai/cmux/pull/16303))
 - New Cloud devbox images include the terminal replay fix for blank cells ([#16072](https://github.com/manaflow-ai/cmux/pull/16072))
-- `cmux vm push` retries transient watch failures ([#16130](https://github.com/manaflow-ai/cmux/pull/16130))
+- `cmdr vm push` retries transient watch failures ([#16130](https://github.com/manaflow-ai/cmux/pull/16130))
 - Cloud port publishing refuses the VM daemon's private control port ([#16144](https://github.com/manaflow-ai/cmux/pull/16144))
 - OpenCode requests retain the provider address they started with ([#16165](https://github.com/manaflow-ai/cmux/pull/16165))
 - Session restore ignores duplicate panel IDs instead of failing the restore ([#16182](https://github.com/manaflow-ai/cmux/pull/16182))
@@ -1699,12 +1707,12 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - The persistent "Terminal is not rendering" banner no longer covers terminal panes; render-health recovery, logs, and socket fields are unchanged ([#12738](https://github.com/manaflow-ai/cmux/pull/12738)).
 
 ### Fixed
-- SSH workspaces connect again in released builds: the app ships a checksum-verified `cmuxd-remote` for macOS and Linux, and the release pipeline rejects a build whose daemon manifest and assets disagree ([#12720](https://github.com/manaflow-ai/cmux/pull/12720)) -- thanks @john-agi for the report!
+- SSH workspaces connect again in released builds: the app ships a checksum-verified `cmdrd-remote` for macOS and Linux, and the release pipeline rejects a build whose daemon manifest and assets disagree ([#12720](https://github.com/manaflow-ai/cmux/pull/12720)) -- thanks @john-agi for the report!
 - An SSH terminal no longer sits at `Last login` forever when its remote session cannot become ready: the session parks within 60 seconds, the pane and sidebar show the same actionable error, and Reconnect works afterwards ([#12851](https://github.com/manaflow-ai/cmux/pull/12851)).
 - SSH terminals stay in raw input mode across attach and reconnect instead of falling back to echoing, line-buffered input, and a remote daemon whose version does not match the app is rejected before it touches the terminal ([#12726](https://github.com/manaflow-ai/cmux/pull/12726)).
 - Splits and new terminals in an SSH workspace open in the focused pane's remote directory instead of the remote home directory ([#12054](https://github.com/manaflow-ai/cmux/pull/12054)) -- thanks @zhiyuanzhai for the report!
-- Agents resumed with `cmux restore` or `cmux fork` receive terminal resizes again, so their layout no longer garbles after a restore or pane resize ([#12796](https://github.com/manaflow-ai/cmux/pull/12796)) -- thanks @rizkidarmawan21 for the report!
-- Images dropped or pasted into a terminal stay on disk until cmux quits so Claude Code and Codex can read them, and a copied image that also carries a source URL pastes as an image ([#12752](https://github.com/manaflow-ai/cmux/pull/12752)) -- thanks @mgayaud-meridian for the report!
+- Agents resumed with `cmdr restore` or `cmdr fork` receive terminal resizes again, so their layout no longer garbles after a restore or pane resize ([#12796](https://github.com/manaflow-ai/cmux/pull/12796)) -- thanks @rizkidarmawan21 for the report!
+- Images dropped or pasted into a terminal stay on disk until cmdr quits so Claude Code and Codex can read them, and a copied image that also carries a source URL pastes as an image ([#12752](https://github.com/manaflow-ai/cmux/pull/12752)) -- thanks @mgayaud-meridian for the report!
 - With System appearance, a terminal no longer reloads its dark theme after macOS switches to light ([#12811](https://github.com/manaflow-ai/cmux/pull/12811)), and Light applies the light palette when the Ghostty config sets only non-color options such as a font, keybinding, or opacity ([#12812](https://github.com/manaflow-ai/cmux/pull/12812)).
 
 ### Thanks to 5 contributors!
@@ -1740,33 +1748,33 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.64.23] - 2026-09-14
 
 ### Added
-- Vault: recency-first All Sessions view with day sections and filters, session search with `agent:`, `repo:`, `ws:`, `before:`, and `after:` operators, and checkpoints with fork-from-checkpoint for Claude Code, Codex, Pi, and Grok, plus `cmux vault sessions|search|checkpoints|checkpoint|fork` and `cmux fork <kind> <checkpoint>` ([#10215](https://github.com/manaflow-ai/cmux/pull/10215), [#11324](https://github.com/manaflow-ai/cmux/pull/11324)); session status dots and a native search field shared with Find ([#11915](https://github.com/manaflow-ai/cmux/pull/11915), [#12146](https://github.com/manaflow-ai/cmux/pull/12146), [#12036](https://github.com/manaflow-ai/cmux/pull/12036), [#12109](https://github.com/manaflow-ai/cmux/pull/12109))
-- Reply to agent notifications inline from the macOS banner: typed replies on turn-complete and idle notifications, one button per option on AskUserQuestion banners, and Revise… on exit-plan banners; `cmux notify --reply` marks a notification replyable ([#8670](https://github.com/manaflow-ai/cmux/pull/8670), [#10511](https://github.com/manaflow-ai/cmux/pull/10511)) -- thanks @azooz2003-bit!
-- cmux is now fully localized in German, French, Spanish, Arabic, Korean, and Simplified and Traditional Chinese alongside English and Japanese ([#12169](https://github.com/manaflow-ai/cmux/pull/12169), [#12171](https://github.com/manaflow-ai/cmux/pull/12171)) -- thanks @mengyang0007-dev for the Simplified Chinese translations! -- and 95 Japanese strings that sat outside the catalog now apply ([#12100](https://github.com/manaflow-ai/cmux/pull/12100))
+- Vault: recency-first All Sessions view with day sections and filters, session search with `agent:`, `repo:`, `ws:`, `before:`, and `after:` operators, and checkpoints with fork-from-checkpoint for Claude Code, Codex, Pi, and Grok, plus `cmdr vault sessions|search|checkpoints|checkpoint|fork` and `cmdr fork <kind> <checkpoint>` ([#10215](https://github.com/manaflow-ai/cmux/pull/10215), [#11324](https://github.com/manaflow-ai/cmux/pull/11324)); session status dots and a native search field shared with Find ([#11915](https://github.com/manaflow-ai/cmux/pull/11915), [#12146](https://github.com/manaflow-ai/cmux/pull/12146), [#12036](https://github.com/manaflow-ai/cmux/pull/12036), [#12109](https://github.com/manaflow-ai/cmux/pull/12109))
+- Reply to agent notifications inline from the macOS banner: typed replies on turn-complete and idle notifications, one button per option on AskUserQuestion banners, and Revise… on exit-plan banners; `cmdr notify --reply` marks a notification replyable ([#8670](https://github.com/manaflow-ai/cmux/pull/8670), [#10511](https://github.com/manaflow-ai/cmux/pull/10511)) -- thanks @azooz2003-bit!
+- cmdr is now fully localized in German, French, Spanish, Arabic, Korean, and Simplified and Traditional Chinese alongside English and Japanese ([#12169](https://github.com/manaflow-ai/cmux/pull/12169), [#12171](https://github.com/manaflow-ai/cmux/pull/12171)) -- thanks @mengyang0007-dev for the Simplified Chinese translations! -- and 95 Japanese strings that sat outside the catalog now apply ([#12100](https://github.com/manaflow-ai/cmux/pull/12100))
 - First-class Amp support with auto-resume, completion notifications, Vault history, and a managed `amp` shim ([#9803](https://github.com/manaflow-ai/cmux/pull/9803), [#12150](https://github.com/manaflow-ai/cmux/pull/12150), [#12166](https://github.com/manaflow-ai/cmux/pull/12166)); first-class Hermes Agent restore and notifications ([#9540](https://github.com/manaflow-ai/cmux/pull/9540)); Antigravity (`agy`) sessions restore and auto-resume ([#12151](https://github.com/manaflow-ai/cmux/pull/12151))
 - Nushell support: shell integration, wrapper shim routing, and nushell-safe resume commands ([#8104](https://github.com/manaflow-ai/cmux/pull/8104)) -- thanks @RemiKalbe!
-- Automations: a rule engine in `~/.cmuxterm/automations.json` with notify, RPC, run, and webhook actions, rate limits, dry-run matching, and `cmux automation list|show|test|enable|disable|logs|reload` ([#10654](https://github.com/manaflow-ai/cmux/pull/10654))
+- Automations: a rule engine in `~/.cmdrterm/automations.json` with notify, RPC, run, and webhook actions, rate limits, dry-run matching, and `cmdr automation list|show|test|enable|disable|logs|reload` ([#10654](https://github.com/manaflow-ai/cmux/pull/10654))
 - `notifications.hooks` receive agent-event context (agent, category, subagent), so a hook can silence subagent completions or route events to a custom notifier ([#10212](https://github.com/manaflow-ai/cmux/pull/10212)); per-agent and per-alert notification sound overrides with custom sound files, in Settings and as `notifications.soundOverrides` ([#10157](https://github.com/manaflow-ai/cmux/pull/10157))
 - Notifications open as a pane tab that matches the Ghostty background ([#9721](https://github.com/manaflow-ai/cmux/pull/9721), [`5223a46`](https://github.com/manaflow-ai/cmux/commit/5223a468b7bcd9e55393054b4b2bbe504bbaf329)) -- thanks @azooz2003-bit! -- with Copy in row context menus ([#11677](https://github.com/manaflow-ai/cmux/pull/11677)) and rebindable Dismiss All and Mark All Read actions ([#10337](https://github.com/manaflow-ai/cmux/pull/10337))
-- Keep Mac Awake from the cmux menu and the menu bar item, and per computer from the iPhone ([#7564](https://github.com/manaflow-ai/cmux/pull/7564), [#11092](https://github.com/manaflow-ai/cmux/pull/11092), [#11334](https://github.com/manaflow-ai/cmux/pull/11334)) -- thanks @azooz2003-bit!
+- Keep Mac Awake from the cmdr menu and the menu bar item, and per computer from the iPhone ([#7564](https://github.com/manaflow-ai/cmux/pull/7564), [#11092](https://github.com/manaflow-ai/cmux/pull/11092), [#11334](https://github.com/manaflow-ai/cmux/pull/11334)) -- thanks @azooz2003-bit!
 - Resize the focused pane from the keyboard with Ctrl+Shift+H/J/K/L, rebindable and also in the View menu and command palette, with an `app.paneResizeStepPixels` step setting ([#4025](https://github.com/manaflow-ai/cmux/pull/4025)) -- thanks @SerkanSipahi for the report!
-- Next/Previous Workspace in Group actions, bindable in Settings and `cmux.json` ([#9352](https://github.com/manaflow-ai/cmux/pull/9352)) -- thanks @zelig81 for the report! -- and Cmd+Shift+R renames the focused workspace group ([#9428](https://github.com/manaflow-ai/cmux/pull/9428), [#12410](https://github.com/manaflow-ai/cmux/pull/12410))
+- Next/Previous Workspace in Group actions, bindable in Settings and `cmdr.json` ([#9352](https://github.com/manaflow-ai/cmux/pull/9352)) -- thanks @zelig81 for the report! -- and Cmd+Shift+R renames the focused workspace group ([#9428](https://github.com/manaflow-ai/cmux/pull/9428), [#12410](https://github.com/manaflow-ai/cmux/pull/12410))
 - Show, hide, and reorder right-sidebar tabs from Settings > Sidebar or the tab context menu; Ctrl+1…9 follow the visible order ([#11950](https://github.com/manaflow-ai/cmux/pull/11950))
 - `notifications.paneFlashColor` sets the pane attention flash and unread ring color under Settings > Workspace Colors ([#8563](https://github.com/manaflow-ai/cmux/pull/8563)) -- thanks @mcorcelle!
 - Empty sidebar space below the workspace list drags the window ([#12162](https://github.com/manaflow-ai/cmux/pull/12162)) -- thanks @kenifxyz for the report!
 - Cursor approval waits surface as Needs input ([#9349](https://github.com/manaflow-ai/cmux/pull/9349)) -- thanks @PreziosiRaffaele for the report! -- and Codex's own conversation title mirrors onto the terminal tab ([#12062](https://github.com/manaflow-ai/cmux/pull/12062)) -- thanks @cassiexflowceo for the report!
-- CLI: `--command` on `new-split`, `new-pane`, and `new-surface` ([#9614](https://github.com/manaflow-ai/cmux/pull/9614)); `cmux read-selection` and `surface.read_selection` for terminal, file, Markdown, and browser panes ([#10022](https://github.com/manaflow-ai/cmux/pull/10022)) -- thanks @hummer98 for the report!; `cmux --json tree` reports split-layout geometry ([#7459](https://github.com/manaflow-ai/cmux/pull/7459)) -- thanks @owenjohnson!; `cmux comments list` reads diff review comments ([#9604](https://github.com/manaflow-ai/cmux/pull/9604)) -- thanks @haung921209!; `cmux notify` returns notification ids and supports `--clear` ([#10336](https://github.com/manaflow-ai/cmux/pull/10336)); `cmux guide` and `cmux --skill` print agent-oriented usage guides ([#12468](https://github.com/manaflow-ai/cmux/pull/12468)); `cmux sessions` appears in `--help` ([#10438](https://github.com/manaflow-ai/cmux/pull/10438))
-- Browser: an MDM-enforceable URL allowlist, also available as `browser.urlAllowlist` ([#10540](https://github.com/manaflow-ai/cmux/pull/10540), [#10947](https://github.com/manaflow-ai/cmux/pull/10947)) -- thanks @artisticmedic for the report!; `cmux browser <surface> download list`, and completed downloads drag from the Downloads popover into terminals as file paths ([#12461](https://github.com/manaflow-ai/cmux/pull/12461), [#12566](https://github.com/manaflow-ai/cmux/pull/12566)); a configurable default zoom (`browser.defaultZoomLevel`, Settings > Browser) and `cmux browser zoom <factor>` ([#10207](https://github.com/manaflow-ai/cmux/pull/10207)); chromeless Dock browsers with `"chrome": false` ([#9870](https://github.com/manaflow-ai/cmux/pull/9870)) -- thanks @keyserfaty for the report!
+- CLI: `--command` on `new-split`, `new-pane`, and `new-surface` ([#9614](https://github.com/manaflow-ai/cmux/pull/9614)); `cmdr read-selection` and `surface.read_selection` for terminal, file, Markdown, and browser panes ([#10022](https://github.com/manaflow-ai/cmux/pull/10022)) -- thanks @hummer98 for the report!; `cmdr --json tree` reports split-layout geometry ([#7459](https://github.com/manaflow-ai/cmux/pull/7459)) -- thanks @owenjohnson!; `cmdr comments list` reads diff review comments ([#9604](https://github.com/manaflow-ai/cmux/pull/9604)) -- thanks @haung921209!; `cmdr notify` returns notification ids and supports `--clear` ([#10336](https://github.com/manaflow-ai/cmux/pull/10336)); `cmdr guide` and `cmdr --skill` print agent-oriented usage guides ([#12468](https://github.com/manaflow-ai/cmux/pull/12468)); `cmdr sessions` appears in `--help` ([#10438](https://github.com/manaflow-ai/cmux/pull/10438))
+- Browser: an MDM-enforceable URL allowlist, also available as `browser.urlAllowlist` ([#10540](https://github.com/manaflow-ai/cmux/pull/10540), [#10947](https://github.com/manaflow-ai/cmux/pull/10947)) -- thanks @artisticmedic for the report!; `cmdr browser <surface> download list`, and completed downloads drag from the Downloads popover into terminals as file paths ([#12461](https://github.com/manaflow-ai/cmux/pull/12461), [#12566](https://github.com/manaflow-ai/cmux/pull/12566)); a configurable default zoom (`browser.defaultZoomLevel`, Settings > Browser) and `cmdr browser zoom <factor>` ([#10207](https://github.com/manaflow-ai/cmux/pull/10207)); chromeless Dock browsers with `"chrome": false` ([#9870](https://github.com/manaflow-ai/cmux/pull/9870)) -- thanks @keyserfaty for the report!
 - Managed device policies for MDM: `DisableEmbeddedBrowser` and `DisableRemoteControl` ([#10377](https://github.com/manaflow-ai/cmux/pull/10377)), `DisableRemoteConnections`, `DisableFileTransfer`, and `DisableIrohNetworking` ([#12035](https://github.com/manaflow-ai/cmux/pull/12035))
 - File Preview code view with syntax colors, a line-number gutter, current-line highlight, indent guides, and `fileEditor.*` settings ([#10599](https://github.com/manaflow-ai/cmux/pull/10599)) -- thanks @justincrich!
 - Cmd+F find in the Markdown viewer and the diff viewer, with Cmd+G and Shift+Cmd+G to step through matches ([#11039](https://github.com/manaflow-ai/cmux/pull/11039))
-- CLI tools running inside cmux can request Calendar, Contacts, Reminders, Location, and Photos access, and macOS prompts instead of silently denying ([#1816](https://github.com/manaflow-ai/cmux/pull/1816), [#10901](https://github.com/manaflow-ai/cmux/pull/10901), [#10903](https://github.com/manaflow-ai/cmux/pull/10903)) -- thanks @DonaldoDes! -- thanks @vystrcild, @omarshahine, @SimonAB, @joelt4n, and @fbartho for the reports!
+- CLI tools running inside cmdr can request Calendar, Contacts, Reminders, Location, and Photos access, and macOS prompts instead of silently denying ([#1816](https://github.com/manaflow-ai/cmux/pull/1816), [#10901](https://github.com/manaflow-ai/cmux/pull/10901), [#10903](https://github.com/manaflow-ai/cmux/pull/10903)) -- thanks @DonaldoDes! -- thanks @vystrcild, @omarshahine, @SimonAB, @joelt4n, and @fbartho for the reports!
 - Settings > Networking gains a connection check and a Never Use Relays policy on Mac and iPhone ([`4c05363`](https://github.com/manaflow-ai/cmux/commit/4c05363d69ae38da955dd44d1f019497c0d28e34)) -- thanks @azooz2003-bit!
 - ssh-tmux mirrors deliver OSC 777/9 notifications from remote agents with no remote daemon or tmux config ([#10048](https://github.com/manaflow-ai/cmux/pull/10048)) -- thanks @alloevil! -- and Claude Code Agent Teams teammate panes in SSH workspaces run on the remote PTY ([#11231](https://github.com/manaflow-ai/cmux/pull/11231)) -- thanks @acllm for the report!
-- Per-version changelog pages at cmux.com/docs/changelog/<version> ([#9543](https://github.com/manaflow-ai/cmux/pull/9543), [#9579](https://github.com/manaflow-ai/cmux/pull/9579))
-- cmux TUI: a plain `cmux` starts or reuses a detached headless session owner and attaches as a client, so detaching never ends the session; `cmux server ensure|start|status|stop|reload-config` and `cmux session <name> reset-state` manage it, and new terminals start in the launch directory ([#10734](https://github.com/manaflow-ai/cmux/pull/10734), [#9840](https://github.com/manaflow-ai/cmux/pull/9840), [#9733](https://github.com/manaflow-ai/cmux/pull/9733), [#10404](https://github.com/manaflow-ai/cmux/pull/10404), [#10757](https://github.com/manaflow-ai/cmux/pull/10757), [#11856](https://github.com/manaflow-ai/cmux/pull/11856))
-- cmux TUI: named sidebar profiles, user commands bound to key chords, border styles, pane padding, dim-inactive panes, powerline separators and chip styles, and headerless rails with action rows ([#9447](https://github.com/manaflow-ai/cmux/pull/9447), [#10383](https://github.com/manaflow-ai/cmux/pull/10383), [#10469](https://github.com/manaflow-ai/cmux/pull/10469), [#10522](https://github.com/manaflow-ai/cmux/pull/10522)); attach restores your last focus per client ([#10331](https://github.com/manaflow-ai/cmux/pull/10331)); `workspace|pane run --on-exit close|keep`, `terminal <id> output read`, `terminal process show` with the live cwd, and `cmux server stats` ([#10839](https://github.com/manaflow-ai/cmux/pull/10839), [#10855](https://github.com/manaflow-ai/cmux/pull/10855), [#10704](https://github.com/manaflow-ai/cmux/pull/10704), [#11772](https://github.com/manaflow-ai/cmux/pull/11772)); durable terminal input succeeds only after the PTY owner acknowledges it ([#12142](https://github.com/manaflow-ai/cmux/pull/12142)) -- thanks @teamleaderleo!
-- cmux Cloud (beta): persistent Linux dev machines with preinstalled Claude Code and Codex, attached as native terminal panes from a Cloud sidebar tab ([#10478](https://github.com/manaflow-ai/cmux/pull/10478), [#10887](https://github.com/manaflow-ai/cmux/pull/10887), [#11523](https://github.com/manaflow-ai/cmux/pull/11523), [#11773](https://github.com/manaflow-ai/cmux/pull/11773)). Cloud is in beta and launches in the next major release.
+- Per-version changelog pages at cmdr.com/docs/changelog/<version> ([#9543](https://github.com/manaflow-ai/cmux/pull/9543), [#9579](https://github.com/manaflow-ai/cmux/pull/9579))
+- cmdr TUI: a plain `cmdr` starts or reuses a detached headless session owner and attaches as a client, so detaching never ends the session; `cmdr server ensure|start|status|stop|reload-config` and `cmdr session <name> reset-state` manage it, and new terminals start in the launch directory ([#10734](https://github.com/manaflow-ai/cmux/pull/10734), [#9840](https://github.com/manaflow-ai/cmux/pull/9840), [#9733](https://github.com/manaflow-ai/cmux/pull/9733), [#10404](https://github.com/manaflow-ai/cmux/pull/10404), [#10757](https://github.com/manaflow-ai/cmux/pull/10757), [#11856](https://github.com/manaflow-ai/cmux/pull/11856))
+- cmdr TUI: named sidebar profiles, user commands bound to key chords, border styles, pane padding, dim-inactive panes, powerline separators and chip styles, and headerless rails with action rows ([#9447](https://github.com/manaflow-ai/cmux/pull/9447), [#10383](https://github.com/manaflow-ai/cmux/pull/10383), [#10469](https://github.com/manaflow-ai/cmux/pull/10469), [#10522](https://github.com/manaflow-ai/cmux/pull/10522)); attach restores your last focus per client ([#10331](https://github.com/manaflow-ai/cmux/pull/10331)); `workspace|pane run --on-exit close|keep`, `terminal <id> output read`, `terminal process show` with the live cwd, and `cmdr server stats` ([#10839](https://github.com/manaflow-ai/cmux/pull/10839), [#10855](https://github.com/manaflow-ai/cmux/pull/10855), [#10704](https://github.com/manaflow-ai/cmux/pull/10704), [#11772](https://github.com/manaflow-ai/cmux/pull/11772)); durable terminal input succeeds only after the PTY owner acknowledges it ([#12142](https://github.com/manaflow-ai/cmux/pull/12142)) -- thanks @teamleaderleo!
+- cmdr Cloud (beta): persistent Linux dev machines with preinstalled Claude Code and Codex, attached as native terminal panes from a Cloud sidebar tab ([#10478](https://github.com/manaflow-ai/cmux/pull/10478), [#10887](https://github.com/manaflow-ai/cmux/pull/10887), [#11523](https://github.com/manaflow-ai/cmux/pull/11523), [#11773](https://github.com/manaflow-ai/cmux/pull/11773)). Cloud is in beta and launches in the next major release.
 - iOS (beta): each Computer picks its own connection method (Iroh, Tailscale Only, or direct addresses), Tailscale Only never falls back to relays, and Settings > Networking gains Never Use Relays, a connection check, and Reset to Defaults ([#10437](https://github.com/manaflow-ai/cmux/pull/10437), [#11267](https://github.com/manaflow-ai/cmux/pull/11267), [#11961](https://github.com/manaflow-ai/cmux/pull/11961), [#9497](https://github.com/manaflow-ai/cmux/pull/9497), [#10294](https://github.com/manaflow-ai/cmux/pull/10294), [#10184](https://github.com/manaflow-ai/cmux/pull/10184)) -- thanks @azooz2003-bit!
 - iOS (beta): Task Composer drafts, image and file attachments by paste, a workspace-group picker, and New Task always visible with an offline warning ([#10588](https://github.com/manaflow-ai/cmux/pull/10588), [#10536](https://github.com/manaflow-ai/cmux/pull/10536), [#10123](https://github.com/manaflow-ai/cmux/pull/10123), [#10476](https://github.com/manaflow-ai/cmux/pull/10476), [#9892](https://github.com/manaflow-ai/cmux/pull/9892), [#10291](https://github.com/manaflow-ai/cmux/pull/10291)) -- thanks @azooz2003-bit!
 - iOS (beta): Sort By for All Computers, Move to Group, groups preserved under Recent Activity and across reconnects, exact unread counts, and reopening a workspace restores its last tab ([#9828](https://github.com/manaflow-ai/cmux/pull/9828), [#10709](https://github.com/manaflow-ai/cmux/pull/10709), [#9779](https://github.com/manaflow-ai/cmux/pull/9779), [#9960](https://github.com/manaflow-ai/cmux/pull/9960), [#9509](https://github.com/manaflow-ai/cmux/pull/9509), [#10791](https://github.com/manaflow-ai/cmux/pull/10791), [#11018](https://github.com/manaflow-ai/cmux/pull/11018), [#11188](https://github.com/manaflow-ai/cmux/pull/11188), [#11279](https://github.com/manaflow-ai/cmux/pull/11279)) -- thanks @azooz2003-bit!
@@ -1774,22 +1782,22 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - iOS (beta): Markdown documents render with the Mac's viewer, with syntax highlighting, tables, task lists, images, and Mermaid ([#10638](https://github.com/manaflow-ai/cmux/pull/10638)); workspace and group action menus, synced custom icons, and more Mac surface types listed per workspace ([#9326](https://github.com/manaflow-ai/cmux/pull/9326), [`04ff18e`](https://github.com/manaflow-ai/cmux/commit/04ff18eea6ceb793252583e5c8f9df74b130a5e9)) -- thanks @azooz2003-bit!
 
 ### Changed
-- iOS (beta): the phone-to-Mac transport is rebuilt on Iroh and is now the default on both devices; existing pairings carry over, and current iOS builds require cmux 0.64.23 or newer on the Mac, which the Computers list now says outright ([#10782](https://github.com/manaflow-ai/cmux/pull/10782), [#10889](https://github.com/manaflow-ai/cmux/pull/10889), [#11163](https://github.com/manaflow-ai/cmux/pull/11163), [#11874](https://github.com/manaflow-ai/cmux/pull/11874), [#11341](https://github.com/manaflow-ai/cmux/pull/11341), [#12275](https://github.com/manaflow-ai/cmux/pull/12275), [`a9d7d4e`](https://github.com/manaflow-ai/cmux/commit/a9d7d4ef7e8ba985178f96a54de3c5d987bc88ed), [`f8d17c0`](https://github.com/manaflow-ai/cmux/commit/f8d17c07bd7c83d590c413b745ef9aadfe54e2ac)) -- thanks @azooz2003-bit!
+- iOS (beta): the phone-to-Mac transport is rebuilt on Iroh and is now the default on both devices; existing pairings carry over, and current iOS builds require cmdr 0.64.23 or newer on the Mac, which the Computers list now says outright ([#10782](https://github.com/manaflow-ai/cmux/pull/10782), [#10889](https://github.com/manaflow-ai/cmux/pull/10889), [#11163](https://github.com/manaflow-ai/cmux/pull/11163), [#11874](https://github.com/manaflow-ai/cmux/pull/11874), [#11341](https://github.com/manaflow-ai/cmux/pull/11341), [#12275](https://github.com/manaflow-ai/cmux/pull/12275), [`a9d7d4e`](https://github.com/manaflow-ai/cmux/commit/a9d7d4ef7e8ba985178f96a54de3c5d987bc88ed), [`f8d17c0`](https://github.com/manaflow-ai/cmux/commit/f8d17c07bd7c83d590c413b745ef9aadfe54e2ac)) -- thanks @azooz2003-bit!
 - iOS (beta): Simulator panes stream to the iPhone as a low-latency video lane with raw touch forwarding, quality presets, simulator switching, and Refresh and Recover ([#9401](https://github.com/manaflow-ai/cmux/pull/9401), [#9886](https://github.com/manaflow-ai/cmux/pull/9886), [#10563](https://github.com/manaflow-ai/cmux/pull/10563), [#10574](https://github.com/manaflow-ai/cmux/pull/10574), [#10595](https://github.com/manaflow-ai/cmux/pull/10595), [#11089](https://github.com/manaflow-ai/cmux/pull/11089)) -- thanks @azooz2003-bit!
 - iOS (beta): New Browser creates and streams a real Mac browser pane; streamed pages get a first frame without reload, focus fields under taps, and stop stray backspace navigation ([#9577](https://github.com/manaflow-ai/cmux/pull/9577), [#9498](https://github.com/manaflow-ai/cmux/pull/9498), [#9729](https://github.com/manaflow-ai/cmux/pull/9729)) -- thanks @azooz2003-bit!
 - iOS (beta): reconnecting is quiet (title-bar spinner, terminal stays interactive), and workspace state, selection, artifacts, and open terminals survive reconnects and Mac switches ([#10821](https://github.com/manaflow-ai/cmux/pull/10821), [#11879](https://github.com/manaflow-ai/cmux/pull/11879), [#12000](https://github.com/manaflow-ai/cmux/pull/12000), [#9979](https://github.com/manaflow-ai/cmux/pull/9979), [#10121](https://github.com/manaflow-ai/cmux/pull/10121), [#10010](https://github.com/manaflow-ai/cmux/pull/10010), [#11328](https://github.com/manaflow-ai/cmux/pull/11328), [`a028ba2`](https://github.com/manaflow-ai/cmux/commit/a028ba24e17a311f2023e91efc48a8e4a4555076)) -- thanks @azooz2003-bit!
 - The Mac pairing window becomes Tailscale Pairing with a QR-first layout and an Iroh tab ([#9493](https://github.com/manaflow-ai/cmux/pull/9493), [#10498](https://github.com/manaflow-ai/cmux/pull/10498), [#10499](https://github.com/manaflow-ai/cmux/pull/10499), [#10502](https://github.com/manaflow-ai/cmux/pull/10502)), and the Settings > Mobile Pairing Port row describes both listeners ([#10659](https://github.com/manaflow-ai/cmux/pull/10659)) -- thanks @azooz2003-bit!
 - Sidebar agent status (Running, Needs input, Idle, Error) is derived from a durable agent event journal instead of text heuristics ([#10490](https://github.com/manaflow-ai/cmux/pull/10490))
-- Configured Ghostty colors no longer flip with app light/dark mode; only an untouched Ghostty config uses cmux's adaptive palette (`terminal.adaptiveDefaultTheme`), and surface-scoped theme reloads no longer leave white text on a light background ([#10205](https://github.com/manaflow-ai/cmux/pull/10205), [#9764](https://github.com/manaflow-ai/cmux/pull/9764)) -- thanks @CodeMarr for the report!
+- Configured Ghostty colors no longer flip with app light/dark mode; only an untouched Ghostty config uses cmdr's adaptive palette (`terminal.adaptiveDefaultTheme`), and surface-scoped theme reloads no longer leave white text on a light background ([#10205](https://github.com/manaflow-ai/cmux/pull/10205), [#9764](https://github.com/manaflow-ai/cmux/pull/9764)) -- thanks @CodeMarr for the report!
 - Terminals in minimized, covered, or inactive-Space windows pause rendering and release their Metal swap chains, about 40 MB per surface ([#10815](https://github.com/manaflow-ai/cmux/pull/10815), [#10922](https://github.com/manaflow-ai/cmux/pull/10922))
 - Ctrl+D on the last terminal always asks before quitting, and Cancel restarts a fresh shell in place ([#9492](https://github.com/manaflow-ai/cmux/pull/9492))
 - Terminals honor the macOS Show scroll bars setting ([#10632](https://github.com/manaflow-ai/cmux/pull/10632)) -- thanks @mgol for the report!
 - The browser toolbar keeps Design Mode, profile, theme, and Inspect in the row and moves Focus Mode and screenshots into a More menu ([#10460](https://github.com/manaflow-ai/cmux/pull/10460))
-- Every Vault resume entry point uses the shell-free `cmux restore` path, and Vault rows drop onto terminal and browser panes through one router ([#9924](https://github.com/manaflow-ai/cmux/pull/9924), [#9964](https://github.com/manaflow-ai/cmux/pull/9964), [#10032](https://github.com/manaflow-ai/cmux/pull/10032))
+- Every Vault resume entry point uses the shell-free `cmdr restore` path, and Vault rows drop onto terminal and browser panes through one router ([#9924](https://github.com/manaflow-ai/cmux/pull/9924), [#9964](https://github.com/manaflow-ai/cmux/pull/9964), [#10032](https://github.com/manaflow-ai/cmux/pull/10032))
 - The inherited file-descriptor limit is raised at launch so shells and agents can open more than 256 files ([#12364](https://github.com/manaflow-ai/cmux/pull/12364)) -- thanks @sanshengai for the report!
 - The updater moves to Sparkle 2.9.5 and explains when security software delays the updater helper ([`93cb0a8`](https://github.com/manaflow-ai/cmux/commit/93cb0a8a51e777fcbad8cb1210bc374c83695766))
 - The main window keeps a 400pt minimum height on every resize path ([#11321](https://github.com/manaflow-ai/cmux/pull/11321)) -- thanks @azooz2003-bit!
-- cmux TUI: child PTYs advertise `COLORTERM=truecolor` and default `TERM` to `xterm-ghostty` when its terminfo resolves, scrollback capacity inherits your Ghostty `scrollback-limit`, and startup no longer spawns `ghostty +show-config` ([#10429](https://github.com/manaflow-ai/cmux/pull/10429), [#10465](https://github.com/manaflow-ai/cmux/pull/10465), [#11173](https://github.com/manaflow-ai/cmux/pull/11173), [#11196](https://github.com/manaflow-ai/cmux/pull/11196), [#9738](https://github.com/manaflow-ai/cmux/pull/9738), [#10986](https://github.com/manaflow-ai/cmux/pull/10986))
+- cmdr TUI: child PTYs advertise `COLORTERM=truecolor` and default `TERM` to `xterm-ghostty` when its terminfo resolves, scrollback capacity inherits your Ghostty `scrollback-limit`, and startup no longer spawns `ghostty +show-config` ([#10429](https://github.com/manaflow-ai/cmux/pull/10429), [#10465](https://github.com/manaflow-ai/cmux/pull/10465), [#11173](https://github.com/manaflow-ai/cmux/pull/11173), [#11196](https://github.com/manaflow-ai/cmux/pull/11196), [#9738](https://github.com/manaflow-ai/cmux/pull/9738), [#10986](https://github.com/manaflow-ai/cmux/pull/10986))
 
 ### Fixed
 - Fix workspace-switch latency ([#9244](https://github.com/manaflow-ai/cmux/pull/9244)), stale pane layers ghosting over the selected workspace ([#12414](https://github.com/manaflow-ai/cmux/pull/12414)), flicker and mis-sized nested splits on switch ([#12310](https://github.com/manaflow-ai/cmux/pull/12310)), transient PTY resizes during reveal ([#11528](https://github.com/manaflow-ai/cmux/pull/11528)), and sidebar-switch layout faults on macOS 15 ([#9854](https://github.com/manaflow-ai/cmux/pull/9854)) -- thanks @crizCraig, @zacplansky, and @ngsgh for the reports!
@@ -1805,14 +1813,14 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Terminal input: SGR mouse events on the click that focuses a pane ([#11349](https://github.com/manaflow-ai/cmux/pull/11349)), Option-only shortcut bindings ([#10452](https://github.com/manaflow-ai/cmux/pull/10452)), bracketed paste framing that desynced Claude Code's input parser ([#9875](https://github.com/manaflow-ai/cmux/pull/9875)), phantom selection stuck to the cursor ([#1235](https://github.com/manaflow-ai/cmux/pull/1235)), double-click word selection during drag ([`46223d8`](https://github.com/manaflow-ai/cmux/commit/46223d82457d9628e606a0e49b3d9c60c5eec716)), and Cmd+C honoring `copy_to_clipboard` ([#11515](https://github.com/manaflow-ai/cmux/pull/11515)) -- thanks @majormedical8-coder, @kevin-beaulieu-zocdoc, @kellerriedel-cyber, and @Jeff31UK for the reports!
 - Scroll position survives pane resize in scrollback ([#10489](https://github.com/manaflow-ai/cmux/pull/10489)), Korean NFC and NFD text uses one font ([#9808](https://github.com/manaflow-ai/cmux/pull/9808)), literal `~` in inserted paths ([#9734](https://github.com/manaflow-ai/cmux/pull/9734)), corrupted `PATH` bytes are dropped ([#12057](https://github.com/manaflow-ai/cmux/pull/12057)), bash `PROMPT_COMMAND` is no longer exported to child shells ([#11290](https://github.com/manaflow-ai/cmux/pull/11290)), trailing-slash URL detection ([#9874](https://github.com/manaflow-ai/cmux/pull/9874)), Cmd-click on a GitHub link no longer also reveals the repo in Finder ([#10454](https://github.com/manaflow-ai/cmux/pull/10454)), and `open <url>` routes to the built-in browser again ([#9781](https://github.com/manaflow-ai/cmux/pull/9781)) -- thanks @ddotz, @juliogc, @nikhilgarg-origin, @eattker, and @kojitakemoto for the reports!
 - Sidebar rows: port badges retire when listeners exit ([#9324](https://github.com/manaflow-ai/cmux/pull/9324), [#10633](https://github.com/manaflow-ai/cmux/pull/10633)) -- thanks @mykmelez!; description links are clickable ([#8612](https://github.com/manaflow-ai/cmux/pull/8612)); double-click inline rename ([#9798](https://github.com/manaflow-ai/cmux/pull/9798)); clipped or overlapping rows after close, rename, resize, or reorder ([#10089](https://github.com/manaflow-ai/cmux/pull/10089), [#10396](https://github.com/manaflow-ai/cmux/pull/10396), [#10583](https://github.com/manaflow-ai/cmux/pull/10583), [#11242](https://github.com/manaflow-ai/cmux/pull/11242), [#10074](https://github.com/manaflow-ai/cmux/pull/10074)); missing Sign In and avatar icons on Intel Macs ([#12126](https://github.com/manaflow-ai/cmux/pull/12126)); white-on-white toolbar icons with translucent themes ([#10492](https://github.com/manaflow-ai/cmux/pull/10492)); unreadable links on the selected row ([#9613](https://github.com/manaflow-ai/cmux/pull/9613)) -- thanks @aloysbr, @grandmasteri, @XueyanZhang, @tleruitte, @WKRachel, and @grant-davidson for the reports!
-- Windows and restore: closed windows no longer linger as ghosts that respawn shells ([#8567](https://github.com/manaflow-ai/cmux/pull/8567)), recovered windows persist in session snapshots ([#9749](https://github.com/manaflow-ai/cmux/pull/9749)), `cmux restore` no longer overwrites restored titles ([#9621](https://github.com/manaflow-ai/cmux/pull/9621)), native fullscreen refits after display changes ([#12178](https://github.com/manaflow-ai/cmux/pull/12178)), background attention no longer raises cmux under Stage Manager ([#9776](https://github.com/manaflow-ai/cmux/pull/9776)), invisible accessibility dialog windows no longer accumulate ([#9777](https://github.com/manaflow-ai/cmux/pull/9777)), and closing a workspace owned by another window ([#8753](https://github.com/manaflow-ai/cmux/pull/8753)) -- thanks @ejc3! -- thanks @dhruv-anand-aintech, @cjprescott, @nrhys2005, @artisticmedic, and @isseeeeey55 for the reports!
+- Windows and restore: closed windows no longer linger as ghosts that respawn shells ([#8567](https://github.com/manaflow-ai/cmux/pull/8567)), recovered windows persist in session snapshots ([#9749](https://github.com/manaflow-ai/cmux/pull/9749)), `cmdr restore` no longer overwrites restored titles ([#9621](https://github.com/manaflow-ai/cmux/pull/9621)), native fullscreen refits after display changes ([#12178](https://github.com/manaflow-ai/cmux/pull/12178)), background attention no longer raises cmdr under Stage Manager ([#9776](https://github.com/manaflow-ai/cmux/pull/9776)), invisible accessibility dialog windows no longer accumulate ([#9777](https://github.com/manaflow-ai/cmux/pull/9777)), and closing a workspace owned by another window ([#8753](https://github.com/manaflow-ai/cmux/pull/8753)) -- thanks @ejc3! -- thanks @dhruv-anand-aintech, @cjprescott, @nrhys2005, @artisticmedic, and @isseeeeey55 for the reports!
 - Fix Google Sheets panes hanging at 100% CPU with the unsupported-browser banner ([#9482](https://github.com/manaflow-ai/cmux/pull/9482), [#9483](https://github.com/manaflow-ai/cmux/pull/9483), [#9536](https://github.com/manaflow-ai/cmux/pull/9536)) -- thanks @lintanghui! -- thanks @ajunge for the report!
 - Fix browser crashes: WebContent attach on macOS 26 ([#12519](https://github.com/manaflow-ai/cmux/pull/12519)), a dropped navigation decision handler ([#10567](https://github.com/manaflow-ai/cmux/pull/10567)), the Copy Image callback ([#10665](https://github.com/manaflow-ai/cmux/pull/10665)), duplicate Google query parameters on context-menu download ([#10480](https://github.com/manaflow-ai/cmux/pull/10480)), DOMRect results in `browser.eval` on macOS 15 ([#12237](https://github.com/manaflow-ai/cmux/pull/12237)), and reentrant layout during automation ([#9773](https://github.com/manaflow-ai/cmux/pull/9773), [#9774](https://github.com/manaflow-ai/cmux/pull/9774)); restored browser tabs stay lightweight until shown ([#11006](https://github.com/manaflow-ai/cmux/pull/11006)) -- thanks @spiky02plateau, @yishu-ziyu, @lmy20160829-hash, and @WangRouna for the reports!
 - Browser: honor `browser.urlsToAlwaysOpenExternally` for in-page links and popups ([#10634](https://github.com/manaflow-ai/cmux/pull/10634)) and scope `cookies clear --url` to the URL ([#10626](https://github.com/manaflow-ai/cmux/pull/10626)) -- thanks @grandmasteri for the reports!; trusted arrow keys from `browser.press` ([#11931](https://github.com/manaflow-ai/cmux/pull/11931)) -- thanks @LanceOlsen for the report!; absolute local paths in the omnibar open as files ([#10177](https://github.com/manaflow-ai/cmux/pull/10177)) -- thanks @gazzua for the report!; Cmd+Z and Cmd+Shift+Z in web page inputs ([#9794](https://github.com/manaflow-ai/cmux/pull/9794)) -- thanks @kimdane0115 for the report!; Downloads popover contrast ([#9744](https://github.com/manaflow-ai/cmux/pull/9744)), white toolbar controls on light chrome ([#10224](https://github.com/manaflow-ai/cmux/pull/10224)), the Dock divider next to a browser pane ([#10902](https://github.com/manaflow-ai/cmux/pull/10902)), and a new browser landing one slot short of the end ([#8705](https://github.com/manaflow-ai/cmux/pull/8705)) -- thanks @ejc3!
 - Persistent SSH reconnect: wake and network-change reconnects no longer abort permanently ([#9966](https://github.com/manaflow-ai/cmux/pull/9966)), one PTY-channel fault no longer yields a false host-died verdict ([#9971](https://github.com/manaflow-ai/cmux/pull/9971)), disconnect-then-reconnect wedges ([#10328](https://github.com/manaflow-ai/cmux/pull/10328)), error floods replaced by bounded backoff ([#10327](https://github.com/manaflow-ai/cmux/pull/10327)), replayed terminal queries polluting the remote shell ([#10332](https://github.com/manaflow-ai/cmux/pull/10332)), input typed during an outage discarded instead of replayed garbled ([#10624](https://github.com/manaflow-ai/cmux/pull/10624)), stale tunnel callbacks tearing down a healthy replacement ([#12424](https://github.com/manaflow-ai/cmux/pull/12424)) -- thanks @teamleaderleo!, and the persistent daemon no longer kills live remote PTYs when its relay lease lapses ([#9760](https://github.com/manaflow-ai/cmux/pull/9760)) -- thanks @alloevil, @smoreg, and @oliver-mee for the reports!
-- Remote daemon bootstrap verifies uploads instead of promoting a 0-byte `cmuxd-remote` ([#10555](https://github.com/manaflow-ai/cmux/pull/10555), [#10590](https://github.com/manaflow-ai/cmux/pull/10590)), works on slow links and past a wedged ControlMaster ([#10140](https://github.com/manaflow-ai/cmux/pull/10140)), skips a ~7.5s `ssh -G` wait ([#10361](https://github.com/manaflow-ai/cmux/pull/10361)), keeps the devcontainer `-t` flag in place ([#9772](https://github.com/manaflow-ai/cmux/pull/9772)), and `cmux mosh` reports the real bootstrap stage ([#10101](https://github.com/manaflow-ai/cmux/pull/10101)) -- thanks @zy-jordan and @AshotVantsyan for the reports!
+- Remote daemon bootstrap verifies uploads instead of promoting a 0-byte `cmdrd-remote` ([#10555](https://github.com/manaflow-ai/cmux/pull/10555), [#10590](https://github.com/manaflow-ai/cmux/pull/10590)), works on slow links and past a wedged ControlMaster ([#10140](https://github.com/manaflow-ai/cmux/pull/10140)), skips a ~7.5s `ssh -G` wait ([#10361](https://github.com/manaflow-ai/cmux/pull/10361)), keeps the devcontainer `-t` flag in place ([#9772](https://github.com/manaflow-ai/cmux/pull/9772)), and `cmdr mosh` reports the real bootstrap stage ([#10101](https://github.com/manaflow-ai/cmux/pull/10101)) -- thanks @zy-jordan and @AshotVantsyan for the reports!
 - SSH sessions get `TERM=xterm-256color` instead of `xterm-ghostty` ([#12059](https://github.com/manaflow-ai/cmux/pull/12059)), remote tmux output no longer deadlocks the main thread ([#10441](https://github.com/manaflow-ai/cmux/pull/10441)), tmux 3.7b no longer spins at 100% CPU from redundant resizes ([#10142](https://github.com/manaflow-ai/cmux/pull/10142)), ssh-tmux sizing recovers after a peer detaches ([#9530](https://github.com/manaflow-ai/cmux/pull/9530)) -- thanks @HRXWEB!, CRLF session lists parse ([#8704](https://github.com/manaflow-ai/cmux/pull/8704)) -- thanks @ejc3!, stale SSH and daemon error lines retract after recovery ([#9472](https://github.com/manaflow-ai/cmux/pull/9472), [#10652](https://github.com/manaflow-ai/cmux/pull/10652)), unknown `ssh-session-attach` ids are rejected ([#10445](https://github.com/manaflow-ai/cmux/pull/10445)), the file explorer no longer lists the old local path through a new SSH connection ([#8595](https://github.com/manaflow-ai/cmux/pull/8595)) -- thanks @ejc3!, concurrent tmux `set-buffer` calls keep their buffers ([#11291](https://github.com/manaflow-ai/cmux/pull/11291)), and `display-message` fan-out no longer trips the rate limiter ([#12061](https://github.com/manaflow-ai/cmux/pull/12061)) -- thanks @fpigeonjr, @benfinklea, @T0mSIlver, @limoragni, @EtanHey, and @robinhur for the reports!
-- Agent hooks: Claude's UserPromptSubmit and SessionEnd hooks no longer time out on every prompt ([#8537](https://github.com/manaflow-ai/cmux/pull/8537)) -- thanks @ShuntaH for the report!; Pi hook timeouts are configurable via `CMUX_PI_HOOK_TIMEOUT_MS` and failures no longer print JSON into the prompt ([#10130](https://github.com/manaflow-ai/cmux/pull/10130)); Grok session-start hooks resolve their target ([#10551](https://github.com/manaflow-ai/cmux/pull/10551))
+- Agent hooks: Claude's UserPromptSubmit and SessionEnd hooks no longer time out on every prompt ([#8537](https://github.com/manaflow-ai/cmux/pull/8537)) -- thanks @ShuntaH for the report!; Pi hook timeouts are configurable via `CMDR_PI_HOOK_TIMEOUT_MS` and failures no longer print JSON into the prompt ([#10130](https://github.com/manaflow-ai/cmux/pull/10130)); Grok session-start hooks resolve their target ([#10551](https://github.com/manaflow-ai/cmux/pull/10551))
 - Claude: forked tabs keep their own session id ([#10175](https://github.com/manaflow-ai/cmux/pull/10175)), a custom Claude binary path no longer loops the wrapper at 100% CPU ([#10293](https://github.com/manaflow-ai/cmux/pull/10293)), no false needs-attention on SubagentStop ([#10335](https://github.com/manaflow-ai/cmux/pull/10335)), resume bindings survive Agent Hibernation ([#12176](https://github.com/manaflow-ai/cmux/pull/12176)), stale session summaries clear at prompt boundaries ([#11529](https://github.com/manaflow-ai/cmux/pull/11529)), and workspace auto-naming works with Claude Code 2.1.220 ([#9473](https://github.com/manaflow-ai/cmux/pull/9473)); Claude Teams teammate panes keep the login PATH, resume after relaunch, and are named from `--agent-name` ([#9731](https://github.com/manaflow-ai/cmux/pull/9731), [#10198](https://github.com/manaflow-ai/cmux/pull/10198), [#10356](https://github.com/manaflow-ai/cmux/pull/10356), [#10193](https://github.com/manaflow-ai/cmux/pull/10193)) -- thanks @theunderdark, @Daniel-Brestoiu, @evanjcosgrove, @debedb, @rocjay1, and @navidemad for the reports!
 - Codex: duplicate hook channels and orphaned watchdogs ([#9780](https://github.com/manaflow-ai/cmux/pull/9780)), nested `codex exec` overwriting the parent resume binding ([#10100](https://github.com/manaflow-ai/cmux/pull/10100), [#10823](https://github.com/manaflow-ai/cmux/pull/10823)), premature completion notifications while a reviewer subagent runs ([#10838](https://github.com/manaflow-ai/cmux/pull/10838)), Codex Teams app-server leaks ([#10448](https://github.com/manaflow-ai/cmux/pull/10448)), hook injection with spaces in the home path ([#11968](https://github.com/manaflow-ai/cmux/pull/11968)), user `~/.codex/hooks.json` hooks keep running ([#12140](https://github.com/manaflow-ai/cmux/pull/12140)), and PermissionRequest raises the permission notification ([#9804](https://github.com/manaflow-ai/cmux/pull/9804)) -- thanks @smomen, @dhruvja, @robinhur, @dustingelegonya, and @MysterioGhub for the reports!
 - Pi: notifications carry the session title ([#9452](https://github.com/manaflow-ai/cmux/pull/9452)) and stay quiet after interrupted turns ([#9451](https://github.com/manaflow-ai/cmux/pull/9451)), Fork Conversation appears for Bun and Nix launchers ([#9549](https://github.com/manaflow-ai/cmux/pull/9549)), reload replies no longer corrupt typing ([#11527](https://github.com/manaflow-ai/cmux/pull/11527)), resume bindings survive relaunch ([#12115](https://github.com/manaflow-ai/cmux/pull/12115)), and OMP subagents no longer mark the pane idle, so Agent Hibernation stops SIGHUPing live sessions ([#9800](https://github.com/manaflow-ai/cmux/pull/9800)) -- thanks @daniel-ospina, @ykessler, and @turygo for the reports!
@@ -1823,7 +1831,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - The file explorer shows git status for repos reached through a symlink ([#8577](https://github.com/manaflow-ai/cmux/pull/8577)) -- thanks @ejc3!, Markdown preview refreshes when the file is saved in an editor ([#10623](https://github.com/manaflow-ai/cmux/pull/10623)), blank Markdown viewers after resize ([#10474](https://github.com/manaflow-ai/cmux/pull/10474)), file drops ghosted after pane teardown ([#10359](https://github.com/manaflow-ai/cmux/pull/10359)), and file drags lagging with many workspaces ([#10783](https://github.com/manaflow-ai/cmux/pull/10783))
 - iOS (beta): terminal typing latency ([#12001](https://github.com/manaflow-ai/cmux/pull/12001), [#12007](https://github.com/manaflow-ai/cmux/pull/12007)), row corruption in long sessions ([#10809](https://github.com/manaflow-ai/cmux/pull/10809), [#12485](https://github.com/manaflow-ai/cmux/pull/12485), [`65eee0e`](https://github.com/manaflow-ai/cmux/commit/65eee0ebb659bb0d1d6bb3f6dbeff7cf7dae4a6e)), intermittent freezes ([#10125](https://github.com/manaflow-ai/cmux/pull/10125)), main-thread hangs from replay decoding ([#11076](https://github.com/manaflow-ai/cmux/pull/11076)), scrolling stays responsive during streaming output ([`90bdd12`](https://github.com/manaflow-ai/cmux/commit/90bdd1223332d7ab47efa1af1e2bb1c9361b4961)), send progress and failure states ([#9723](https://github.com/manaflow-ai/cmux/pull/9723)), Dynamic Island clearance in landscape ([#10578](https://github.com/manaflow-ai/cmux/pull/10578)), photo-picker keyboard focus ([#9371](https://github.com/manaflow-ai/cmux/pull/9371)), diff-viewer fling momentum ([#9257](https://github.com/manaflow-ai/cmux/pull/9257)), and startup crashes in Ghostty init ([#10824](https://github.com/manaflow-ai/cmux/pull/10824), [#9252](https://github.com/manaflow-ai/cmux/pull/9252)) -- thanks @azooz2003-bit!
 - iOS (beta): end-to-end push notification reliability ([#9319](https://github.com/manaflow-ai/cmux/pull/9319)), inline replies from push notifications reach the terminal ([`6720b98`](https://github.com/manaflow-ai/cmux/commit/6720b9859aed35ccf0d6bc250ffe9deb655d2a5a)), rows hidden for deleted workspaces ([#10055](https://github.com/manaflow-ai/cmux/pull/10055)), the workspace list keeps its scroll position ([#10488](https://github.com/manaflow-ai/cmux/pull/10488)) and stays smooth during agent updates ([#11956](https://github.com/manaflow-ai/cmux/pull/11956)), search results open inside the search tab ([#9820](https://github.com/manaflow-ai/cmux/pull/9820), [#11275](https://github.com/manaflow-ai/cmux/pull/11275)), email-code sign-in recovers unverified accounts ([#10029](https://github.com/manaflow-ai/cmux/pull/10029)), Files viewer errors name the real cause ([#9961](https://github.com/manaflow-ai/cmux/pull/9961)), What's New preloads before presenting ([#11333](https://github.com/manaflow-ai/cmux/pull/11333)), and bounded relay retries during outages ([`9b98fb0`](https://github.com/manaflow-ai/cmux/commit/9b98fb04ac159dc1f87b4c1699a35a689420a968)) -- thanks @azooz2003-bit! -- thanks @ismael-joffroy-chandoutis for the report!
-- cmux TUI: status lines and diagnostics persist to a rolling `client.log` instead of painting over the screen ([#10486](https://github.com/manaflow-ai/cmux/pull/10486), [#10606](https://github.com/manaflow-ai/cmux/pull/10606), [#10954](https://github.com/manaflow-ai/cmux/pull/10954)); self-spawns survive in-place upgrades ([#10483](https://github.com/manaflow-ai/cmux/pull/10483)); failed reconnect checkpoints degrade gracefully ([#10484](https://github.com/manaflow-ai/cmux/pull/10484), [#10485](https://github.com/manaflow-ai/cmux/pull/10485), [#10501](https://github.com/manaflow-ai/cmux/pull/10501)); transport loss is reported instead of exiting 0 ([#11045](https://github.com/manaflow-ai/cmux/pull/11045), [#10937](https://github.com/manaflow-ai/cmux/pull/10937)); concurrent attaches no longer duplicate workspaces ([#11412](https://github.com/manaflow-ai/cmux/pull/11412)); durable exit receipts, cancellable reconnect waits, and snapshot-stable journal paging ([#11723](https://github.com/manaflow-ai/cmux/pull/11723), [#11673](https://github.com/manaflow-ai/cmux/pull/11673), [#11112](https://github.com/manaflow-ai/cmux/pull/11112), [#11711](https://github.com/manaflow-ai/cmux/pull/11711), [#11886](https://github.com/manaflow-ai/cmux/pull/11886)); dimensionless clients report as passive ([#11260](https://github.com/manaflow-ai/cmux/pull/11260)) -- thanks @eggpeat!; layout is derived from the rendered frame with immediate redraws ([#10958](https://github.com/manaflow-ai/cmux/pull/10958), [#10962](https://github.com/manaflow-ai/cmux/pull/10962), [#10984](https://github.com/manaflow-ai/cmux/pull/10984)) and lock-free resource selectors roughly double hook throughput ([#11630](https://github.com/manaflow-ai/cmux/pull/11630)); owner-only config and state, secret scrubbing, and bounded CDP queues ([#10990](https://github.com/manaflow-ai/cmux/pull/10990), [#10935](https://github.com/manaflow-ai/cmux/pull/10935), [#11396](https://github.com/manaflow-ai/cmux/pull/11396), [#11722](https://github.com/manaflow-ai/cmux/pull/11722), [#10983](https://github.com/manaflow-ai/cmux/pull/10983))
+- cmdr TUI: status lines and diagnostics persist to a rolling `client.log` instead of painting over the screen ([#10486](https://github.com/manaflow-ai/cmux/pull/10486), [#10606](https://github.com/manaflow-ai/cmux/pull/10606), [#10954](https://github.com/manaflow-ai/cmux/pull/10954)); self-spawns survive in-place upgrades ([#10483](https://github.com/manaflow-ai/cmux/pull/10483)); failed reconnect checkpoints degrade gracefully ([#10484](https://github.com/manaflow-ai/cmux/pull/10484), [#10485](https://github.com/manaflow-ai/cmux/pull/10485), [#10501](https://github.com/manaflow-ai/cmux/pull/10501)); transport loss is reported instead of exiting 0 ([#11045](https://github.com/manaflow-ai/cmux/pull/11045), [#10937](https://github.com/manaflow-ai/cmux/pull/10937)); concurrent attaches no longer duplicate workspaces ([#11412](https://github.com/manaflow-ai/cmux/pull/11412)); durable exit receipts, cancellable reconnect waits, and snapshot-stable journal paging ([#11723](https://github.com/manaflow-ai/cmux/pull/11723), [#11673](https://github.com/manaflow-ai/cmux/pull/11673), [#11112](https://github.com/manaflow-ai/cmux/pull/11112), [#11711](https://github.com/manaflow-ai/cmux/pull/11711), [#11886](https://github.com/manaflow-ai/cmux/pull/11886)); dimensionless clients report as passive ([#11260](https://github.com/manaflow-ai/cmux/pull/11260)) -- thanks @eggpeat!; layout is derived from the rendered frame with immediate redraws ([#10958](https://github.com/manaflow-ai/cmux/pull/10958), [#10962](https://github.com/manaflow-ai/cmux/pull/10962), [#10984](https://github.com/manaflow-ai/cmux/pull/10984)) and lock-free resource selectors roughly double hook throughput ([#11630](https://github.com/manaflow-ai/cmux/pull/11630)); owner-only config and state, secret scrubbing, and bounded CDP queues ([#10990](https://github.com/manaflow-ai/cmux/pull/10990), [#10935](https://github.com/manaflow-ai/cmux/pull/10935), [#11396](https://github.com/manaflow-ai/cmux/pull/11396), [#11722](https://github.com/manaflow-ai/cmux/pull/11722), [#10983](https://github.com/manaflow-ai/cmux/pull/10983))
 
 ### Removed
 - iOS (beta): the GUI agent chat pane ([#10576](https://github.com/manaflow-ai/cmux/pull/10576)), mobile toasts ([#10087](https://github.com/manaflow-ai/cmux/pull/10087)), the Switch Computer settings screen ([#9490](https://github.com/manaflow-ai/cmux/pull/9490)), and the Beta Features toggles ([#10291](https://github.com/manaflow-ai/cmux/pull/10291), [#10083](https://github.com/manaflow-ai/cmux/pull/10083)); Mac hide and unhide swipes become row toggles ([#9727](https://github.com/manaflow-ai/cmux/pull/9727), [#10645](https://github.com/manaflow-ai/cmux/pull/10645)) -- thanks @azooz2003-bit!
@@ -1953,8 +1961,8 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.64.22] - 2026-08-03
 
 ### Fixed
-- Fix a crash seconds after launch on Intel Macs; cmux is now the only process-wide crash handler, and embedded GhosttyKit no longer links Ghostty's native Sentry initializer ([#9436](https://github.com/manaflow-ai/cmux/pull/9436))
-- Fix `cmux ssh <host>` failing immediately with a shell syntax error from the generated startup script ([#9425](https://github.com/manaflow-ai/cmux/pull/9425)) -- thanks @KousukeUchiyama for the report!
+- Fix a crash seconds after launch on Intel Macs; cmdr is now the only process-wide crash handler, and embedded GhosttyKit no longer links Ghostty's native Sentry initializer ([#9436](https://github.com/manaflow-ai/cmux/pull/9436))
+- Fix `cmdr ssh <host>` failing immediately with a shell syntax error from the generated startup script ([#9425](https://github.com/manaflow-ai/cmux/pull/9425)) -- thanks @KousukeUchiyama for the report!
 - Clear Dock notifications when you focus the pane that raised them ([#9418](https://github.com/manaflow-ai/cmux/pull/9418))
 - Keep a restored Claude agent on its own account instead of falling back to the ambient one ([#9419](https://github.com/manaflow-ai/cmux/pull/9419)) -- thanks @seanyoungberg for the report!
 - Stop bash shell integration printing `cannot overwrite existing file` on every prompt under `set -o noclobber` ([#9420](https://github.com/manaflow-ai/cmux/pull/9420)) -- thanks @8bit-void for the report!
@@ -1983,7 +1991,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Sidebar account and mobile pairing controls ([#8354](https://github.com/manaflow-ai/cmux/pull/8354)); sidebar metadata renders Markdown links ([#8663](https://github.com/manaflow-ai/cmux/pull/8663)) -- thanks @djova!
 - Notification feed read state is a leading swipe with mark-unread ([#8868](https://github.com/manaflow-ai/cmux/pull/8868)) -- thanks @azooz2003-bit!
 - Idle background agents hibernate under critical memory pressure even when routine Agent Hibernation is off ([#9090](https://github.com/manaflow-ai/cmux/pull/9090))
-- `cmux restore` runs without a shell ([#9265](https://github.com/manaflow-ai/cmux/pull/9265))
+- `cmdr restore` runs without a shell ([#9265](https://github.com/manaflow-ai/cmux/pull/9265))
 - iOS (beta): stream Mac browser panes to the phone, interactive and pixel-perfect, with dialogs mirrored ([#8298](https://github.com/manaflow-ai/cmux/pull/8298)) -- thanks @azooz2003-bit!
 - iOS (beta): chronological notification feed ([#8210](https://github.com/manaflow-ai/cmux/pull/8210)) -- thanks @azooz2003-bit!
 - iOS (beta): launch agent workspaces straight from the task composer ([#7670](https://github.com/manaflow-ai/cmux/pull/7670))
@@ -1999,7 +2007,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - iOS (beta): removing a Mac from a phone hides it for that phone only, instead of deleting it everywhere ([#8760](https://github.com/manaflow-ai/cmux/pull/8760), [#8778](https://github.com/manaflow-ai/cmux/pull/8778)) -- thanks @azooz2003-bit!
 
 ### Fixed
-- Fix leaked `openThread` loops burning ~90% of cmux idle CPU ([#8851](https://github.com/manaflow-ai/cmux/pull/8851))
+- Fix leaked `openThread` loops burning ~90% of cmdr idle CPU ([#8851](https://github.com/manaflow-ai/cmux/pull/8851))
 - Fix workspace-switch renderer freezes ([#8793](https://github.com/manaflow-ai/cmux/pull/8793)), reclaim hidden Ghostty renderer memory ([#8998](https://github.com/manaflow-ai/cmux/pull/8998)), and fix the Vault sidebar beachball at large session counts ([#8680](https://github.com/manaflow-ai/cmux/pull/8680))
 - Fix Vim Mode cursor and selection rendering ([#8995](https://github.com/manaflow-ai/cmux/pull/8995))
 - Fix TextBox IME composition rendering ([#8688](https://github.com/manaflow-ai/cmux/pull/8688))
@@ -2014,7 +2022,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Stop the sidebar PR poller from re-downloading every repo's full PR list on each poll ([#8521](https://github.com/manaflow-ai/cmux/pull/8521)) -- thanks @joshfree!
 - Restore Codex ([#9370](https://github.com/manaflow-ai/cmux/pull/9370)), Kimi Code ([#8584](https://github.com/manaflow-ai/cmux/pull/8584)), Grok ([#9382](https://github.com/manaflow-ai/cmux/pull/9382)), and Pi ([#9399](https://github.com/manaflow-ai/cmux/pull/9399)) sessions across relaunch, and stop duplicate agent resumes ([#8619](https://github.com/manaflow-ai/cmux/pull/8619))
 - ssh-tmux: fix focus after single-pane promotion ([#9020](https://github.com/manaflow-ai/cmux/pull/9020)), named-key encoding for the remote `TERM` ([#9273](https://github.com/manaflow-ai/cmux/pull/9273)), and terminal replies leaking into reattached panes ([#9272](https://github.com/manaflow-ai/cmux/pull/9272)); fix workspace shortcuts from hosted tmux terminals ([#8621](https://github.com/manaflow-ai/cmux/pull/8621))
-- Fix SSH relay deadlock after app restart ([#9105](https://github.com/manaflow-ai/cmux/pull/9105)), stale SSH workspace connection status ([#9085](https://github.com/manaflow-ai/cmux/pull/9085)), remote PTY `PATH` inherited from cmuxd ([#8677](https://github.com/manaflow-ai/cmux/pull/8677)), and login-shell resolution before terminal spawn ([#8681](https://github.com/manaflow-ai/cmux/pull/8681))
+- Fix SSH relay deadlock after app restart ([#9105](https://github.com/manaflow-ai/cmux/pull/9105)), stale SSH workspace connection status ([#9085](https://github.com/manaflow-ai/cmux/pull/9085)), remote PTY `PATH` inherited from cmdrd ([#8677](https://github.com/manaflow-ai/cmux/pull/8677)), and login-shell resolution before terminal spawn ([#8681](https://github.com/manaflow-ai/cmux/pull/8681))
 - Fix sidebar reopen cutoff render ([#8626](https://github.com/manaflow-ai/cmux/pull/8626)), row clipping during height-changing reorder ([#9189](https://github.com/manaflow-ai/cmux/pull/9189)), idle layout livelock ([#8532](https://github.com/manaflow-ai/cmux/pull/8532)), and status URL clicks ([#8528](https://github.com/manaflow-ai/cmux/pull/8528))
 - Fix Dock paste routing to the selected terminal ([#9112](https://github.com/manaflow-ai/cmux/pull/9112)), Dock terminal working-directory inheritance ([#8691](https://github.com/manaflow-ai/cmux/pull/8691)), and Cmd-click link opening in Dock terminals ([#8594](https://github.com/manaflow-ai/cmux/pull/8594))
 - Browser: fix navigation for terminal-wrapped URL pastes ([#8601](https://github.com/manaflow-ai/cmux/pull/8601)), automation recovery after load failures ([#8548](https://github.com/manaflow-ai/cmux/pull/8548)), partial blank screenshots ([#9281](https://github.com/manaflow-ai/cmux/pull/9281)), and blurred Google Sheets canvas rendering ([#8697](https://github.com/manaflow-ai/cmux/pull/8697))
@@ -2054,7 +2062,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Attach images to todos ([#8117](https://github.com/manaflow-ai/cmux/pull/8117)) -- thanks @azooz2003-bit!
 - OpenCode: Fork Conversation from the tab context menu ([#8140](https://github.com/manaflow-ai/cmux/pull/8140))
 - Resize browser pane viewports ([#8072](https://github.com/manaflow-ai/cmux/pull/8072))
-- CLI: `cmux ssh` accepts an initial remote command ([#8439](https://github.com/manaflow-ai/cmux/pull/8439))
+- CLI: `cmdr ssh` accepts an initial remote command ([#8439](https://github.com/manaflow-ai/cmux/pull/8439))
 - Share native SSH connections per host ([#8308](https://github.com/manaflow-ai/cmux/pull/8308))
 - Notify on fatal Codex turn errors ([#8170](https://github.com/manaflow-ai/cmux/pull/8170))
 - iOS (beta): files gallery with folders, previews, and a streaming viewer ([#8287](https://github.com/manaflow-ai/cmux/pull/8287)) -- thanks @azooz2003-bit!
@@ -2062,7 +2070,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ### Changed
 - Update pill installs are causal and fail visibly instead of silently ([#8375](https://github.com/manaflow-ai/cmux/pull/8375))
 - The sidebar scroll indicator shows only while scrolling ([#7976](https://github.com/manaflow-ai/cmux/pull/7976))
-- Group cmux TUI context menu actions ([#8225](https://github.com/manaflow-ai/cmux/pull/8225))
+- Group cmdr TUI context menu actions ([#8225](https://github.com/manaflow-ai/cmux/pull/8225))
 - Reap the persistent SSH daemon when its workspace closes ([#8073](https://github.com/manaflow-ai/cmux/pull/8073))
 - Tighten terminal textbox top spacing ([#8322](https://github.com/manaflow-ai/cmux/pull/8322))
 
@@ -2125,11 +2133,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - A coordinated memory-pressure response that reclaims hidden terminal renderers ([#7496](https://github.com/manaflow-ai/cmux/pull/7496), [#7050](https://github.com/manaflow-ai/cmux/pull/7050))
 - Campfire agent support ([#5813](https://github.com/manaflow-ai/cmux/pull/5813)) -- thanks @NishantJoshi00!
 - Ollama agent support: detection, turn notifications, and relaunch resume ([#7907](https://github.com/manaflow-ai/cmux/pull/7907))
-- Kimi Code hook integration via `cmux hooks setup` ([#7201](https://github.com/manaflow-ai/cmux/pull/7201)) -- thanks @liruifengv!
+- Kimi Code hook integration via `cmdr hooks setup` ([#7201](https://github.com/manaflow-ai/cmux/pull/7201)) -- thanks @liruifengv!
 - Updated Pi hook integration and closed oh-my-pi (omp) gaps ([#7008](https://github.com/manaflow-ai/cmux/pull/7008), [#7568](https://github.com/manaflow-ai/cmux/pull/7568))
 - Per-category agent notification settings, gated on genuinely background work ([#7129](https://github.com/manaflow-ai/cmux/pull/7129))
 - Workspace notification submenu ([#7263](https://github.com/manaflow-ai/cmux/pull/7263)) and a `notifications.suppressOnlyFocusedSurface` setting ([#6893](https://github.com/manaflow-ai/cmux/pull/6893))
-- Bridge Claude Code's PushNotification tool into cmux notifications ([#7385](https://github.com/manaflow-ai/cmux/pull/7385))
+- Bridge Claude Code's PushNotification tool into cmdr notifications ([#7385](https://github.com/manaflow-ai/cmux/pull/7385))
 - Durable tab deep links that survive app restarts ([#5769](https://github.com/manaflow-ai/cmux/pull/5769))
 - Terminal tabs show the active agent's brand icon in a static slot ([#7607](https://github.com/manaflow-ai/cmux/pull/7607))
 - Browser: HTTP basic-auth prompt ([#2500](https://github.com/manaflow-ai/cmux/pull/2500)) -- thanks @lucaspiritogit!
@@ -2140,7 +2148,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Zoom shortcuts for text file previews ([#7157](https://github.com/manaflow-ai/cmux/pull/7157)) -- thanks @Nauxie!
 - Open `file://` links from the terminal in the OS default app ([#7122](https://github.com/manaflow-ai/cmux/pull/7122))
 - Entrypoints to create empty workspace groups ([#7061](https://github.com/manaflow-ai/cmux/pull/7061)) -- thanks @azooz2003-bit!
-- CLI: `cmux ssh-session-attach --split` anchors in the target workspace ([#7376](https://github.com/manaflow-ai/cmux/pull/7376)); shorter unknown-command errors with suggestions ([#7329](https://github.com/manaflow-ai/cmux/pull/7329))
+- CLI: `cmdr ssh-session-attach --split` anchors in the target workspace ([#7376](https://github.com/manaflow-ai/cmux/pull/7376)); shorter unknown-command errors with suggestions ([#7329](https://github.com/manaflow-ai/cmux/pull/7329))
 
 ### Changed
 - Settings opens in a reliable AppKit-owned window with modern chrome and a restored sidebar toggle ([#7783](https://github.com/manaflow-ai/cmux/pull/7783), [#8015](https://github.com/manaflow-ai/cmux/pull/8015), [#8047](https://github.com/manaflow-ai/cmux/pull/8047))
@@ -2151,11 +2159,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Updates now install the newest available version at install time ([#6853](https://github.com/manaflow-ai/cmux/pull/6853)); Sparkle 2.9.3 stops auto-update from killing running agents on macOS 26 ([#6678](https://github.com/manaflow-ai/cmux/pull/6678))
 - The new-workspace (+) dropdown is reorganized into explicit sections ([#7709](https://github.com/manaflow-ai/cmux/pull/7709))
 - Notification popover leads with workspace names ([#7769](https://github.com/manaflow-ai/cmux/pull/7769)); the sidebar shows more notification content ([#7965](https://github.com/manaflow-ai/cmux/pull/7965))
-- Suppress codex's blocking startup update prompt on cmux-driven resumes ([#7222](https://github.com/manaflow-ai/cmux/pull/7222))
+- Suppress codex's blocking startup update prompt on cmdr-driven resumes ([#7222](https://github.com/manaflow-ai/cmux/pull/7222))
 - Continue a handed-off Safari sign-in in the default browser ([#7805](https://github.com/manaflow-ai/cmux/pull/7805)); allow account switching after native sign-in ([#7146](https://github.com/manaflow-ai/cmux/pull/7146))
 - Move CLI socket command handling off the main thread ([#7357](https://github.com/manaflow-ai/cmux/pull/7357))
 - Open local HTML previews without stealing focus ([#6717](https://github.com/manaflow-ai/cmux/pull/6717))
-- Preserve plain `ANTHROPIC_MODEL` inside cmux so Opus keeps the Max-plan 1M window ([#7059](https://github.com/manaflow-ai/cmux/pull/7059))
+- Preserve plain `ANTHROPIC_MODEL` inside cmdr so Opus keeps the Max-plan 1M window ([#7059](https://github.com/manaflow-ai/cmux/pull/7059))
 
 ### Fixed
 - Fix runaway scrolling with high-resolution mice ([#6449](https://github.com/manaflow-ai/cmux/pull/6449)) -- thanks @samuelpatro!
@@ -2172,11 +2180,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Claude hook acks are silent JSON instead of a visible OK block in Claude Code ([#7963](https://github.com/manaflow-ai/cmux/pull/7963)) -- thanks @cameronsjo!
 - Resolve agent notification targets from live identity at delivery time ([#7946](https://github.com/manaflow-ai/cmux/pull/7946))
 - Fix the Claude shim mutual exec loop ([#7010](https://github.com/manaflow-ai/cmux/pull/7010)); fix oh-my-zsh agent auto-resume ([#7089](https://github.com/manaflow-ai/cmux/pull/7089))
-- Fix garbled Claude Code TUI in `cmux ssh` remote workspaces ([#6831](https://github.com/manaflow-ai/cmux/pull/6831))
+- Fix garbled Claude Code TUI in `cmdr ssh` remote workspaces ([#6831](https://github.com/manaflow-ai/cmux/pull/6831))
 - Persist Claude transcript lookups across agent-index reloads ([#7350](https://github.com/manaflow-ai/cmux/pull/7350)); keep forkable sessions with stale pids ([#6803](https://github.com/manaflow-ai/cmux/pull/6803))
 - Fix SSH workspaces not reattaching after the Mac sleeps ([#7987](https://github.com/manaflow-ai/cmux/pull/7987)) -- thanks @petrcernansky for the report!
 - Preserve one-shot SSH output after disconnect ([#7914](https://github.com/manaflow-ai/cmux/pull/7914))
-- Fix `cmux ssh` against hosts configured with RemoteCommand/RequestTTY ([#7359](https://github.com/manaflow-ai/cmux/pull/7359))
+- Fix `cmdr ssh` against hosts configured with RemoteCommand/RequestTTY ([#7359](https://github.com/manaflow-ai/cmux/pull/7359))
 - Fix SSH PTY input loss and reordering at reconnect seams ([#7717](https://github.com/manaflow-ai/cmux/pull/7717)); stop the reattach loop aborting after one retry ([#7711](https://github.com/manaflow-ai/cmux/pull/7711)); fix a cleanup reconnect storm ([#7741](https://github.com/manaflow-ai/cmux/pull/7741))
 - Fix the stale "Connected" badge on dead remote SSH workspaces ([#7828](https://github.com/manaflow-ai/cmux/pull/7828)); fix remote SSH workspace cwd tracking ([#6747](https://github.com/manaflow-ai/cmux/pull/6747))
 - Remote tmux: open the shared ControlMaster before the attach burst so all sessions mirror ([#6839](https://github.com/manaflow-ai/cmux/pull/6839))
@@ -2218,7 +2226,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - iOS (beta): show which features a Mac update unlocks when the connected Mac is older ([#7960](https://github.com/manaflow-ai/cmux/pull/7960)) -- thanks @azooz2003-bit!
 - iOS (beta): full-height terminal output and render/viewport fixes ([#7071](https://github.com/manaflow-ai/cmux/pull/7071), [#7150](https://github.com/manaflow-ai/cmux/pull/7150), [#7172](https://github.com/manaflow-ai/cmux/pull/7172), [#7175](https://github.com/manaflow-ai/cmux/pull/7175)) -- thanks @azooz2003-bit!
 - iOS (beta): optimistically scroll to bottom when typing while scrolled up ([#7196](https://github.com/manaflow-ai/cmux/pull/7196))
-- iOS (beta): `cmux mobile set-font` live-resizes the mirrored terminal ([#6674](https://github.com/manaflow-ai/cmux/pull/6674))
+- iOS (beta): `cmdr mobile set-font` live-resizes the mirrored terminal ([#6674](https://github.com/manaflow-ai/cmux/pull/6674))
 
 ### Thanks to 29 contributors!
 
@@ -2267,7 +2275,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Searchable, uncapped diff viewer branch-base picker with smart defaults ([#6484](https://github.com/manaflow-ai/cmux/pull/6484)) -- thanks @azooz2003-bit!
 - Mark workspaces read/unread and clear notifications from the workspace group menu ([#6535](https://github.com/manaflow-ai/cmux/pull/6535)) -- thanks @azooz2003-bit!
 - Profiling capture action with a live progress window ([#6433](https://github.com/manaflow-ai/cmux/pull/6433), [#6440](https://github.com/manaflow-ai/cmux/pull/6440))
-- `cmux remotes` CLI to manage device-registry routes ([#6096](https://github.com/manaflow-ai/cmux/pull/6096))
+- `cmdr remotes` CLI to manage device-registry routes ([#6096](https://github.com/manaflow-ai/cmux/pull/6096))
 - Flag "Needs input" for blocked AskUserQuestion and ExitPlanMode prompts under `--dangerously-skip-permissions` ([#6608](https://github.com/manaflow-ai/cmux/pull/6608))
 - iOS (beta): on-device voice dictation in the composer ([#6197](https://github.com/manaflow-ai/cmux/pull/6197))
 - iOS (beta): image attachments in the composer ([#6102](https://github.com/manaflow-ai/cmux/pull/6102))
@@ -2332,9 +2340,9 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix a QuickLook preview crash on a deactivated QLPreviewView ([#6402](https://github.com/manaflow-ai/cmux/pull/6402)) -- thanks @thiveeiyan!
 - Fix terminal content duplication on window resize ([#6386](https://github.com/manaflow-ai/cmux/pull/6386)) -- thanks @mvanhorn!
 - Stop the main window drifting down on sleep/wake ([#6305](https://github.com/manaflow-ai/cmux/pull/6305)) -- thanks @sergej-koscejev!
-- Fix stale cmux ssh pane resize by reconciling remote PTY size after arming SIGWINCH, and fix resize with SSH ControlMaster ([#5989](https://github.com/manaflow-ai/cmux/pull/5989), [#6432](https://github.com/manaflow-ai/cmux/pull/6432)) -- thanks @kylejcaron!
+- Fix stale cmdr ssh pane resize by reconciling remote PTY size after arming SIGWINCH, and fix resize with SSH ControlMaster ([#5989](https://github.com/manaflow-ai/cmux/pull/5989), [#6432](https://github.com/manaflow-ai/cmux/pull/6432)) -- thanks @kylejcaron!
 - Sync remote tmux session renames to the mirror workspace title, and fix session discovery under a non-UTF-8 remote locale ([#6602](https://github.com/manaflow-ai/cmux/pull/6602), [#6568](https://github.com/manaflow-ai/cmux/pull/6568)) -- thanks @mxschmitt!
-- Fix the cmux ssh-tmux socket path being too long for AF_UNIX ([#6465](https://github.com/manaflow-ai/cmux/pull/6465)) -- thanks @mxschmitt!
+- Fix the cmdr ssh-tmux socket path being too long for AF_UNIX ([#6465](https://github.com/manaflow-ai/cmux/pull/6465)) -- thanks @mxschmitt!
 - Fix remote-tmux mirror buffer truncation on a cross-DPI display move, and restore the bonsplit pointer so ssh-tmux tab reorders sync to tmux ([#6393](https://github.com/manaflow-ai/cmux/pull/6393), [#6438](https://github.com/manaflow-ai/cmux/pull/6438)) -- thanks @robertnisipeanu!
 - Merge user `--settings` into injected hook settings in the claude wrapper ([#5388](https://github.com/manaflow-ai/cmux/pull/5388)) -- thanks @choi88andys!
 - Bound iOS pairing attempts and fix the Pair iPhone window (Cmd+W, sizing, layout, QR padding, failure copy) ([#6495](https://github.com/manaflow-ai/cmux/pull/6495), [#6038](https://github.com/manaflow-ai/cmux/pull/6038))
@@ -2451,7 +2459,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - `when` context clauses for keyboard shortcuts with VS Code-style context keys and operators, and the Select Workspace/Surface 1…9 shortcuts (⌘1–9) are now rebindable ([#5196](https://github.com/manaflow-ai/cmux/pull/5196))
 - New Browser Workspace command (Option+Cmd+N) ([#5926](https://github.com/manaflow-ai/cmux/pull/5926))
 - Browser view actions in the CLI (react-grab, devtools, console, focus-mode, zoom, history) with a more reliable automation lane ([#5766](https://github.com/manaflow-ai/cmux/pull/5766), [#5778](https://github.com/manaflow-ai/cmux/pull/5778))
-- `cmux window display` to place a window on a named display ([#5804](https://github.com/manaflow-ai/cmux/pull/5804)) -- thanks @azooz2003-bit!
+- `cmdr window display` to place a window on a named display ([#5804](https://github.com/manaflow-ai/cmux/pull/5804)) -- thanks @azooz2003-bit!
 - Workspace group commands in the cloud CLI relay ([#5856](https://github.com/manaflow-ai/cmux/pull/5856)) -- thanks @azooz2003-bit!
 - Fish shell integration ([#5678](https://github.com/manaflow-ai/cmux/pull/5678))
 - React and Solid agent session panels ([#4429](https://github.com/manaflow-ai/cmux/pull/4429))
@@ -2477,12 +2485,12 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix light themes rendering white-on-white terminals ([#5826](https://github.com/manaflow-ai/cmux/pull/5826)) -- thanks @abdullahnauman2 for the report!
 - Hide the sidebar scrollbar when content fits and fade the overlay knob when idle ([#4767](https://github.com/manaflow-ai/cmux/pull/4767), [#5846](https://github.com/manaflow-ai/cmux/pull/5846), [#5955](https://github.com/manaflow-ai/cmux/pull/5955)) -- thanks @yigitkonur for the report!
 - Fix recurring main-thread livelocks with many workspaces and agent sessions, and a UI freeze when closing tabs ([#5708](https://github.com/manaflow-ai/cmux/pull/5708), [#5859](https://github.com/manaflow-ai/cmux/pull/5859), [#5673](https://github.com/manaflow-ai/cmux/pull/5673), [#5669](https://github.com/manaflow-ai/cmux/pull/5669))
-- Cmd-click links inside fullscreen TUIs (Claude, Codex) now open in cmux's browser instead of the system default ([#5406](https://github.com/manaflow-ai/cmux/pull/5406)) -- thanks @denysshnurenko for the report!
+- Cmd-click links inside fullscreen TUIs (Claude, Codex) now open in cmdr's browser instead of the system default ([#5406](https://github.com/manaflow-ai/cmux/pull/5406)) -- thanks @denysshnurenko for the report!
 - Fix OSC 8 Cmd-click hyperlinks in terminal panes ([#3580](https://github.com/manaflow-ai/cmux/pull/3580))
 - Surface needs-input attention (sidebar status, bell, tab elevation) for blocking PermissionRequest hook decisions ([#5313](https://github.com/manaflow-ai/cmux/pull/5313)) -- thanks @Dukeman330 for the report!
-- Fix resumed Claude sessions dropping cmux hooks when `claude` doesn't resolve to the wrapper ([#5721](https://github.com/manaflow-ai/cmux/pull/5721)) -- thanks @Lipdog for the report!
+- Fix resumed Claude sessions dropping cmdr hooks when `claude` doesn't resolve to the wrapper ([#5721](https://github.com/manaflow-ai/cmux/pull/5721)) -- thanks @Lipdog for the report!
 - Preserve user Claude settings on resume ([#5661](https://github.com/manaflow-ai/cmux/pull/5661))
-- Fix forked Claude sessions restoring the parent session after a cmux restart, and restore missing Fork Conversation entries ([#5910](https://github.com/manaflow-ai/cmux/pull/5910), [#5937](https://github.com/manaflow-ai/cmux/pull/5937))
+- Fix forked Claude sessions restoring the parent session after a cmdr restart, and restore missing Fork Conversation entries ([#5910](https://github.com/manaflow-ai/cmux/pull/5910), [#5937](https://github.com/manaflow-ai/cmux/pull/5937))
 - Recover session restore from a corrupt snapshot via the rolling backup ([#5914](https://github.com/manaflow-ai/cmux/pull/5914))
 - Keep Codex permission hooks non-blocking ([#5507](https://github.com/manaflow-ai/cmux/pull/5507))
 - Browser: fix the context menu opening the wrong link, wrong image download filenames, and loopback URLs hitting the system proxy on local workspaces ([#5780](https://github.com/manaflow-ai/cmux/pull/5780), [#5938](https://github.com/manaflow-ai/cmux/pull/5938), [#5915](https://github.com/manaflow-ai/cmux/pull/5915))
@@ -2523,10 +2531,10 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.64.14] - 2026-06-06
 
 ### Added
-- iPhone companion app (beta): pair an iPhone from the new Mobile Connect window (also in the command palette) and attach to your Mac's terminals from your phone, with a configurable pairing port and opt-in forwarding of terminal notifications; the iOS beta ships on TestFlight as cmux BETA ([#5079](https://github.com/manaflow-ai/cmux/pull/5079), [#5493](https://github.com/manaflow-ai/cmux/pull/5493), [#5489](https://github.com/manaflow-ai/cmux/pull/5489), [#5518](https://github.com/manaflow-ai/cmux/pull/5518))
+- iPhone companion app (beta): pair an iPhone from the new Mobile Connect window (also in the command palette) and attach to your Mac's terminals from your phone, with a configurable pairing port and opt-in forwarding of terminal notifications; the iOS beta ships on TestFlight as cmdr BETA ([#5079](https://github.com/manaflow-ai/cmux/pull/5079), [#5493](https://github.com/manaflow-ai/cmux/pull/5493), [#5489](https://github.com/manaflow-ai/cmux/pull/5489), [#5518](https://github.com/manaflow-ai/cmux/pull/5518))
 - Drag a workspace into another window's sidebar to move it between windows, including grouped workspaces ([#5399](https://github.com/manaflow-ai/cmux/pull/5399))
 - Sign In and Sign Out commands in the command palette ([#5529](https://github.com/manaflow-ai/cmux/pull/5529))
-- OMP agent hook integration with notifications and session restore via `cmux hooks omp` ([#5413](https://github.com/manaflow-ai/cmux/pull/5413)) -- thanks @joshrzemien!
+- OMP agent hook integration with notifications and session restore via `cmdr hooks omp` ([#5413](https://github.com/manaflow-ai/cmux/pull/5413)) -- thanks @joshrzemien!
 
 ### Changed
 - Custom sidebar extensions now run out-of-process with an isolated interpreter, so a broken sidebar can't hang or crash the app ([#5294](https://github.com/manaflow-ai/cmux/pull/5294), [#5382](https://github.com/manaflow-ai/cmux/pull/5382)) -- thanks @azooz2003-bit!
@@ -2544,8 +2552,8 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix the sidebar close button hidden under wrapped workspace titles ([#5488](https://github.com/manaflow-ai/cmux/pull/5488))
 - Fix notification sound selection so the picker previews the selected sound and notifications play it ([#5480](https://github.com/manaflow-ai/cmux/pull/5480))
 - Restore the menu bar icon dropdown menu on click ([#5451](https://github.com/manaflow-ai/cmux/pull/5451))
-- Fix OSC control sequences (e.g. terminal background color) printed as literal text when sent via `cmux send` ([#5509](https://github.com/manaflow-ai/cmux/pull/5509))
-- Fix native Claude resume dropping cmux hooks, so notifications and status tracking keep working on resumed sessions ([#5430](https://github.com/manaflow-ai/cmux/pull/5430))
+- Fix OSC control sequences (e.g. terminal background color) printed as literal text when sent via `cmdr send` ([#5509](https://github.com/manaflow-ai/cmux/pull/5509))
+- Fix native Claude resume dropping cmdr hooks, so notifications and status tracking keep working on resumed sessions ([#5430](https://github.com/manaflow-ai/cmux/pull/5430))
 - Fix Agent Hibernation for node-backed Claude sessions ([#5433](https://github.com/manaflow-ai/cmux/pull/5433))
 - Codex resume hardening: keep restored surfaces from jumbling and preserve `CODEX_HOME` so non-default Codex homes resume correctly ([#5351](https://github.com/manaflow-ai/cmux/pull/5351))
 - Fix Cmd +/- zoom in the browser and Markdown viewer on non-US keyboard layouts ([#5394](https://github.com/manaflow-ai/cmux/pull/5394))
@@ -2567,12 +2575,12 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Added
 - Browser focus mode ([#4573](https://github.com/manaflow-ai/cmux/pull/4573))
-- SSH agent forwarding for `cmux ssh`, so remote sessions can use your local SSH keys ([#5301](https://github.com/manaflow-ai/cmux/pull/5301))
+- SSH agent forwarding for `cmdr ssh`, so remote sessions can use your local SSH keys ([#5301](https://github.com/manaflow-ai/cmux/pull/5301))
 - Vibe-codable custom sidebars: a runtime Swift interpreter for building your own sidebar, behind a Beta Features flag, with CLI validation and live reload ([#5254](https://github.com/manaflow-ai/cmux/pull/5254), [#5327](https://github.com/manaflow-ai/cmux/pull/5327)) -- thanks @azooz2003-bit!
 - Browser mouse back and forward button support ([#5197](https://github.com/manaflow-ai/cmux/pull/5197))
 - Persisted word-wrap setting for the file editor ([#5247](https://github.com/manaflow-ai/cmux/pull/5247))
 - "Open Current Directory in Devin" command ([#5288](https://github.com/manaflow-ai/cmux/pull/5288)) -- thanks @MaxiAschenbrenner!
-- Live status reporting in the Amp Neo session plugin, driving the cmux tab status bar ([#5235](https://github.com/manaflow-ai/cmux/pull/5235)) -- thanks @HamptonMakes!
+- Live status reporting in the Amp Neo session plugin, driving the cmdr tab status bar ([#5235](https://github.com/manaflow-ai/cmux/pull/5235)) -- thanks @HamptonMakes!
 
 ### Changed
 - Anchor the textbox autocomplete to the cursor ([#5021](https://github.com/manaflow-ai/cmux/pull/5021))
@@ -2586,7 +2594,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix a browser pane render loop that re-navigated the WebView on every CoreAnimation commit (~39% main-thread CPU) ([#5311](https://github.com/manaflow-ai/cmux/pull/5311))
 - Fix a WebKit post-wake crash with sleep/wake-aware hidden-webview discard scheduling ([#5315](https://github.com/manaflow-ai/cmux/pull/5315)) -- thanks @azooz2003-bit!
 - Fix the Markdown and file-preview text editor hanging at 100% CPU on click or drag-select by forcing a TextKit 1 stack ([#5257](https://github.com/manaflow-ai/cmux/pull/5257))
-- Stop cmux from launching child processes under Rosetta on Apple Silicon ([#5306](https://github.com/manaflow-ai/cmux/pull/5306)) -- thanks @CharlesWiltgen for the report!
+- Stop cmdr from launching child processes under Rosetta on Apple Silicon ([#5306](https://github.com/manaflow-ai/cmux/pull/5306)) -- thanks @CharlesWiltgen for the report!
 - Recover terminal focus when the first responder is stranded in another window ([#5296](https://github.com/manaflow-ai/cmux/pull/5296))
 - Fix the browser address bar so a single click places a caret instead of selecting the whole URL ([#5270](https://github.com/manaflow-ai/cmux/pull/5270))
 - Fix copy-mode vim keys (j/k/h/l) swallowed under non-ASCII input sources (Korean, Japanese Kana, Zhuyin) ([#5292](https://github.com/manaflow-ai/cmux/pull/5292)) -- thanks @pstanton237!
@@ -2634,12 +2642,12 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Fixed
 - Fix Starship and other custom prompts going static in bash by composing the prompt bootstrap with the user's existing `PROMPT_COMMAND` ([#5187](https://github.com/manaflow-ai/cmux/pull/5187)) -- thanks @xzjncu for the report!
-- Report remote PTY allocation failures loudly so `cmux ssh` no longer fails silently when remote PTY attach fails ([#5186](https://github.com/manaflow-ai/cmux/pull/5186)) -- thanks @windyslow for the report!
+- Report remote PTY allocation failures loudly so `cmdr ssh` no longer fails silently when remote PTY attach fails ([#5186](https://github.com/manaflow-ai/cmux/pull/5186)) -- thanks @windyslow for the report!
 - Fix a main-thread hang from focus-surface broadcast re-entrancy triggered by custom shortcuts ([#5108](https://github.com/manaflow-ai/cmux/pull/5108)) -- thanks @wzh4464 for the report!
 - Restore the right-click sidebar view switcher and built-in views (Default Workspaces, Project Worktrees, and others) ([#5182](https://github.com/manaflow-ai/cmux/pull/5182))
 - Strip terminal-color OSC sequences from restored scrollback so old sessions no longer keep a previous theme's colors (white-on-white after a theme change) ([#5175](https://github.com/manaflow-ai/cmux/pull/5175))
 - Fix the browser Web Inspector reopening by itself after manual close and navigation ([#5180](https://github.com/manaflow-ai/cmux/pull/5180))
-- Honor the Settings rebinding of Global Search by parsing package object-form `cmux.json` shortcut bindings ([#5143](https://github.com/manaflow-ai/cmux/pull/5143))
+- Honor the Settings rebinding of Global Search by parsing package object-form `cmdr.json` shortcut bindings ([#5143](https://github.com/manaflow-ai/cmux/pull/5143))
 - Fix Claude fork and resume failing when the session had changed directories ([#5154](https://github.com/manaflow-ai/cmux/pull/5154))
 - Fix titlebar shortcut-hint pills clipped at the bottom on macOS 26.5 ([#5145](https://github.com/manaflow-ai/cmux/pull/5145))
 - Fall back to the default sidebar when extensions are disabled ([#5127](https://github.com/manaflow-ai/cmux/pull/5127)) -- thanks @azooz2003-bit!
@@ -2661,7 +2669,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Added
 - Workspace groups: select sidebar workspaces and press ⌘⇧G to group them under a collapsible header, with an anchor workspace, drag-to-group, in-group reorder, per-group color and icon, unread badges on the header, and a Delete Group action that closes all members ([#4815](https://github.com/manaflow-ai/cmux/pull/4815))
-- `cmux workspace-group` CLI namespace to create, remove, set-color, set-icon, move, and focus groups, with new-workspace placement configurable per group and via `cmux.json` ([#5018](https://github.com/manaflow-ai/cmux/pull/5018))
+- `cmdr workspace-group` CLI namespace to create, remove, set-color, set-icon, move, and focus groups, with new-workspace placement configurable per group and via `cmdr.json` ([#5018](https://github.com/manaflow-ai/cmux/pull/5018))
 - Focus history and Recently Closed history: navigate back and forward through recently focused workspaces and windows from the titlebar, and reopen recently closed surfaces from a searchable history pane ([#4160](https://github.com/manaflow-ai/cmux/pull/4160))
 - Agent Hibernation pauses idle agent sessions and restores them on demand to cut background resource use ([#4165](https://github.com/manaflow-ai/cmux/pull/4165))
 - Detachable SSH PTY daemon keeps remote sessions alive across reconnects so SSH workspaces survive a dropped connection ([#4807](https://github.com/manaflow-ai/cmux/pull/4807))
@@ -2669,10 +2677,10 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Browser tab audio mute toggle in the tab right-click menu, kept in sync with WebKit playback state ([#4911](https://github.com/manaflow-ai/cmux/pull/4911))
 - Fork Conversation action in the tab right-click menu, with configurable fork destinations ([#4888](https://github.com/manaflow-ai/cmux/pull/4888), [#4986](https://github.com/manaflow-ai/cmux/pull/4986) -- thanks @lawrence703!)
 - Xcode-style project visualizer pane ([#4996](https://github.com/manaflow-ai/cmux/pull/4996))
-- `cmux diff` command opens a CodeView diff viewer, with large git diffs streamed into the viewer before full render ([#4451](https://github.com/manaflow-ai/cmux/pull/4451), [#5016](https://github.com/manaflow-ai/cmux/pull/5016))
+- `cmdr diff` command opens a CodeView diff viewer, with large git diffs streamed into the viewer before full render ([#4451](https://github.com/manaflow-ai/cmux/pull/4451), [#5016](https://github.com/manaflow-ai/cmux/pull/5016))
 - Send Ctrl-F to Terminal passthrough action to force-stop Claude Code agents ([#5011](https://github.com/manaflow-ai/cmux/pull/5011))
 - Native Kiro CLI hook integration with notifications, task manager attribution, and session restore ([#4831](https://github.com/manaflow-ai/cmux/pull/4831))
-- Default terminal registration so the system terminal preference resolves to cmux ([#4935](https://github.com/manaflow-ai/cmux/pull/4935))
+- Default terminal registration so the system terminal preference resolves to cmdr ([#4935](https://github.com/manaflow-ai/cmux/pull/4935))
 - Configurable browser search providers ([#4849](https://github.com/manaflow-ai/cmux/pull/4849))
 - Terminal textbox input with beta TextBox defaults settings ([#4333](https://github.com/manaflow-ai/cmux/pull/4333), [#4773](https://github.com/manaflow-ai/cmux/pull/4773))
 - Viewport-aware workspace path display truncates sidebar paths to fit the available width ([#3730](https://github.com/manaflow-ai/cmux/pull/3730)) -- thanks @gonzaloserrano!
@@ -2699,7 +2707,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix bash job notification spam ([#4934](https://github.com/manaflow-ai/cmux/pull/4934))
 - Fix Claude hooks-disabled environment passthrough ([#4418](https://github.com/manaflow-ai/cmux/pull/4418))
 - Fix `NSFileHandle` process pipe read crashes ([#4800](https://github.com/manaflow-ai/cmux/pull/4800))
-- Fix cmux terminal environment injection ([#4728](https://github.com/manaflow-ai/cmux/pull/4728))
+- Fix cmdr terminal environment injection ([#4728](https://github.com/manaflow-ai/cmux/pull/4728))
 - Recognize Eternal Terminal for remote file drops ([#4712](https://github.com/manaflow-ai/cmux/pull/4712))
 - Fix Vault resume for non-ASCII paths ([#4683](https://github.com/manaflow-ai/cmux/pull/4683))
 - Fix Markdown files with trailing punctuation being detected as URLs ([#4594](https://github.com/manaflow-ai/cmux/pull/4594)) -- thanks @jasonko!
@@ -2740,13 +2748,13 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Added
 - Copy on Select setting copies the active terminal selection to the clipboard as soon as the mouse is released ([#4011](https://github.com/manaflow-ai/cmux/pull/4011)) -- thanks @kallioaleksi for the report!
-- CmuxExtensionKit sidebar prototypes showcase the upcoming extension API for custom workspace sidebars ([#4309](https://github.com/manaflow-ai/cmux/pull/4309))
+- CmdrExtensionKit sidebar prototypes showcase the upcoming extension API for custom workspace sidebars ([#4309](https://github.com/manaflow-ai/cmux/pull/4309))
 - Ghostty Settings command palette action opens the embedded Ghostty configuration directly ([#4654](https://github.com/manaflow-ai/cmux/pull/4654))
 - Warn before, or hide, the tab close button to prevent stray accidental closes ([#4632](https://github.com/manaflow-ai/cmux/pull/4632))
 - Skip the quit-confirm dialog on DEV builds and honor `app.confirmQuit` on stable/nightly ([db267718](https://github.com/manaflow-ai/cmux/commit/db26771847df84b44f585d352d1b3bd709cb9715))
 - Keep Codex notifications after interrupted turns so the badge survives a ctrl-c mid-stream ([#4583](https://github.com/manaflow-ai/cmux/pull/4583))
-- Move resume command approvals into `cmux.json` so per-repo configuration can preapprove agent resume invocations ([#4538](https://github.com/manaflow-ai/cmux/pull/4538))
-- `cmux reorder-workspaces` accepts batch input, supports `--dry-run`, and emits reorder events ([#4507](https://github.com/manaflow-ai/cmux/pull/4507))
+- Move resume command approvals into `cmdr.json` so per-repo configuration can preapprove agent resume invocations ([#4538](https://github.com/manaflow-ai/cmux/pull/4538))
+- `cmdr reorder-workspaces` accepts batch input, supports `--dry-run`, and emits reorder events ([#4507](https://github.com/manaflow-ai/cmux/pull/4507))
 
 ### Changed
 - Move the browser loading spinner onto Core Animation so it stays smooth during heavy rendering ([#4600](https://github.com/manaflow-ai/cmux/pull/4600))
@@ -2757,7 +2765,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix the `runProcess` pipe teardown crash hit when a process exits during stdout drain ([#4568](https://github.com/manaflow-ai/cmux/pull/4568))
 - Fix key repeat rendering lag in the terminal under sustained input ([#3986](https://github.com/manaflow-ai/cmux/pull/3986))
 - Fix asymmetric equalize splits so a 3+ pane row distributes evenly even when one pane started larger ([#4381](https://github.com/manaflow-ai/cmux/pull/4381))
-- Fix `cmux.json` split ratios so persisted ratios apply to restored splits ([#3980](https://github.com/manaflow-ai/cmux/pull/3980))
+- Fix `cmdr.json` split ratios so persisted ratios apply to restored splits ([#3980](https://github.com/manaflow-ai/cmux/pull/3980))
 - Fix browser URL bar stealing focus on tab switch ([#4623](https://github.com/manaflow-ai/cmux/pull/4623))
 - Forward Cmd+Up / Cmd+Down to the browser pane so Google Docs and other web apps can jump to top/bottom ([#4637](https://github.com/manaflow-ai/cmux/pull/4637))
 - Fix close shortcuts targeting the original window when the user has moved focus to a different one ([#4615](https://github.com/manaflow-ai/cmux/pull/4615))
@@ -2828,9 +2836,9 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Keep browser URL tied to committed navigation and harden provisional navigation state ([40863609](https://github.com/manaflow-ai/cmux/commit/4086360910a9f4d40312f0536fcb03cb662c4ea7), [e240c302](https://github.com/manaflow-ai/cmux/commit/e240c302a10d43dc8bbf7ff17700af514166316e))
 - Fix sidebar overlay contrast scheme and keep sidebar chrome readable across themes ([452745b6](https://github.com/manaflow-ai/cmux/commit/452745b65753953fed9d66cbb26878d6f755315b), [4223df74](https://github.com/manaflow-ai/cmux/commit/4223df74efe9bf0292c0b1e420950fdcb40c4e12))
 - Synchronize theme contrast on reload and align terminal scheme with live theme ([228f3abd](https://github.com/manaflow-ai/cmux/commit/228f3abdd9d1c8fb93f640c5c202e6d2c0dcd13a), [b6d34706](https://github.com/manaflow-ai/cmux/commit/b6d34706683f6f4bc5aec8a4054939c6465a854b))
-- Reload themes through the cmux socket so theme changes propagate to running instances ([1be9d26c](https://github.com/manaflow-ai/cmux/commit/1be9d26c3d79c92eff85fd8693973b5d893cd29b))
+- Reload themes through the cmdr socket so theme changes propagate to running instances ([1be9d26c](https://github.com/manaflow-ai/cmux/commit/1be9d26c3d79c92eff85fd8693973b5d893cd29b))
 - Foreground and reload after interactive theme picker ([b0f58e47](https://github.com/manaflow-ai/cmux/commit/b0f58e4761a6bce30b6a6c1abc3916134e16b234), [8a4e57cf](https://github.com/manaflow-ai/cmux/commit/8a4e57cf7db118faaa9a6e0409b4c63afde36d57))
-- Ignore inherited socket context from other cmux bundles ([b361e9a2](https://github.com/manaflow-ai/cmux/commit/b361e9a2fc04902864dda8197d82000d3330d3bb))
+- Ignore inherited socket context from other cmdr bundles ([b361e9a2](https://github.com/manaflow-ai/cmux/commit/b361e9a2fc04902864dda8197d82000d3330d3bb))
 - Preserve numbered shortcut stale-menu routing and remapped close defaults ([d198a962](https://github.com/manaflow-ai/cmux/commit/d198a96266990062d01a6d968158e64d773bd6a2), [f2b257fb](https://github.com/manaflow-ai/cmux/commit/f2b257fb452b59dc674da4cb91d9ea6e97538c88))
 - Clear restored unread on workspace resume and defer dismissal to focused panel ([b24cf548](https://github.com/manaflow-ai/cmux/commit/b24cf5484f26ef14cd1b90813c695607aad3b684), [f594d5a8](https://github.com/manaflow-ai/cmux/commit/f594d5a808dcf84a9c7492a03bf074071df85877))
 - Update Bonsplit minimal tab drag hit testing and keep titlebar drag handle out of pane tabs ([36fc880f](https://github.com/manaflow-ai/cmux/commit/36fc880fdd8a070a545fbb1febb04405543c00b6), [735dde1d](https://github.com/manaflow-ai/cmux/commit/735dde1dccd7e1902d13f1e46c1f99eff674f5cd))
@@ -2857,7 +2865,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Let terminal tabs move into existing workspaces ([#3890](https://github.com/manaflow-ai/cmux/pull/3890))
 - Browser: hidden webview discard settings ([#4245](https://github.com/manaflow-ai/cmux/pull/4245)) -- thanks @lidge-jun!
 - Browser: expose webview lifecycle state in `top` ([#4243](https://github.com/manaflow-ai/cmux/pull/4243)) -- thanks @lidge-jun!
-- Show `cmux open` in CLI help ([#4206](https://github.com/manaflow-ai/cmux/pull/4206))
+- Show `cmdr open` in CLI help ([#4206](https://github.com/manaflow-ai/cmux/pull/4206))
 
 ### Changed
 - Preload CLI-created browser panes offscreen so they're ready when the workspace becomes visible ([#4345](https://github.com/manaflow-ai/cmux/pull/4345))
@@ -2883,7 +2891,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix Cmd-hover bounds for spaced file paths ([#4291](https://github.com/manaflow-ai/cmux/pull/4291))
 - Fix light theme foreground rendering when using conditional `dark:X,light:Y` themes ([#4278](https://github.com/manaflow-ai/cmux/pull/4278))
 - Suppress browser editing shortcut replay ([#4186](https://github.com/manaflow-ai/cmux/pull/4186))
-- Discover cmux user themes so the light theme palette applies as expected ([#3956](https://github.com/manaflow-ai/cmux/pull/3956)) -- thanks @abdullahnauman2 for the report!
+- Discover cmdr user themes so the light theme palette applies as expected ([#3956](https://github.com/manaflow-ai/cmux/pull/3956)) -- thanks @abdullahnauman2 for the report!
 - Fix Web Inspector blank restore and close crash ([#4182](https://github.com/manaflow-ai/cmux/pull/4182))
 - Fix variant-aware CLI socket fallback ([#3543](https://github.com/manaflow-ai/cmux/pull/3543))
 - Cmd-click reload now duplicates the browser tab (Chrome parity) ([#4284](https://github.com/manaflow-ai/cmux/pull/4284))
@@ -2931,7 +2939,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Use transparent backgrounds for file preview panels so previews follow the active Ghostty theme opacity ([#4088](https://github.com/manaflow-ai/cmux/pull/4088))
 
 ### Fixed
-- Fix `cmux ssh` dropping keystrokes after connecting — the backgrounded ssh inside the startup wrapper now inherits the wrapper's stdin so typing reaches the remote shell ([#4135](https://github.com/manaflow-ai/cmux/pull/4135)) -- thanks @kays0x for the fix, @kenfdev and @liudp1988 for the reports!
+- Fix `cmdr ssh` dropping keystrokes after connecting — the backgrounded ssh inside the startup wrapper now inherits the wrapper's stdin so typing reaches the remote shell ([#4135](https://github.com/manaflow-ai/cmux/pull/4135)) -- thanks @kays0x for the fix, @kenfdev and @liudp1988 for the reports!
 - Keep the selected workspace visible after sidebar reorders ([#4083](https://github.com/manaflow-ai/cmux/pull/4083))
 - Fix Pi Vault icon and JSONL session titles ([#4120](https://github.com/manaflow-ai/cmux/pull/4120))
 
@@ -2946,7 +2954,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ## [0.64.5] - 2026-05-13
 
 ### Added
-- Codex Teams subagent panes that map `codex-teams` sessions into native cmux panes ([#4056](https://github.com/manaflow-ai/cmux/pull/4056))
+- Codex Teams subagent panes that map `codex-teams` sessions into native cmdr panes ([#4056](https://github.com/manaflow-ai/cmux/pull/4056))
 - Task Manager column sorting and Program Totals that aggregate repeated processes by name ([#4066](https://github.com/manaflow-ai/cmux/pull/4066))
 - Amp built-in restore and session plugin with hook installer ([be769af3](https://github.com/manaflow-ai/cmux/commit/be769af31d1adb5d9d00237a1f29b325a09c08f6)) -- thanks @comp615!
 - Menubar global search across windows, workspaces, panes, and surfaces ([#3908](https://github.com/manaflow-ai/cmux/pull/3908))
@@ -2954,7 +2962,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Workspace cwd inheritance setting ([#3921](https://github.com/manaflow-ai/cmux/pull/3921))
 - Right-sidebar CLI command parity ([#3810](https://github.com/manaflow-ai/cmux/pull/3810))
 - Bring notification CLI to panel parity with dismiss, mark-read, open, and jump-to-unread ([#3811](https://github.com/manaflow-ai/cmux/pull/3811))
-- Open supported files in cmux on cmd-click ([#4041](https://github.com/manaflow-ai/cmux/pull/4041))
+- Open supported files in cmdr on cmd-click ([#4041](https://github.com/manaflow-ai/cmux/pull/4041))
 - Unread defer shortcut ([#4086](https://github.com/manaflow-ai/cmux/pull/4086))
 - Pi agent icon ([#4057](https://github.com/manaflow-ai/cmux/pull/4057))
 - iMessage workspace ordering and live message previews ([#4062](https://github.com/manaflow-ai/cmux/pull/4062))
@@ -2962,17 +2970,17 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ### Changed
 - Enable Feed by default ([#3854](https://github.com/manaflow-ai/cmux/pull/3854))
 - Keep manually marked workspace and tab unread state sticky until you interact with the terminal, so navigation and focus don't clear it ([#4104](https://github.com/manaflow-ai/cmux/pull/4104))
-- Route markdown paths from `cmux open` and `file.open` into markdown preview panels instead of generic file preview panels ([#4085](https://github.com/manaflow-ai/cmux/pull/4085))
+- Route markdown paths from `cmdr open` and `file.open` into markdown preview panels instead of generic file preview panels ([#4085](https://github.com/manaflow-ai/cmux/pull/4085))
 - Rewritten Markdown viewer with a webview-based renderer ([#3664](https://github.com/manaflow-ai/cmux/pull/3664)) -- thanks @tobi!
-- Auto-preserve Vertex/Bedrock auth env when launching the Claude wrapper inside cmux ([#3714](https://github.com/manaflow-ai/cmux/pull/3714)) -- thanks @psh4607!
+- Auto-preserve Vertex/Bedrock auth env when launching the Claude wrapper inside cmdr ([#3714](https://github.com/manaflow-ai/cmux/pull/3714)) -- thanks @psh4607!
 - Approve installed Codex hooks during initial setup ([#4075](https://github.com/manaflow-ai/cmux/pull/4075))
 - Hide sidebar descriptions in title-only mode ([#4040](https://github.com/manaflow-ai/cmux/pull/4040))
 - Limit Cloud VMs by active provider state ([#4046](https://github.com/manaflow-ai/cmux/pull/4046))
-- Save crash diagnostics under cmux state ([#4077](https://github.com/manaflow-ai/cmux/pull/4077))
+- Save crash diagnostics under cmdr state ([#4077](https://github.com/manaflow-ai/cmux/pull/4077))
 - Reset Kitty keyboard mode at shell prompt boundaries ([#3870](https://github.com/manaflow-ai/cmux/pull/3870))
 - Narrow IME candidate key suppression ([#3867](https://github.com/manaflow-ai/cmux/pull/3867))
 - Keep Claude running after `/clear` ([#3631](https://github.com/manaflow-ai/cmux/pull/3631))
-- Clarify in `cmux --help` that `reload-config` covers Ghostty config too ([#4060](https://github.com/manaflow-ai/cmux/pull/4060))
+- Clarify in `cmdr --help` that `reload-config` covers Ghostty config too ([#4060](https://github.com/manaflow-ai/cmux/pull/4060))
 
 ### Fixed
 - Fix Korean 2-Set IME left/right terminal arrows ([#4095](https://github.com/manaflow-ai/cmux/pull/4095))
@@ -2986,18 +2994,18 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix stale SSH ControlPath cleanup before pane launch ([#3894](https://github.com/manaflow-ai/cmux/pull/3894))
 - Prevent Metal renderer row rebuild crash ([#3916](https://github.com/manaflow-ai/cmux/pull/3916))
 - Fix garbled Chinese paste text ([#3929](https://github.com/manaflow-ai/cmux/pull/3929))
-- Fix cmux frontmost state without keyboard focus ([#3907](https://github.com/manaflow-ai/cmux/pull/3907))
+- Fix cmdr frontmost state without keyboard focus ([#3907](https://github.com/manaflow-ai/cmux/pull/3907))
 - Reject unsupported durable Claude cron requests ([#3905](https://github.com/manaflow-ai/cmux/pull/3905))
-- Use absolute remote path for cmuxd-remote scp upload ([#3880](https://github.com/manaflow-ai/cmux/pull/3880)) -- thanks @bcb225 for the report!
+- Use absolute remote path for cmdrd-remote scp upload ([#3880](https://github.com/manaflow-ai/cmux/pull/3880)) -- thanks @bcb225 for the report!
 - Fix browser Return beep during sign-in ([#3843](https://github.com/manaflow-ai/cmux/pull/3843))
 - Honor focusPaneOnFirstClick for minimal-mode chrome and workspace sidebar ([#3881](https://github.com/manaflow-ai/cmux/pull/3881)) -- thanks @rursache for the report!
 - Preserve window position across sleep/wake with multiple monitors ([#3882](https://github.com/manaflow-ai/cmux/pull/3882)) -- thanks @al3kaz for the report!
 - Fix terminal TUI background seam ([#3903](https://github.com/manaflow-ai/cmux/pull/3903))
-- Pass Claude subcommands through the cmux wrapper ([#3871](https://github.com/manaflow-ai/cmux/pull/3871)) -- thanks @abdelibrahim-hh for the report!
+- Pass Claude subcommands through the cmdr wrapper ([#3871](https://github.com/manaflow-ai/cmux/pull/3871)) -- thanks @abdelibrahim-hh for the report!
 - Open bare `window.open(_blank)` without features as a tab instead of a popup ([#3245](https://github.com/manaflow-ai/cmux/pull/3245)) -- thanks @azu for the report!
 - Clear sidebar freeze after color/reorder so workspace rows keep updating ([#3874](https://github.com/manaflow-ai/cmux/pull/3874)) -- thanks @michaellopez for the report!
 - Keep update pill polling current after the first update ([#3833](https://github.com/manaflow-ai/cmux/pull/3833))
-- Redraw cmux window on focus regain even when the cursor is over the sidebar resize handle ([#3879](https://github.com/manaflow-ai/cmux/pull/3879)) -- thanks @mikesmitty for the report!
+- Redraw cmdr window on focus regain even when the cursor is over the sidebar resize handle ([#3879](https://github.com/manaflow-ai/cmux/pull/3879)) -- thanks @mikesmitty for the report!
 - Fix Cloud VM SSH attach and baked tooling ([#3786](https://github.com/manaflow-ai/cmux/pull/3786))
 - Fix multi-image terminal drops ([#3769](https://github.com/manaflow-ai/cmux/pull/3769))
 - Cover right sidebar tool panel in search
@@ -3024,8 +3032,8 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Added
 - Add `warnBeforeClosingTab` close-warning toggle to opt back into the close confirmation prompt ([#2808](https://github.com/manaflow-ai/cmux/pull/2808)) -- thanks @dandaka for the report!
-- Add `cmux browser cookies import` CLI for bringing cookies into cmux browser panes ([#3770](https://github.com/manaflow-ai/cmux/pull/3770))
-- Add guarded `cmux://ssh` deep links that prompt before launching SSH ([#3677](https://github.com/manaflow-ai/cmux/pull/3677))
+- Add `cmdr browser cookies import` CLI for bringing cookies into cmdr browser panes ([#3770](https://github.com/manaflow-ai/cmux/pull/3770))
+- Add guarded `cmdr://ssh` deep links that prompt before launching SSH ([#3677](https://github.com/manaflow-ai/cmux/pull/3677))
 - Restore Vault Pi agent sessions across relaunch ([#3582](https://github.com/manaflow-ai/cmux/pull/3582), [#3636](https://github.com/manaflow-ai/cmux/pull/3636)) -- thanks @garizs for the report!
 - Add Hermes Agent hook support ([#3585](https://github.com/manaflow-ai/cmux/pull/3585))
 - Per-agent toggles for hiding Claude, Codex, OpenCode, Gemini, and Rovo Dev session restore ([#3616](https://github.com/manaflow-ai/cmux/pull/3616))
@@ -3039,11 +3047,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Allow HTTP localhost subdomains in browser panes ([#3764](https://github.com/manaflow-ai/cmux/pull/3764))
 - Make browser find shortcuts respect remaps ([#3728](https://github.com/manaflow-ai/cmux/pull/3728))
 - Make Close Tab remaps own browser popup close ([#3830](https://github.com/manaflow-ai/cmux/pull/3830))
-- Alias top-level auth commands so `cmux signin` and `cmux signout` work without the `auth` prefix.
+- Alias top-level auth commands so `cmdr signin` and `cmdr signout` work without the `auth` prefix.
 
 ### Fixed
 - Fix stale terminal foreground after theme switch leaving white-on-white text in running sessions ([#3852](https://github.com/manaflow-ai/cmux/pull/3852))
-- Fix managed defaults replay overriding user changes after every `cmux.json` reload ([#3847](https://github.com/manaflow-ai/cmux/pull/3847))
+- Fix managed defaults replay overriding user changes after every `cmdr.json` reload ([#3847](https://github.com/manaflow-ai/cmux/pull/3847))
 - Preserve the Claude wrapper dev channel resume flag ([#3752](https://github.com/manaflow-ai/cmux/pull/3752)) -- thanks @Clean-Cole!
 - Fix SSH browser loopback fetches reaching backends on second forwarded ports ([#3820](https://github.com/manaflow-ai/cmux/pull/3820))
 - Fix modified Backspace deleting more than one character when an omnibar inline completion is showing ([#3842](https://github.com/manaflow-ai/cmux/pull/3842))
@@ -3066,7 +3074,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix Task Manager CPU sampling ([#3588](https://github.com/manaflow-ai/cmux/pull/3588))
 - Fix Cmd+N window size after the last window closes ([#3611](https://github.com/manaflow-ai/cmux/pull/3611)) -- thanks @bigtruth for the report!
 - Fix Match Terminal Background sidebar toggle snapping back on ([#3635](https://github.com/manaflow-ai/cmux/pull/3635))
-- Count cmux app RSS in Task Manager totals ([#3587](https://github.com/manaflow-ai/cmux/pull/3587))
+- Count cmdr app RSS in Task Manager totals ([#3587](https://github.com/manaflow-ai/cmux/pull/3587))
 - Keep Settings layered above the main window ([#3612](https://github.com/manaflow-ai/cmux/pull/3612))
 - Forward Left/Right arrow keys to the browser surface ([#3663](https://github.com/manaflow-ai/cmux/pull/3663)) -- thanks @kimdane0115 for the report!
 - Fix Rovo Dev transcript previews ([#3666](https://github.com/manaflow-ai/cmux/pull/3666))
@@ -3090,7 +3098,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 
 ### Added
 - Added Show in Finder to the workspace sidebar right-click menu.
-- `cmux config` CLI with `cmux config doctor` for validating `cmux.json` without a socket, plus `cmux config path`, `cmux config docs`, and `cmux config reload` aliases ([#3454](https://github.com/manaflow-ai/cmux/pull/3454))
+- `cmdr config` CLI with `cmdr config doctor` for validating `cmdr.json` without a socket, plus `cmdr config path`, `cmdr config docs`, and `cmdr config reload` aliases ([#3454](https://github.com/manaflow-ai/cmux/pull/3454))
 
 ### Fixed
 - Fix launch crash from off-main-thread CoreAnimation transactions when reapplying managed settings ([#3598](https://github.com/manaflow-ai/cmux/pull/3598))
@@ -3136,21 +3144,21 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ### Added
 - Restore prior panes and resume Claude Code, Codex, OpenCode, Gemini, and Rovo Dev sessions across relaunch, including when you close the last window with the red X ([#2936](https://github.com/manaflow-ai/cmux/pull/2936), [#2978](https://github.com/manaflow-ai/cmux/pull/2978), [#3259](https://github.com/manaflow-ai/cmux/pull/3259), [#3419](https://github.com/manaflow-ai/cmux/pull/3419), [#3429](https://github.com/manaflow-ai/cmux/pull/3429), [#3487](https://github.com/manaflow-ai/cmux/pull/3487), [#3528](https://github.com/manaflow-ai/cmux/pull/3528), [#3530](https://github.com/manaflow-ai/cmux/pull/3530), [#3535](https://github.com/manaflow-ai/cmux/pull/3535))
 - Passkey, WebAuthn, and FIDO2 support in browser panes ([#2660](https://github.com/manaflow-ai/cmux/pull/2660), [#2727](https://github.com/manaflow-ai/cmux/pull/2727), [#2905](https://github.com/manaflow-ai/cmux/pull/2905), [#2908](https://github.com/manaflow-ai/cmux/pull/2908))
-- Task Manager window and `cmux top` CLI for window, workspace, pane, surface, and browser webview snapshots ([#3290](https://github.com/manaflow-ai/cmux/pull/3290), [#3471](https://github.com/manaflow-ai/cmux/pull/3471))
+- Task Manager window and `cmdr top` CLI for window, workspace, pane, surface, and browser webview snapshots ([#3290](https://github.com/manaflow-ai/cmux/pull/3290), [#3471](https://github.com/manaflow-ai/cmux/pull/3471))
 - Finder-like file explorer sidebar with SSH support ([#1963](https://github.com/manaflow-ai/cmux/pull/1963))
 - File preview panels in the sidebar ([#3139](https://github.com/manaflow-ai/cmux/pull/3139))
 - Menu bar only mode ([#3181](https://github.com/manaflow-ai/cmux/pull/3181))
-- System-wide hotkey to show and hide cmux windows ([#2389](https://github.com/manaflow-ai/cmux/pull/2389))
+- System-wide hotkey to show and hide cmdr windows ([#2389](https://github.com/manaflow-ai/cmux/pull/2389))
 - Cursor and Gemini CLI agent integrations with `setup-hooks` ([#2717](https://github.com/manaflow-ai/cmux/pull/2717))
 - iMessage mode for agent prompts ([#3252](https://github.com/manaflow-ai/cmux/pull/3252))
-- Settings sidebar shell and unified config utility window with cmux, Ghostty, and synced tabs ([#3024](https://github.com/manaflow-ai/cmux/pull/3024), [#3244](https://github.com/manaflow-ai/cmux/pull/3244), [#3400](https://github.com/manaflow-ai/cmux/pull/3400))
-- Make `cmux.json` the canonical settings file with JSONC parsing and legacy `settings.json` fallback ([#3409](https://github.com/manaflow-ai/cmux/pull/3409), [#3424](https://github.com/manaflow-ai/cmux/pull/3424))
-- Configurable `cmux.json` workspace and tab bar plus-button actions ([#3084](https://github.com/manaflow-ai/cmux/pull/3084), [#3348](https://github.com/manaflow-ai/cmux/pull/3348))
+- Settings sidebar shell and unified config utility window with cmdr, Ghostty, and synced tabs ([#3024](https://github.com/manaflow-ai/cmux/pull/3024), [#3244](https://github.com/manaflow-ai/cmux/pull/3244), [#3400](https://github.com/manaflow-ai/cmux/pull/3400))
+- Make `cmdr.json` the canonical settings file with JSONC parsing and legacy `settings.json` fallback ([#3409](https://github.com/manaflow-ai/cmux/pull/3409), [#3424](https://github.com/manaflow-ai/cmux/pull/3424))
+- Configurable `cmdr.json` workspace and tab bar plus-button actions ([#3084](https://github.com/manaflow-ai/cmux/pull/3084), [#3348](https://github.com/manaflow-ai/cmux/pull/3348))
 - Configurable surface tab bar font size ([#2645](https://github.com/manaflow-ai/cmux/pull/2645))
 - Configurable workspace recoloring actions, default-bound to Ctrl+Option+0 through Ctrl+Option+9 ([#3327](https://github.com/manaflow-ai/cmux/pull/3327))
 - Allow space as a bindable key, allow keyboard shortcuts to be unbound, and make reload and rename shortcuts context-aware ([#3333](https://github.com/manaflow-ai/cmux/pull/3333), [#3334](https://github.com/manaflow-ai/cmux/pull/3334), [#3468](https://github.com/manaflow-ai/cmux/pull/3468))
 - Inline recorder messages explaining shortcut rejections and offering localized Reassign for conflicts ([#3035](https://github.com/manaflow-ai/cmux/pull/3035))
-- Help menu with cmux docs nav, Skills, Agent Integrations submenu, and `skills.sh` install flow ([#3402](https://github.com/manaflow-ai/cmux/pull/3402))
+- Help menu with cmdr docs nav, Skills, Agent Integrations submenu, and `skills.sh` install flow ([#3402](https://github.com/manaflow-ai/cmux/pull/3402))
 - Find in directory shortcut ([#3208](https://github.com/manaflow-ai/cmux/pull/3208))
 - Move tabs into new workspaces ([#3285](https://github.com/manaflow-ai/cmux/pull/3285))
 - Hover tooltips on workspace and pane tabs ([#3329](https://github.com/manaflow-ai/cmux/pull/3329))
@@ -3160,8 +3168,8 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Focus-neutral split-off layout command ([#3484](https://github.com/manaflow-ai/cmux/pull/3484))
 - `--layout` parameter on `workspace.create` for programmatic split layouts ([#2916](https://github.com/manaflow-ai/cmux/pull/2916)) -- thanks @talldan!
 - Korean (ko) localization ([#2885](https://github.com/manaflow-ai/cmux/pull/2885)) -- thanks @say8425!
-- Opt-in setting to open Cmd-clicked Markdown files in the cmux Markdown viewer ([#2904](https://github.com/manaflow-ai/cmux/pull/2904)) -- thanks @SeongJaeSong!
-- cmux browser disable switch ([#3256](https://github.com/manaflow-ai/cmux/pull/3256))
+- Opt-in setting to open Cmd-clicked Markdown files in the cmdr Markdown viewer ([#2904](https://github.com/manaflow-ai/cmux/pull/2904)) -- thanks @SeongJaeSong!
+- cmdr browser disable switch ([#3256](https://github.com/manaflow-ai/cmux/pull/3256))
 - Markdown and plain-text variants for docs pages plus `/llms.txt` index for agent consumption ([#3410](https://github.com/manaflow-ai/cmux/pull/3410))
 
 ### Changed
@@ -3180,7 +3188,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Show Codex TUI errors in the sidebar ([#3212](https://github.com/manaflow-ai/cmux/pull/3212))
 - Keep Cmd-Shift-N windows on the source display ([#3214](https://github.com/manaflow-ai/cmux/pull/3214))
 - Select find text on repeated Cmd+F ([#3314](https://github.com/manaflow-ai/cmux/pull/3314))
-- Disable Claude OSC notifications in the cmux wrapper and gate Claude OSC suppression on integration setting ([#3418](https://github.com/manaflow-ai/cmux/pull/3418), [#3474](https://github.com/manaflow-ai/cmux/pull/3474))
+- Disable Claude OSC notifications in the cmdr wrapper and gate Claude OSC suppression on integration setting ([#3418](https://github.com/manaflow-ai/cmux/pull/3418), [#3474](https://github.com/manaflow-ai/cmux/pull/3474))
 - Namespace agent hook CLI commands ([#3298](https://github.com/manaflow-ai/cmux/pull/3298))
 
 ### Fixed
@@ -3221,12 +3229,12 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix terminal focus after browser split ([#3460](https://github.com/manaflow-ai/cmux/pull/3460))
 - Fix shortcut settings dispatch_once launch crash and settings-file launch crash paths ([#3455](https://github.com/manaflow-ai/cmux/pull/3455), [#3476](https://github.com/manaflow-ai/cmux/pull/3476))
 - Fix editable shortcuts from `settings.json` ([#3462](https://github.com/manaflow-ai/cmux/pull/3462))
-- Fix live theme picker application, launch theme before app appearance exists, and cmux theme picker Enter from search ([#3221](https://github.com/manaflow-ai/cmux/pull/3221), [#3378](https://github.com/manaflow-ai/cmux/pull/3378), [#3431](https://github.com/manaflow-ai/cmux/pull/3431), [#3479](https://github.com/manaflow-ai/cmux/pull/3479))
+- Fix live theme picker application, launch theme before app appearance exists, and cmdr theme picker Enter from search ([#3221](https://github.com/manaflow-ai/cmux/pull/3221), [#3378](https://github.com/manaflow-ai/cmux/pull/3378), [#3431](https://github.com/manaflow-ai/cmux/pull/3431), [#3479](https://github.com/manaflow-ai/cmux/pull/3479))
 - Clamp Settings window away from display edge ([#3436](https://github.com/manaflow-ai/cmux/pull/3436))
 - Fix SSH `LocalCommand` incompatibility with Fish shell ([#3506](https://github.com/manaflow-ai/cmux/pull/3506), [#3534](https://github.com/manaflow-ai/cmux/pull/3534))
 - Fix OMX HUD bottom pane placement ([#3516](https://github.com/manaflow-ai/cmux/pull/3516))
-- Fix inherited Claude auth env in cmux terminals ([#3519](https://github.com/manaflow-ai/cmux/pull/3519))
-- Fix config window to open active cmux Ghostty config ([#3525](https://github.com/manaflow-ai/cmux/pull/3525))
+- Fix inherited Claude auth env in cmdr terminals ([#3519](https://github.com/manaflow-ai/cmux/pull/3519))
+- Fix config window to open active cmdr Ghostty config ([#3525](https://github.com/manaflow-ai/cmux/pull/3525))
 - Fix notification dismissal with stale app focus ([#3532](https://github.com/manaflow-ai/cmux/pull/3532))
 - Persist app icon mode on the app bundle ([#2884](https://github.com/manaflow-ai/cmux/pull/2884))
 - Fix appIcon=automatic crash on macOS Tahoe ([#2833](https://github.com/manaflow-ai/cmux/pull/2833))
@@ -3242,7 +3250,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix LinkedIn external-link redirect handoff in browser pane ([#2930](https://github.com/manaflow-ai/cmux/pull/2930))
 - Fix OpenCode bracketed paste fallback in terminal ([#2971](https://github.com/manaflow-ai/cmux/pull/2971))
 - Fix startup hang from repeated file drop overlay install ([#2972](https://github.com/manaflow-ai/cmux/pull/2972))
-- Fix `cmux.json` named workspace colors ([#3149](https://github.com/manaflow-ai/cmux/pull/3149))
+- Fix `cmdr.json` named workspace colors ([#3149](https://github.com/manaflow-ai/cmux/pull/3149))
 - Keep selected workspace visible in the sidebar ([#3152](https://github.com/manaflow-ai/cmux/pull/3152))
 - Hide portals for unmounted workspaces ([#3155](https://github.com/manaflow-ai/cmux/pull/3155))
 - Fix Bonsplit tab bar height and selected tab separator ([#3331](https://github.com/manaflow-ai/cmux/pull/3331), [#3351](https://github.com/manaflow-ai/cmux/pull/3351))
@@ -3269,7 +3277,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Detect listening ports for remote SSH workspaces ([#2398](https://github.com/manaflow-ai/cmux/pull/2398))
 - Editable workspace descriptions ([#2475](https://github.com/manaflow-ai/cmux/pull/2475))
 - Claude Binary Path setting ([#2514](https://github.com/manaflow-ai/cmux/pull/2514))
-- `cmux omx` and `cmux omc` agent integrations ([#2619](https://github.com/manaflow-ai/cmux/pull/2619))
+- `cmdr omx` and `cmdr omc` agent integrations ([#2619](https://github.com/manaflow-ai/cmux/pull/2619))
 - "Open Folder in VS Code (Inline)" menu item and command palette entry ([#2409](https://github.com/manaflow-ai/cmux/pull/2409))
 - New Window entry in the Dock menu ([#2340](https://github.com/manaflow-ai/cmux/pull/2340))
 - Reset-terminal workaround in the terminal menu ([#2349](https://github.com/manaflow-ai/cmux/pull/2349))
@@ -3279,7 +3287,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Localized tab context menu and alert strings ([#2422](https://github.com/manaflow-ai/cmux/pull/2422))
 
 ### Changed
-- Relicense cmux from AGPL-3.0 to GPL-3.0 ([#2364](https://github.com/manaflow-ai/cmux/pull/2364))
+- Relicense cmdr from AGPL-3.0 to GPL-3.0 ([#2364](https://github.com/manaflow-ai/cmux/pull/2364))
 - Update bundled Ghostty fork to latest upstream ([#2379](https://github.com/manaflow-ai/cmux/pull/2379))
 - Sidebar PR lookups are now event-driven to reduce GitHub API load ([#2453](https://github.com/manaflow-ai/cmux/pull/2453))
 - Keep the latest sidebar notification until it is explicitly cleared ([#2623](https://github.com/manaflow-ai/cmux/pull/2623))
@@ -3317,7 +3325,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix shell integration review regressions ([#2466](https://github.com/manaflow-ai/cmux/pull/2466))
 - Fix React Grab Cmd+Shift+G terminal round-trip ([#2615](https://github.com/manaflow-ai/cmux/pull/2615))
 - Suppress cmd-hover path highlighting while terminal selection is active ([#2579](https://github.com/manaflow-ai/cmux/pull/2579))
-- Keep cmux browser Find shortcuts authoritative over page handlers ([#2356](https://github.com/manaflow-ai/cmux/pull/2356))
+- Keep cmdr browser Find shortcuts authoritative over page handlers ([#2356](https://github.com/manaflow-ai/cmux/pull/2356))
 - Fix minimal-mode tab bar disappearing in fullscreen ([#2375](https://github.com/manaflow-ai/cmux/pull/2375))
 - Fix transparent background flash during sidebar toggle ([#2378](https://github.com/manaflow-ai/cmux/pull/2378))
 - Fix macOS 26 glass window gating ([#2468](https://github.com/manaflow-ai/cmux/pull/2468))
@@ -3357,8 +3365,8 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Browser profile import — cookies, history, and settings from Chrome, Firefox, Safari, and more ([#318](https://github.com/manaflow-ai/cmux/pull/318), [#1582](https://github.com/manaflow-ai/cmux/pull/1582), [#1593](https://github.com/manaflow-ai/cmux/pull/1593))
 - Support `window.open()` popup windows in browser panes with shared OAuth context ([#1150](https://github.com/manaflow-ai/cmux/pull/1150), [#1600](https://github.com/manaflow-ai/cmux/pull/1600))
 - Minimal mode — hide the titlebar for a distraction-free terminal ([#1479](https://github.com/manaflow-ai/cmux/pull/1479), [#2218](https://github.com/manaflow-ai/cmux/pull/2218))
-- `cmux.json` custom commands — define project-specific actions launched from the command palette ([#2011](https://github.com/manaflow-ai/cmux/pull/2011), [#2122](https://github.com/manaflow-ai/cmux/pull/2122))
-- `cmux omo` command for oh-my-openagent integration ([#2087](https://github.com/manaflow-ai/cmux/pull/2087), [#2230](https://github.com/manaflow-ai/cmux/pull/2230), [#2280](https://github.com/manaflow-ai/cmux/pull/2280))
+- `cmdr.json` custom commands — define project-specific actions launched from the command palette ([#2011](https://github.com/manaflow-ai/cmux/pull/2011), [#2122](https://github.com/manaflow-ai/cmux/pull/2122))
+- `cmdr omo` command for oh-my-openagent integration ([#2087](https://github.com/manaflow-ai/cmux/pull/2087), [#2230](https://github.com/manaflow-ai/cmux/pull/2230), [#2280](https://github.com/manaflow-ai/cmux/pull/2280))
 - Codex CLI hooks integration for terminal notifications ([#2103](https://github.com/manaflow-ai/cmux/pull/2103))
 - Customizable number shortcuts for workspace switching ([#1951](https://github.com/manaflow-ai/cmux/pull/1951))
 - Customizable sidebar selection highlight color ([#1824](https://github.com/manaflow-ai/cmux/pull/1824))
@@ -3368,9 +3376,9 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Support dropping folders onto the dock icon to open as workspaces ([#1571](https://github.com/manaflow-ai/cmux/pull/1571))
 - Support modifier+key combinations in `send-key` CLI — ctrl+enter, shift+tab, arrow keys, home/end/delete/pageup/pagedown ([#1994](https://github.com/manaflow-ai/cmux/pull/1994), [#1920](https://github.com/manaflow-ai/cmux/pull/1920))
 - `--name` flag for `new-workspace` CLI command ([#2160](https://github.com/manaflow-ai/cmux/pull/2160))
-- `--no-focus` flag for `cmux ssh` ([#2227](https://github.com/manaflow-ai/cmux/pull/2227))
+- `--no-focus` flag for `cmdr ssh` ([#2227](https://github.com/manaflow-ai/cmux/pull/2227))
 - `--direction` flag for markdown open command ([#1763](https://github.com/manaflow-ai/cmux/pull/1763))
-- Per-surface TTY exposed in `cmux tree` output ([#2040](https://github.com/manaflow-ai/cmux/pull/2040))
+- Per-surface TTY exposed in `cmdr tree` output ([#2040](https://github.com/manaflow-ai/cmux/pull/2040))
 - `set-color` / `clear-color` workspace actions for tab color via CLI ([#1873](https://github.com/manaflow-ai/cmux/pull/1873), [#1833](https://github.com/manaflow-ai/cmux/pull/1833))
 - IntelliJ IDEA added to command palette Open Directory targets ([#1860](https://github.com/manaflow-ai/cmux/pull/1860))
 - Open a new terminal tab from empty tab bar double-click ([#1601](https://github.com/manaflow-ai/cmux/pull/1601))
@@ -3381,7 +3389,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Ukrainian (uk) localization ([#2226](https://github.com/manaflow-ai/cmux/pull/2226))
 - Hidden CLI command for live terminal debugging ([#1599](https://github.com/manaflow-ai/cmux/pull/1599))
 - `rc` and `remote-control` added to command passthrough ([#1539](https://github.com/manaflow-ai/cmux/pull/1539))
-- Export `CMUX_SOCKET` alongside `CMUX_SOCKET_PATH` in terminal env ([#1991](https://github.com/manaflow-ai/cmux/pull/1991))
+- Export `CMDR_SOCKET` alongside `CMDR_SOCKET_PATH` in terminal env ([#1991](https://github.com/manaflow-ai/cmux/pull/1991))
 - Dual licensing — AGPL + commercial ([#2021](https://github.com/manaflow-ai/cmux/pull/2021))
 - Universal binary (arm64 + x86_64) for stable releases ([#2287](https://github.com/manaflow-ai/cmux/pull/2287))
 - Add claude-teams, omo, and __tmux-compat to Go relay CLI for SSH sessions ([#2238](https://github.com/manaflow-ai/cmux/pull/2238))
@@ -3467,7 +3475,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix SSH image transfer cleanup and IPv6 followups ([#1907](https://github.com/manaflow-ai/cmux/pull/1907), [#1904](https://github.com/manaflow-ai/cmux/pull/1904))
 - Fix SSH remote CLI wrapper and proxy follow-ups ([#1596](https://github.com/manaflow-ai/cmux/pull/1596))
 - Fix nightly SSH remote daemon checksum mismatch ([#2225](https://github.com/manaflow-ai/cmux/pull/2225))
-- Fix cmux ssh notify surface targeting ([#1799](https://github.com/manaflow-ai/cmux/pull/1799))
+- Fix cmdr ssh notify surface targeting ([#1799](https://github.com/manaflow-ai/cmux/pull/1799))
 - Fix tmux compat store decoding, layout cleanup, and cross-workspace fallback ([#2207](https://github.com/manaflow-ai/cmux/pull/2207))
 - Fix claude-teams pane anchoring with main-vertical layout ([#2119](https://github.com/manaflow-ai/cmux/pull/2119))
 - Fix claude-hook stop teardown races ([#1954](https://github.com/manaflow-ai/cmux/pull/1954))
@@ -3483,7 +3491,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Fix PWD action routing to correct TabManager per tabId ([#2147](https://github.com/manaflow-ai/cmux/pull/2147))
 - Fix socket returning wrong error when surface_id is provided but unresolvable ([#2150](https://github.com/manaflow-ai/cmux/pull/2150))
 - Guard inherited terminal config against stale surfaces ([#2101](https://github.com/manaflow-ai/cmux/pull/2101))
-- Suppress socat stdout in `_cmux_send` to prevent "OK" leak ([#1619](https://github.com/manaflow-ai/cmux/pull/1619))
+- Suppress socat stdout in `_cmdr_send` to prevent "OK" leak ([#1619](https://github.com/manaflow-ai/cmux/pull/1619))
 - Add `-r` shorthand to skip session ID check in Claude wrapper ([#1992](https://github.com/manaflow-ai/cmux/pull/1992))
 - Check git repo before running git commands to prevent TCC permission prompts ([#1677](https://github.com/manaflow-ai/cmux/pull/1677))
 - Preserve explicit wheel scrollback against passive follow ([#1965](https://github.com/manaflow-ai/cmux/pull/1965))
@@ -3497,7 +3505,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 ### Added
 - Configurable sidebar tint color with separate light/dark mode support via Settings and config file (`sidebar-background`, `sidebar-tint-opacity`) ([#1465](https://github.com/manaflow-ai/cmux/pull/1465))
 - Cmd+P all-surfaces search option ([#1382](https://github.com/manaflow-ai/cmux/pull/1382))
-- `cmux themes` command with bundled Ghostty themes ([#1334](https://github.com/manaflow-ai/cmux/pull/1334), [#1314](https://github.com/manaflow-ai/cmux/pull/1314))
+- `cmdr themes` command with bundled Ghostty themes ([#1334](https://github.com/manaflow-ai/cmux/pull/1334), [#1314](https://github.com/manaflow-ai/cmux/pull/1314))
 - Sidebar can now shrink to smaller widths ([#1420](https://github.com/manaflow-ai/cmux/pull/1420))
 - Menu bar visibility setting ([#1330](https://github.com/manaflow-ai/cmux/pull/1330))
 
@@ -3548,11 +3556,11 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Close other pane tabs with confirmation ([#475](https://github.com/manaflow-ai/cmux/pull/475))
 - Flash Focused Panel command palette action ([#638](https://github.com/manaflow-ai/cmux/pull/638))
 - Zoom/maximize focused pane in splits ([#634](https://github.com/manaflow-ai/cmux/pull/634))
-- `cmux tree` command for full CLI hierarchy view ([#592](https://github.com/manaflow-ai/cmux/pull/592))
-- Install or uninstall the `cmux` CLI from the command palette ([#626](https://github.com/manaflow-ai/cmux/pull/626))
+- `cmdr tree` command for full CLI hierarchy view ([#592](https://github.com/manaflow-ai/cmux/pull/592))
+- Install or uninstall the `cmdr` CLI from the command palette ([#626](https://github.com/manaflow-ai/cmux/pull/626))
 - Clipboard image paste in terminal with Cmd+V ([#562](https://github.com/manaflow-ai/cmux/pull/562), [#853](https://github.com/manaflow-ai/cmux/pull/853))
 - Middle-click X11-style selection paste in terminal ([#369](https://github.com/manaflow-ai/cmux/pull/369))
-- Honor Ghostty `background-opacity` across all cmux chrome ([#667](https://github.com/manaflow-ai/cmux/pull/667))
+- Honor Ghostty `background-opacity` across all cmdr chrome ([#667](https://github.com/manaflow-ai/cmux/pull/667))
 - Setting to hide Cmd-hold shortcut hints ([#765](https://github.com/manaflow-ai/cmux/pull/765))
 - Focus-follows-mouse on terminal hover ([#519](https://github.com/manaflow-ai/cmux/pull/519))
 - Sidebar help menu in the footer ([#958](https://github.com/manaflow-ai/cmux/pull/958))
@@ -3564,7 +3572,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Prompt before closing window with Cmd+Ctrl+W ([#1219](https://github.com/manaflow-ai/cmux/pull/1219))
 - Jump to Latest button in notifications popover ([#1167](https://github.com/manaflow-ai/cmux/pull/1167))
 - Khmer localization ([#1198](https://github.com/manaflow-ai/cmux/pull/1198))
-- cmux claude-teams launcher ([#1179](https://github.com/manaflow-ai/cmux/pull/1179))
+- cmdr claude-teams launcher ([#1179](https://github.com/manaflow-ai/cmux/pull/1179))
 
 ### Changed
 - Command palette search is now async and decoupled from typing for reduced lag
@@ -3617,7 +3625,7 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Inline VS Code serve-web token exposure via argv ([#1033](https://github.com/manaflow-ai/cmux/pull/1033))
 - Browser pane portal anchor sizing ([#1094](https://github.com/manaflow-ai/cmux/pull/1094))
 - Pinned workspace notification reordering ([#1116](https://github.com/manaflow-ai/cmux/pull/1116))
-- cmux --version memory blowup ([#1121](https://github.com/manaflow-ai/cmux/pull/1121))
+- cmdr --version memory blowup ([#1121](https://github.com/manaflow-ai/cmux/pull/1121))
 - Notification ring dismissal on direct terminal clicks ([#1126](https://github.com/manaflow-ai/cmux/pull/1126))
 - Browser portal visibility when terminal tab is active ([#1130](https://github.com/manaflow-ai/cmux/pull/1130))
 - Browser panes reloading when switching workspaces ([#1136](https://github.com/manaflow-ai/cmux/pull/1136))
@@ -3670,14 +3678,14 @@ r19 的 `build-macos` 因下面这条 CLI 编译错误失败，Release 建出来
 - Workspace color schemes and left-rail workspace indicator settings ([#324](https://github.com/manaflow-ai/cmux/pull/324), [#329](https://github.com/manaflow-ai/cmux/pull/329), [#332](https://github.com/manaflow-ai/cmux/pull/332))
 - URL open-wrapper routing into the embedded browser ([#332](https://github.com/manaflow-ai/cmux/pull/332))
 - Cmd+Q quit warning with suppression toggle ([#295](https://github.com/manaflow-ai/cmux/pull/295))
-- `cmux --version` output now includes commit metadata
+- `cmdr --version` output now includes commit metadata
 
 ### Changed
 - Added light mode and unified theme refresh across app surfaces ([#258](https://github.com/manaflow-ai/cmux/pull/258)) — thanks @ijpatricio for the report!
 - Browser link middle-click handling now uses native WebKit behavior ([#416](https://github.com/manaflow-ai/cmux/pull/416))
 - Settings-window actions now route through a single command-palette/settings flow
 - Sentry upgraded with tracing, breadcrumbs, and dSYM upload support ([#366](https://github.com/manaflow-ai/cmux/pull/366))
-- Session restore scope clarification: cmux restores layout, working directory, scrollback, and browser history, but does not resume live terminal process state yet
+- Session restore scope clarification: cmdr restores layout, working directory, scrollback, and browser history, but does not resume live terminal process state yet
 
 ### Fixed
 - Startup split hang when pressing Cmd+D then Ctrl+D early after launch ([#364](https://github.com/manaflow-ai/cmux/pull/364))
@@ -3795,7 +3803,7 @@ _No user-facing changes._
 ## [0.53.0] - 2026-02-18
 
 ### Changed
-- CLI commands are now workspace-relative: commands use `CMUX_WORKSPACE_ID` environment variable so background agents target their own workspace instead of the user's focused workspace
+- CLI commands are now workspace-relative: commands use `CMDR_WORKSPACE_ID` environment variable so background agents target their own workspace instead of the user's focused workspace
 - Remove all index-based CLI APIs in favor of short ID refs (`surface:1`, `pane:2`, `workspace:3`)
 - CLI `send` and `send-key` support `--workspace` and `--surface` flags for explicit targeting
 - CLI escape sequences (`\n`, `\r`, `\t`) in `send` payloads are now handled correctly
@@ -3805,7 +3813,7 @@ _No user-facing changes._
 - Fix background agents sending input to the wrong workspace
 - Fix `close-surface` rejecting cross-workspace surface refs
 - Fix malformed surface/pane/workspace/window handles passing through without error
-- Fix `--window` flag being overridden by `CMUX_WORKSPACE_ID` environment variable
+- Fix `--window` flag being overridden by `CMDR_WORKSPACE_ID` environment variable
 
 ## [0.52.0] - 2026-02-18
 
@@ -3921,7 +3929,7 @@ _No user-facing changes._
 - localhost and 127.0.0.1 URLs not resolving correctly in the browser panel
 
 ### Changed
-- `browser open` now targets the caller's workspace by default via CMUX_WORKSPACE_ID
+- `browser open` now targets the caller's workspace by default via CMDR_WORKSPACE_ID
 
 ## [0.31.0] - 2026-02-15
 
@@ -4003,12 +4011,12 @@ _No user-facing changes._
 ## [0.24.0] - 2026-02-09
 
 ### Changed
-- Update bundle identifier to `com.cmuxterm.app` for consistency
+- Update bundle identifier to `com.cmdrterm.app` for consistency
 
 ## [0.23.0] - 2026-02-09
 
 ### Changed
-- Rename app to cmux — new app name, socket paths, Homebrew tap, and CLI binary name (bundle ID remains `com.cmuxterm.app` for Sparkle update continuity)
+- Rename app to cmdr — new app name, socket paths, Homebrew tap, and CLI binary name (bundle ID remains `com.cmdrterm.app` for Sparkle update continuity)
 - Sidebar now shows tab status as text instead of colored dots, with instant git HEAD change detection
 
 ### Fixed
@@ -4095,7 +4103,7 @@ _No user-facing changes._
 ### Added
 - Sentry SDK for crash reporting
 - Documentation site with Fumadocs
-- Homebrew installation support (`brew install --cask cmux`)
+- Homebrew installation support (`brew install --cask cmdr`)
 - Auto-update Homebrew cask on release
 
 ### Fixed
@@ -4141,7 +4149,7 @@ _No user-facing changes._
 ## [0.4.0] - 2025-01-28
 
 ### Added
-- cmux CLI with socket control modes
+- cmdr CLI with socket control modes
 - NSPopover-based notifications
 
 ### Fixed
@@ -4165,7 +4173,7 @@ _No user-facing changes._
 - Update UI error details and pill visibility
 
 ### Changed
-- Renamed app to cmux
+- Renamed app to cmdr
 - Improved CI UI test stability
 
 ## [0.1.0] - 2025-01-28

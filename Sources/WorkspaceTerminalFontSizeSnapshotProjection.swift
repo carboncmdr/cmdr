@@ -1,5 +1,5 @@
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrTerminal
+import CmdrTerminalCore
 import Foundation
 
 /// Read-only overlay used while serializing a workspace or Dock.

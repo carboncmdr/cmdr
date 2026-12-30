@@ -1,7 +1,7 @@
 import Bonsplit
 import AppKit
-import CmuxFoundation
-import CmuxSidebar
+import CmdrFoundation
+import CmdrSidebar
 import Foundation
 
 /// Native source identity and completion callbacks carried as one capability.

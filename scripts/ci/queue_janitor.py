@@ -163,11 +163,11 @@ DOOMED_GRACE = dt.timedelta(minutes=10)
 # waiting for. Sources/ is deliberately absent: the suite exercises it, but
 # nearly every pull request changes it, and a set matching every pull request
 # is not a rule. JANITOR_OPT_OUT_LABEL covers a fix that lives only there.
-DOOMED_INPUT_PREFIXES = ("cmuxTests/", "scripts/ci/workloads/")
+DOOMED_INPUT_PREFIXES = ("cmdrTests/", "scripts/ci/workloads/")
 DOOMED_INPUT_MARKERS = ("app-host", "app_host")
 DOOMED_INPUT_FILES = (
     ".github/workflows/ci-macos.yml",
-    "scripts/ci/cmux_unit_test_shard.py",
+    "scripts/ci/cmdr_unit_test_shard.py",
     "scripts/ci/enable-xctest-automation-mode.sh",
 )
 JANITOR_OPT_OUT_LABEL = "no-janitor"
@@ -175,7 +175,7 @@ JANITOR_OPT_OUT_LABEL = "no-janitor"
 PROTECTED_EVENTS = frozenset({"merge_group", "release", "create", "delete", "deployment", "deployment_status"})
 MAIN_ONLY_EVENTS = frozenset({"schedule", "workflow_dispatch", "repository_dispatch"})
 PROTECTED_WORKFLOW = re.compile(r"release|nightly|testflight|app[-_ ]?store|appstore|publish|notar", re.IGNORECASE)
-TAG_LIKE_REF = re.compile(r"^(v\d|cmux-tui-v\d|.*-v\d+\.\d+)")
+TAG_LIKE_REF = re.compile(r"^(v\d|cmdr-tui-v\d|.*-v\d+\.\d+)")
 
 UTC = dt.timezone.utc
 
@@ -1406,7 +1406,7 @@ class GitHub:
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "cmux-ci-queue-janitor",
+            "User-Agent": "cmdr-ci-queue-janitor",
         }
 
     def request(self, method: str, path: str, body: Any | None = None) -> Any:

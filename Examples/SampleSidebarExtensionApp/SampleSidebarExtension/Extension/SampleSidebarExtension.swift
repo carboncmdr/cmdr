@@ -1,11 +1,11 @@
-import CmuxExtensionKit
+import CmdrExtensionKit
 import SwiftUI
 
 @main
-final class SampleSidebarExtension: @MainActor CmuxSidebarExtension {
-    static let manifest = CmuxExtensionManifest(
-        id: "co.manaflow.CMUXExtKitSampleSidebarApp.Extension",
-        displayName: String(localized: "sampleSidebar.manifest.displayName", defaultValue: "CMUX Sample Sidebar Extension"),
+final class SampleSidebarExtension: @MainActor CmdrSidebarExtension {
+    static let manifest = CmdrExtensionManifest(
+        id: "co.manaflow.CMDRExtKitSampleSidebarApp.Extension",
+        displayName: String(localized: "sampleSidebar.manifest.displayName", defaultValue: "CMDR Sample Sidebar Extension"),
         readScopes: [
             .workspaceList,
             .workspaceMetadata,
@@ -31,11 +31,11 @@ final class SampleSidebarExtension: @MainActor CmuxSidebarExtension {
         SampleSidebarView(model: model)
     }
 
-    func update(context: CmuxSidebarContext) {
+    func update(context: CmdrSidebarContext) {
         model.update(context: context)
     }
 
-    func connectionStatusDidChange(_ status: CmuxSidebarConnectionStatus) {
+    func connectionStatusDidChange(_ status: CmdrSidebarConnectionStatus) {
         model.connectionStatusDidChange(status)
     }
 }

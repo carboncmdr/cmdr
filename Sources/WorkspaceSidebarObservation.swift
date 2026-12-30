@@ -1,8 +1,8 @@
 import Combine
-import CmuxCore
-import CmuxWorkspaces
+import CmdrCore
+import CmdrWorkspaces
 import Foundation
-import CmuxSidebar
+import CmdrSidebar
 import SwiftUI
 
 private struct SidebarPanelObservationState: Equatable {

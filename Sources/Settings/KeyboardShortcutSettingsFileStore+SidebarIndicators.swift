@@ -1,6 +1,6 @@
-import CmuxSettings
+import CmdrSettings
 
-extension CmuxSettingsFileStore {
+extension CmdrSettingsFileStore {
     func parseSidebarIndicatorPositionSettings(
         _ section: [String: Any],
         sourcePath: String,

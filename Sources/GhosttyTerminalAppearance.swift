@@ -1,5 +1,5 @@
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 import Foundation
 
 enum GhosttyDefaultBackgroundUpdateScope: Int {

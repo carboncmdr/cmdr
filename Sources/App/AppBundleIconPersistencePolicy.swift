@@ -1,10 +1,10 @@
 import Foundation
 
 enum AppBundleIconPersistencePolicy {
-    private static let stableReleaseBundleIdentifier = "com.cmuxterm.app"
-    private static let stableReleaseAppBundleName = "cmux.app"
-    static let disablePersistenceArgument = "--cmux-disable-bundle-icon-persistence"
-    static let disablePersistenceDefaultsKey = "cmuxDisableBundleIconPersistence"
+    private static let stableReleaseBundleIdentifier = "com.cmdrterm.app"
+    private static let stableReleaseAppBundleName = "cmdr.app"
+    static let disablePersistenceArgument = "--cmdr-disable-bundle-icon-persistence"
+    static let disablePersistenceDefaultsKey = "cmdrDisableBundleIconPersistence"
 
     static func updateDisableDefault(defaults: UserDefaults, launchArguments: [String]) {
         defaults.set(

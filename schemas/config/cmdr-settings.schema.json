@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmdr-settings.schema.json",
+  "$ref": "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmdr.schema.json",
+  "description": "Compatibility schema URL for existing configs. Use cmdr.schema.json for new cmdr.json files."
+}

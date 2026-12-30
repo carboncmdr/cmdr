@@ -4,7 +4,7 @@ import os
 
 enum StartupBreadcrumbLog {
     private static let maxFieldLength = 240
-    private nonisolated static let logger = Logger(subsystem: "com.cmuxterm.app", category: "StartupBreadcrumbLog")
+    private nonisolated static let logger = Logger(subsystem: "com.cmdrterm.app", category: "StartupBreadcrumbLog")
     private static let reservedFieldKeys: Set<String> = [
         "timestamp",
         "timestampMs",
@@ -64,7 +64,7 @@ enum StartupBreadcrumbLog {
             try handle.write(contentsOf: line)
             try handle.write(contentsOf: Data([0x0A]))
         } catch {
-            logger.fault("cmux startup breadcrumb failed: \(String(describing: error), privacy: .public)")
+            logger.fault("cmdr startup breadcrumb failed: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -102,38 +102,38 @@ enum StartupBreadcrumbLog {
     /// Whether the file-backed startup log is on for `bundleIdentifier`.
     ///
     /// Nightly / RC / DEV channel builds have always carried it. This fork's
-    /// own release identity (`com.xhqing.cmux`, see `scripts/reloads.sh` and
+    /// own release identity (`com.xhqing.cmdr`, see `scripts/reloads.sh` and
     /// `build.yml`) is added here because an ad-hoc-signed release build has no
     /// telemetry and no visible stderr: without this log a launch-time failure
     /// leaves nothing behind. Issue #43 was exactly that — the control-socket
     /// listener never bound and there was no record of why.
     ///
-    /// `CMUX_DISABLE_STARTUP_BREADCRUMBS=1` still wins, and
-    /// `CMUX_STARTUP_BREADCRUMBS=1` turns it on for any identity.
+    /// `CMDR_DISABLE_STARTUP_BREADCRUMBS=1` still wins, and
+    /// `CMDR_STARTUP_BREADCRUMBS=1` turns it on for any identity.
     static func isEnabled(bundleIdentifier: String?, environment: [String: String]) -> Bool {
-        if environment["CMUX_DISABLE_STARTUP_BREADCRUMBS"] == "1" {
+        if environment["CMDR_DISABLE_STARTUP_BREADCRUMBS"] == "1" {
             return false
         }
-        if environment["CMUX_STARTUP_BREADCRUMBS"] == "1" {
+        if environment["CMDR_STARTUP_BREADCRUMBS"] == "1" {
             return true
         }
         let identifier = bundleIdentifier ?? ""
-        return identifier == "com.cmuxterm.app.nightly"
-            || identifier.hasPrefix("com.cmuxterm.app.nightly.")
-            || identifier == "com.cmuxterm.app.rc"
-            || identifier.hasPrefix("com.cmuxterm.app.rc.")
-            || identifier == "com.cmuxterm.app.debug"
-            || identifier.hasPrefix("com.cmuxterm.app.debug.")
-            || identifier == "com.xhqing.cmux"
-            || identifier.hasPrefix("com.xhqing.cmux.")
+        return identifier == "com.cmdrterm.app.nightly"
+            || identifier.hasPrefix("com.cmdrterm.app.nightly.")
+            || identifier == "com.cmdrterm.app.rc"
+            || identifier.hasPrefix("com.cmdrterm.app.rc.")
+            || identifier == "com.cmdrterm.app.debug"
+            || identifier.hasPrefix("com.cmdrterm.app.debug.")
+            || identifier == "com.xhqing.cmdr"
+            || identifier.hasPrefix("com.xhqing.cmdr.")
     }
 
     private static var logURL: URL {
         let logsDirectory = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)
             .first?
-            .appendingPathComponent("Logs/cmux", isDirectory: true)
+            .appendingPathComponent("Logs/cmdr", isDirectory: true)
             ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-                .appendingPathComponent("cmux-logs", isDirectory: true)
+                .appendingPathComponent("cmdr-logs", isDirectory: true)
         let sanitizedBundleIdentifier = logFileComponent(Bundle.main.bundleIdentifier ?? "unknown")
         return logsDirectory.appendingPathComponent("startup-\(sanitizedBundleIdentifier).log")
     }
@@ -158,7 +158,7 @@ enum StartupBreadcrumbLog {
 
 /// Release-safe diagnostics for the control-socket startup chain.
 ///
-/// Why this exists: the socket listener is the only way the `cmux` CLI can talk
+/// Why this exists: the socket listener is the only way the `cmdr` CLI can talk
 /// to the app, and a listener that never comes up fails *silently*. `start()`
 /// prints to stderr (discarded when LaunchServices launches the app) and the
 /// breadcrumbs go to Sentry, which this fork does not configure. Issue #43 cost
@@ -166,15 +166,15 @@ enum StartupBreadcrumbLog {
 ///
 /// Two sinks, both available in Release:
 /// - `StartupBreadcrumbLog` — one JSON line per event in
-///   `~/Library/Logs/cmux/startup-<bundle-id>.log`.
+///   `~/Library/Logs/cmdr/startup-<bundle-id>.log`.
 /// - `os.Logger` — unified logging, queryable with
-///   `log show --predicate 'subsystem == "com.cmuxterm.app" AND category == "ControlSocket"' --last 10m`.
+///   `log show --predicate 'subsystem == "com.cmdrterm.app" AND category == "ControlSocket"' --last 10m`.
 ///
 /// Only listener lifecycle events are recorded; per-client chatter repeats per
 /// connection and would drown the launch trace.
 enum SocketStartupLog {
     private nonisolated static let logger = Logger(
-        subsystem: "com.cmuxterm.app",
+        subsystem: "com.cmdrterm.app",
         category: "ControlSocket"
     )
 
@@ -272,7 +272,7 @@ enum SocketStartupLog {
         switch socketDirectoryStatus(path: path) {
         case "missing":
             let directory = (path as NSString).deletingLastPathComponent
-            return "socket directory \(directory) does not exist; check that CMUX_SOCKET_PATH in Info.plist LSEnvironment was not baked on another machine"
+            return "socket directory \(directory) does not exist; check that CMDR_SOCKET_PATH in Info.plist LSEnvironment was not baked on another machine"
         case "not_a_directory":
             let directory = (path as NSString).deletingLastPathComponent
             return "socket directory \(directory) is not a directory"

@@ -39,10 +39,10 @@ def main() -> int:
     if current == product_name or current.startswith(f"{product_name} "):
         print(f"appcast channel title already {current!r}")
         return 0
-    if current == "cmux":
+    if current == "cmdr":
         updated = product_name
-    elif current.startswith("cmux "):
-        updated = product_name + current[len("cmux"):]
+    elif current.startswith("cmdr "):
+        updated = product_name + current[len("cmdr"):]
     else:
         updated = product_name
 

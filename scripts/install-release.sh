@@ -12,9 +12,9 @@
 set -euo pipefail
 
 REPO="carboncmdr/cmdr"
-BUNDLE_ID="com.xhqing.cmux"
+BUNDLE_ID="com.xhqing.cmdr"
 DEFAULT_DEST="/Applications"
-CACHE_DIR="${HOME}/Library/Caches/cmux/releases"
+CACHE_DIR="${HOME}/Library/Caches/cmdr/releases"
 REPO_API="https://api.github.com/repos/${REPO}"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
@@ -61,10 +61,10 @@ usage() {
   - 只支持 macOS + Apple Silicon（arm64）。
   - 如果目标位置（例如 /Applications/Cmdr.app）已经有 Cmdr 在运行，脚本会
     拒绝替换并提示先退出 Cmdr——绝不强行替换正在运行的实例。
-  - 旧名称的安装 /Applications/Cmux.app、/Applications/LightCMUX.app 不会被自动删除；检测到时会提示你手动清理。
+  - 旧名称的安装 /Applications/Cmdr.app、/Applications/LightCMDR.app 不会被自动删除；检测到时会提示你手动清理。
   - 这份构建是 ad-hoc 签名、没有公证，spctl 评估为 rejected 属预期；脚本只
     校验 codesign 完整性，不把 spctl 的结论当失败条件。
-  - 下载缓存放在 ~/Library/Caches/cmux/releases/，缓存里的 zip 校验通过后
+  - 下载缓存放在 ~/Library/Caches/cmdr/releases/，缓存里的 zip 校验通过后
     下次直接复用。
 EOF
 }
@@ -146,13 +146,13 @@ read_plist() {
   /usr/libexec/PlistBuddy -c "Print :${key}" "$plist" 2>/dev/null
 }
 
-# 读已安装 app 的版本：优先 CMUXVersion（带 -rN 的完整发布版本），
+# 读已安装 app 的版本：优先 CMDRVersion（带 -rN 的完整发布版本），
 # 旧构建没有这个键时退回 CFBundleShortVersionString。
 installed_version_of() {
   local app="$1" plist version
   plist="${app}/Contents/Info.plist"
   [ -f "$plist" ] || return 1
-  if version="$(read_plist CMUXVersion "$plist")"; then
+  if version="$(read_plist CMDRVersion "$plist")"; then
     :
   elif version="$(read_plist CFBundleShortVersionString "$plist")"; then
     :
@@ -166,7 +166,7 @@ installed_version_of() {
 # 找出从指定 app 的 bundle 里启动的进程。
 pids_for_app() {
   local app="$1"
-  pgrep -f "${app}/Contents/MacOS/cmux" 2>/dev/null || true
+  pgrep -f "${app}/Contents/MacOS/cmdr" 2>/dev/null || true
 }
 
 # ---------- 版本解析 ----------
@@ -184,7 +184,7 @@ resolve_latest_tag() {
 
   response="$(curl -fsSL --retry 3 --connect-timeout 15 \
     -H 'Accept: application/vnd.github+json' \
-    -H 'User-Agent: cmux-install-release' \
+    -H 'User-Agent: cmdr-install-release' \
     "${REPO_API}/releases/latest")" \
     || die "无法获取最新 Release，请检查网络；也可以直接用 --tag 指定版本。"
 
@@ -273,8 +273,8 @@ esac
 DEST="${DEST%/}"
 [ -n "$DEST" ] || die "--dest 不能是根目录 /"
 TARGET="${DEST}/Cmdr.app"
-# 旧品牌留下的安装：Cmux.app（r46 / r47）与 LightCMUX.app（更早），都只提醒、不自动删。
-OLD_APPS=("${DEST}/Cmux.app" "${DEST}/LightCMUX.app")
+# 旧品牌留下的安装：Cmdr.app（r46 / r47）与 LightCMDR.app（更早），都只提醒、不自动删。
+OLD_APPS=("${DEST}/Cmdr.app" "${DEST}/LightCMDR.app")
 
 for OLD_APP in "${OLD_APPS[@]}"; do
   if [ -e "$OLD_APP" ]; then
@@ -325,7 +325,7 @@ fi
 # 6. 准备临时目录
 TMP_BASE="${TMPDIR:-/tmp}"
 TMP_BASE="${TMP_BASE%/}"
-TMP_DIR="$(mktemp -d "${TMP_BASE}/cmux-install.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMP_BASE}/cmdr-install.XXXXXX")"
 
 # 7. 校验文件
 EXPECTED_HASH=""
@@ -405,7 +405,7 @@ NEW_BUNDLE_ID="$(read_plist CFBundleIdentifier "$NEW_PLIST")" \
   || die "读不到 CFBundleIdentifier：${NEW_PLIST}"
 [ "$NEW_BUNDLE_ID" = "$BUNDLE_ID" ] \
   || die "bundle id 不匹配：期望 ${BUNDLE_ID}，实际 ${NEW_BUNDLE_ID}。
-这可能是官方 cmux 的安装包，不是本仓库的构建。"
+这可能是官方 cmdr 的安装包，不是本仓库的构建。"
 
 NEW_SHORT_VERSION="$(read_plist CFBundleShortVersionString "$NEW_PLIST")" \
   || die "读不到 CFBundleShortVersionString：${NEW_PLIST}"
@@ -413,7 +413,7 @@ NEW_SHORT_VERSION="$(read_plist CFBundleShortVersionString "$NEW_PLIST")" \
   || die "版本不匹配：期望 ${BASE_VERSION}，实际 ${NEW_SHORT_VERSION}。
 下载到的资产可能不是 ${TAG} 对应的构建。"
 
-if NEW_FULL_VERSION="$(read_plist CMUXVersion "$NEW_PLIST")"; then
+if NEW_FULL_VERSION="$(read_plist CMDRVersion "$NEW_PLIST")"; then
   [ "$NEW_FULL_VERSION" = "$VERSION" ] \
     || die "完整版本号不匹配：期望 ${VERSION}，实际 ${NEW_FULL_VERSION}。"
 fi
@@ -512,7 +512,7 @@ for OLD_APP in "${OLD_APPS[@]}"; do
 done
 
 if [ "$LAUNCH" -eq 1 ]; then
-  OTHER_PIDS="$(pgrep -f 'Cmdr.app/Contents/MacOS/cmux' 2>/dev/null || true)"
+  OTHER_PIDS="$(pgrep -f 'Cmdr.app/Contents/MacOS/cmdr' 2>/dev/null || true)"
   if [ -n "$OTHER_PIDS" ]; then
     warn "还有别的 Cmdr 实例在运行（PID：$(printf '%s' "$OTHER_PIDS" | tr '\n' ' ')）。
 如果装到的不是默认位置，open 可能只是激活已在运行的那个实例。"

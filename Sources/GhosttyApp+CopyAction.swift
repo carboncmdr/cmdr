@@ -1,4 +1,4 @@
-import CmuxTerminalCore
+import CmdrTerminalCore
 
 extension GhosttyApp {
     /// Returns the Ghostty action native Copy surfaces should send.

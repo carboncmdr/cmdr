@@ -1,5 +1,5 @@
 import Foundation
-import CmuxFoundation
+import CmdrFoundation
 
 struct ConfigSourceEnvironment {
     let homeDirectoryURL: URL
@@ -30,32 +30,32 @@ struct ConfigSourceEnvironment {
         return environment
     }
 
-    /// cmux's config file at the fixed `~/.config/cmux/config.ghostty` path
+    /// cmdr's config file at the fixed `~/.config/cmdr/config.ghostty` path
     /// (or the legacy `config` name when it is the one on disk).
-    var cmuxConfigURL: URL {
-        CmuxGhosttyConfigPathResolver().activeOrEditableConfigURL(
+    var cmdrConfigURL: URL {
+        CmdrGhosttyConfigPathResolver().activeOrEditableConfigURL(
             environment: resolverEnvironment,
             fileManager: fileManager
         )
     }
 
-    func materializeCmuxConfigFileIfNeeded() throws -> URL {
-        let url = cmuxConfigURL
+    func materializeCmdrConfigFileIfNeeded() throws -> URL {
+        let url = cmdrConfigURL
         guard !fileManager.fileExists(atPath: url.path) else { return url }
-        try writeCmuxConfigContents("", to: url)
+        try writeCmdrConfigContents("", to: url)
         return url
     }
 
     func materializedGhosttySettingsEditorURLs() throws -> [URL] {
-        let cmuxURL = try materializeCmuxConfigFileIfNeeded()
+        let cmdrURL = try materializeCmdrConfigFileIfNeeded()
 
         var collector = GhosttySettingsConfigFileCollector(
             fileManager: fileManager,
             homeDirectoryURL: homeDirectoryURL
         )
-        collector.append(cmuxURL)
+        collector.append(cmdrURL)
 
-        for url in CmuxGhosttyConfigPathResolver().loadConfigURLs(
+        for url in CmdrGhosttyConfigPathResolver().loadConfigURLs(
             environment: resolverEnvironment,
             fileManager: fileManager
         ) {
@@ -66,14 +66,14 @@ struct ConfigSourceEnvironment {
         return collector.urls
     }
 
-    func writeCmuxConfigContents(_ contents: String) throws {
-        let url = cmuxConfigURL
-        try writeCmuxConfigContents(contents, to: url)
+    func writeCmdrConfigContents(_ contents: String) throws {
+        let url = cmdrConfigURL
+        try writeCmdrConfigContents(contents, to: url)
     }
 
-    func writeCmuxConfigSetting(key: String, value: String) throws {
-        let url = try materializeCmuxConfigFileIfNeeded()
-        try CmuxGhosttyConfigSettingEditor().writeSetting(
+    func writeCmdrConfigSetting(key: String, value: String) throws {
+        let url = try materializeCmdrConfigFileIfNeeded()
+        try CmdrGhosttyConfigSettingEditor().writeSetting(
             key: key,
             value: value,
             to: url,
@@ -82,10 +82,10 @@ struct ConfigSourceEnvironment {
     }
 
     /// Writes one `key = value` line per value, replacing every existing
-    /// assignment to `key`. See `CmuxGhosttyConfigSettingEditor.updatedContents(_:setting:values:)`.
-    func writeCmuxConfigSetting(key: String, values: [String]) throws {
-        let url = try materializeCmuxConfigFileIfNeeded()
-        try CmuxGhosttyConfigSettingEditor().writeSetting(
+    /// assignment to `key`. See `CmdrGhosttyConfigSettingEditor.updatedContents(_:setting:values:)`.
+    func writeCmdrConfigSetting(key: String, values: [String]) throws {
+        let url = try materializeCmdrConfigFileIfNeeded()
+        try CmdrGhosttyConfigSettingEditor().writeSetting(
             key: key,
             values: values,
             to: url,
@@ -93,7 +93,7 @@ struct ConfigSourceEnvironment {
         )
     }
 
-    private func writeCmuxConfigContents(_ contents: String, to url: URL) throws {
+    private func writeCmdrConfigContents(_ contents: String, to url: URL) throws {
         let writeURL = configWriteURL(for: url)
         try fileManager.createDirectory(
             at: writeURL.deletingLastPathComponent(),
@@ -162,18 +162,18 @@ struct ConfigSourceSnapshot {
 }
 
 enum ConfigSource: String, CaseIterable, Identifiable {
-    case cmux
+    case cmdr
 
     var id: Self { self }
 
     var isEditable: Bool {
-        self == .cmux
+        self == .cmdr
     }
 
     func snapshot(environment: ConfigSourceEnvironment = .live()) -> ConfigSourceSnapshot {
         switch self {
-        case .cmux:
-            let url = environment.cmuxConfigURL
+        case .cmdr:
+            let url = environment.cmdrConfigURL
             return ConfigSourceSnapshot(
                 source: self,
                 primaryURL: url,

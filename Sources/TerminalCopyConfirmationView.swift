@@ -1,8 +1,8 @@
 import AppKit
-import CmuxFoundation
-import CmuxSettings
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrFoundation
+import CmdrSettings
+import CmdrTerminal
+import CmdrTerminalCore
 import SwiftUI
 
 @MainActor
@@ -125,7 +125,7 @@ final class TerminalCopyConfirmationView: NSView {
     }
 
     private static func accent() -> Color {
-        (AppDelegate.shared?.accentColor ?? CmuxAccentColor()).color
+        (AppDelegate.shared?.accentColor ?? CmdrAccentColor()).color
     }
 }
 

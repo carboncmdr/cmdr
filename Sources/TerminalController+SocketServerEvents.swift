@@ -1,5 +1,5 @@
-import CmuxControlSocket
-import CmuxSettings
+import CmdrControlSocket
+import CmdrSettings
 import Foundation
 
 /// The composition-root wiring of ``SocketControlServerEvents`` for the app:

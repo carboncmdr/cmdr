@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
-"""Starts the cmux-tui tree publish for a feat-cmux-next pull request's merge tree.
+"""Starts the cmdr-tui tree publish for a feat-cmdr-next pull request's merge tree.
 
-cmux-next's same-tree checks (scripts/cmux-next/pin-cmux-tui.sh probe, on
-feat-cmux-next) test the cmux-tui built from a pull request's merge commit. A
-pull request that changes a cmux-tui tree input has a merge tree no push has
+cmdr-next's same-tree checks (scripts/cmdr-next/pin-cmdr-tui.sh probe, on
+feat-cmdr-next) test the cmdr-tui built from a pull request's merge commit. A
+pull request that changes a cmdr-tui tree input has a merge tree no push has
 published, and its pull_request run cannot start one: its token can neither
-create the cmux-tui-pin-<sha12> branch nor dispatch the artifacts workflow
-(the 403 behind the "same-tree cmux-tui unavailable" reds). No GITHUB_TOKEN
-can create a ref at a feat-cmux-next commit: GitHub asks for the workflows
+create the cmdr-tui-pin-<sha12> branch nor dispatch the artifacts workflow
+(the 403 behind the "same-tree cmdr-tui unavailable" reds). No GITHUB_TOKEN
+can create a ref at a feat-cmdr-next commit: GitHub asks for the workflows
 permission (#19166). GitHub reads pull_request_target workflows only from the
-default branch, so this runs from main (cmux-next-pr-merge-tree.yml), for
+default branch, so this runs from main (cmdr-next-pr-merge-tree.yml), for
 same-repository pull requests only, and pins with the FFI release App's token
 (contents and workflows write), minted in that job's own environment.
 
 It executes none of the pull request's code: it reads the merge commit from
 the API and, unless an artifacts run for that commit already ran or runs,
-points refs/heads/cmux-tui-pin-<sha12> at it. The App's ref is a push, which
-starts cmux-tui-artifacts.yml there (push: "**"): the run the pull request's
+points refs/heads/cmdr-tui-pin-<sha12> at it. The App's ref is a push, which
+starts cmdr-tui-artifacts.yml there (push: "**"): the run the pull request's
 author, who can push to this repository, could already start by hand
-(pin-cmux-tui.sh --help). A pin that already existed gets a workflow_dispatch
+(pin-cmdr-tui.sh --help). A pin that already existed gets a workflow_dispatch
 with GITHUB_TOKEN instead (the App has no actions permission). The probe then
 finds the run active and defers to its publish.
 
 Usage: publish_pr_merge_tree.py PR_NUMBER HEAD_SHA
-Environment: GH_TOKEN (actions: write), CMUX_PR_TREE_PIN_TOKEN (the App's
+Environment: GH_TOKEN (actions: write), CMDR_PR_TREE_PIN_TOKEN (the App's
 contents and workflows write token), GITHUB_REPOSITORY, GITHUB_API_URL (optional),
-CMUX_PR_TREE_MERGE_WAIT_SECONDS (default 90), CMUX_PR_TREE_POLL_SECONDS (default 5).
+CMDR_PR_TREE_MERGE_WAIT_SECONDS (default 90), CMDR_PR_TREE_POLL_SECONDS (default 5).
 Exit 0 when the publish is started, already under way, or not possible for a
 reason that is not this script's (a conflict, a newer head); 1 on an API error.
 """
@@ -39,7 +39,7 @@ import time
 import urllib.error
 import urllib.request
 
-WORKFLOW = "cmux-tui-artifacts.yml"
+WORKFLOW = "cmdr-tui-artifacts.yml"
 
 
 class Api:
@@ -73,8 +73,8 @@ class Api:
 
 def merge_commit(api: Api, pr: str, head: str) -> str | None:
     """The pull request's merge commit once GitHub has computed it, or None (conflict, newer head)."""
-    deadline = time.monotonic() + float(os.environ.get("CMUX_PR_TREE_MERGE_WAIT_SECONDS", "90"))
-    poll = float(os.environ.get("CMUX_PR_TREE_POLL_SECONDS", "5"))
+    deadline = time.monotonic() + float(os.environ.get("CMDR_PR_TREE_MERGE_WAIT_SECONDS", "90"))
+    poll = float(os.environ.get("CMDR_PR_TREE_POLL_SECONDS", "5"))
     while True:
         status, data = api.call("GET", f"pulls/{pr}")
         if status != 200 or not isinstance(data, dict):
@@ -101,10 +101,10 @@ def artifacts_run_exists(api: Api, sha: str) -> bool:
 
 
 def pin(api: Api, sha: str) -> tuple[str, bool]:
-    """Points refs/heads/cmux-tui-pin-<sha12> at the commit: (branch, created).
+    """Points refs/heads/cmdr-tui-pin-<sha12> at the commit: (branch, created).
 
     An existing pin must already point there."""
-    branch = f"cmux-tui-pin-{sha[:12]}"
+    branch = f"cmdr-tui-pin-{sha[:12]}"
     status, data = api.call("POST", "git/refs", {"ref": f"refs/heads/{branch}", "sha": sha})
     if status == 201:
         return branch, True
@@ -119,11 +119,11 @@ def main(argv: list[str]) -> int:
         print("usage: publish_pr_merge_tree.py PR_NUMBER HEAD_SHA", file=sys.stderr)
         return 2
     pr, head = argv[1], argv[2]
-    pin_token = os.environ.get("CMUX_PR_TREE_PIN_TOKEN", "")
+    pin_token = os.environ.get("CMDR_PR_TREE_PIN_TOKEN", "")
     api = Api(os.environ["GH_TOKEN"])
     try:
         if not pin_token:
-            raise RuntimeError("CMUX_PR_TREE_PIN_TOKEN is empty: the release App token was not minted")
+            raise RuntimeError("CMDR_PR_TREE_PIN_TOKEN is empty: the release App token was not minted")
         sha = merge_commit(api, pr, head)
         if sha is None:
             return 0
@@ -140,7 +140,7 @@ def main(argv: list[str]) -> int:
         print(f"dispatched {WORKFLOW} on {branch} for #{pr}'s merge commit {sha[:12]}")
         return 0
     except RuntimeError as error:
-        print(f"::error title=cmux-tui merge tree not published::{error}")
+        print(f"::error title=cmdr-tui merge tree not published::{error}")
         return 1
 
 

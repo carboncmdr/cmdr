@@ -1,34 +1,34 @@
 @MainActor
 enum GhosttySurfaceConfigurationRefresh {
     nonisolated static let forceRefreshReason = "appDelegate.refreshAfterGhosttyConfigReload"
-    nonisolated static let cmuxThemeReloadLegacySource = "distributed.cmux.themes"
-    nonisolated static let cmuxThemeReloadPreviewSource = "distributed.cmux.themes.preview"
-    nonisolated static let cmuxThemeReloadFinalSource = "distributed.cmux.themes.final"
-    nonisolated static let cmuxThemePreviewReloadDebounceMilliseconds = 180
+    nonisolated static let cmdrThemeReloadLegacySource = "distributed.cmdr.themes"
+    nonisolated static let cmdrThemeReloadPreviewSource = "distributed.cmdr.themes.preview"
+    nonisolated static let cmdrThemeReloadFinalSource = "distributed.cmdr.themes.final"
+    nonisolated static let cmdrThemePreviewReloadDebounceMilliseconds = 180
 
-    nonisolated static func cmuxThemeReloadSource(phase: String?) -> String {
+    nonisolated static func cmdrThemeReloadSource(phase: String?) -> String {
         switch phase {
         case "final", "apply":
-            return cmuxThemeReloadFinalSource
+            return cmdrThemeReloadFinalSource
         case "preview":
-            return cmuxThemeReloadPreviewSource
+            return cmdrThemeReloadPreviewSource
         default:
-            return cmuxThemeReloadLegacySource
+            return cmdrThemeReloadLegacySource
         }
     }
 
-    nonisolated static func shouldDebounceCmuxThemeReload(source: String) -> Bool {
+    nonisolated static func shouldDebounceCmdrThemeReload(source: String) -> Bool {
         switch source {
-        case cmuxThemeReloadLegacySource, cmuxThemeReloadPreviewSource:
+        case cmdrThemeReloadLegacySource, cmdrThemeReloadPreviewSource:
             return true
         default:
             return false
         }
     }
 
-    nonisolated static func isCmuxThemeReloadSource(_ source: String) -> Bool {
+    nonisolated static func isCmdrThemeReloadSource(_ source: String) -> Bool {
         switch source {
-        case cmuxThemeReloadLegacySource, cmuxThemeReloadPreviewSource, cmuxThemeReloadFinalSource:
+        case cmdrThemeReloadLegacySource, cmdrThemeReloadPreviewSource, cmdrThemeReloadFinalSource:
             return true
         default:
             return false

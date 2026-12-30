@@ -12,34 +12,34 @@
 # 具体步骤在脚本最后打印。
 #
 # 用法：
-#   ./scripts/create-dev-signing-cert.sh                       # 生成（默认名 cmux Local Code Signing）
+#   ./scripts/create-dev-signing-cert.sh                       # 生成（默认名 cmdr Local Code Signing）
 #   ./scripts/create-dev-signing-cert.sh --name "我的签名证书"
 #   ./scripts/create-dev-signing-cert.sh --import <备份.p12>    # 换机恢复
 #
-# 备份默认写到 ~/.dev/private/cmux/signing/（本机私有目录、不进仓库）。
+# 备份默认写到 ~/.dev/private/cmdr/signing/（本机私有目录、不进仓库）。
 set -euo pipefail
 
-DEFAULT_NAME="cmux Local Code Signing"
-DEFAULT_BACKUP_DIR="${HOME}/.dev/private/cmux/signing"
+DEFAULT_NAME="cmdr Local Code Signing"
+DEFAULT_BACKUP_DIR="${HOME}/.dev/private/cmdr/signing"
 
 NAME="$DEFAULT_NAME"
 OUT=""
 IMPORT_P12=""
-PASSWORD="${CMUX_DEV_SIGNING_CERT_PASSWORD:-}"
+PASSWORD="${CMDR_DEV_SIGNING_CERT_PASSWORD:-}"
 
 usage() {
   cat <<'EOF'
 Usage: ./scripts/create-dev-signing-cert.sh [options]
 
 Options:
-  --name <CN>        证书的 Common Name（默认 "cmux Local Code Signing"）
-  --out <p12 path>   导出的 .p12 备份路径（默认 ~/.dev/private/cmux/signing/cmux-dev-signing.p12）
+  --name <CN>        证书的 Common Name（默认 "cmdr Local Code Signing"）
+  --out <p12 path>   导出的 .p12 备份路径（默认 ~/.dev/private/cmdr/signing/cmdr-dev-signing.p12）
   --import <p12>     不生成新证书，改为导入已有备份（换机恢复）
   --password <pw>    配合 --import 使用的 p12 密码；省略时会交互式询问
   -h, --help         显示本帮助
 
 生成完成后按脚本最后打印的步骤：① 在钥匙串访问里把证书设为「始终信任」；
-② 设 CMUX_DEV_SIGN_IDENTITY；③ 重新授权一次屏幕录制。
+② 设 CMDR_DEV_SIGN_IDENTITY；③ 重新授权一次屏幕录制。
 EOF
 }
 
@@ -82,8 +82,8 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
-BACKUP_DIR="$(dirname "${OUT:-$DEFAULT_BACKUP_DIR/cmux-dev-signing.p12}")"
-OUT="${OUT:-$BACKUP_DIR/cmux-dev-signing.p12}"
+BACKUP_DIR="$(dirname "${OUT:-$DEFAULT_BACKUP_DIR/cmdr-dev-signing.p12}")"
+OUT="${OUT:-$BACKUP_DIR/cmdr-dev-signing.p12}"
 mkdir -p "$BACKUP_DIR"
 
 LOGIN_KEYCHAIN="$(security default-keychain -d user | sed -e 's/^[[:space:]]*"//' -e 's/"$//')"
@@ -96,7 +96,7 @@ error: 钥匙串里已经有一张名为 "$NAME" 的证书，拒绝覆盖。
 
 重新生成会让证书哈希变化、屏幕录制等 TCC 授权再失效一次，所以这里不自动动手。
 要重新生成的话：先在「钥匙串访问」里删掉旧证书（登录钥匙串 → 证书），或改个名字：
-  ./scripts/create-dev-signing-cert.sh --name "cmux Local Code Signing 2"
+  ./scripts/create-dev-signing-cert.sh --name "cmdr Local Code Signing 2"
 EOF
   exit 1
 fi
@@ -106,7 +106,7 @@ prompt_password() {
     return 0
   fi
   if [[ ! -t 0 ]]; then
-    echo "error: 需要 p12 密码，但当前不是交互终端；请用 --password 或 CMUX_DEV_SIGNING_CERT_PASSWORD 传入" >&2
+    echo "error: 需要 p12 密码，但当前不是交互终端；请用 --password 或 CMDR_DEV_SIGNING_CERT_PASSWORD 传入" >&2
     exit 1
   fi
   local first second
@@ -140,7 +140,7 @@ if [[ -n "$IMPORT_P12" ]]; then
     if [[ -t 0 ]]; then
       read -r -s -p "输入 $IMPORT_P12 的密码: " PASSWORD; echo
     else
-      echo "error: 导入 .p12 需要密码；请用 --password 或 CMUX_DEV_SIGNING_CERT_PASSWORD 传入" >&2
+      echo "error: 导入 .p12 需要密码；请用 --password 或 CMDR_DEV_SIGNING_CERT_PASSWORD 传入" >&2
       exit 1
     fi
   fi
@@ -157,7 +157,7 @@ if [[ -n "$IMPORT_P12" ]]; then
   OUT="$IMPORT_P12"
 else
   prompt_password
-  WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cmux-signing-cert.XXXXXX")"
+  WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cmdr-signing-cert.XXXXXX")"
   trap 'rm -rf "$WORK_DIR"' EXIT
 
   echo "==> 生成自签名代码签名证书：$NAME"
@@ -203,7 +203,7 @@ cat <<EOF
    → 双击 → 展开「信任」→「使用此证书时」选「始终信任」→ 关闭窗口，输入系统密码。
 
    或者用命令行（会提示输入管理员密码，效果相同）：
-$(if [[ -n "${CERT_PEM:-}" ]]; then printf '   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "%s"\n' "$CERT_PEM"; else printf '   （先导出 PEM：security find-certificate -c "%s" -p > /tmp/cmux-cert.pem 再传给 add-trusted-cert）\n' "$NAME"; fi)
+$(if [[ -n "${CERT_PEM:-}" ]]; then printf '   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "%s"\n' "$CERT_PEM"; else printf '   （先导出 PEM：security find-certificate -c "%s" -p > /tmp/cmdr-cert.pem 再传给 add-trusted-cert）\n' "$NAME"; fi)
    # 自签名证书自己就是根，用 -r trustRoot；不要用 -r trustAsRoot（macOS 26 上会 errSecParam）。
 
 ② 验证身份已经可用：
@@ -213,12 +213,12 @@ $(if [[ -n "${CERT_PEM:-}" ]]; then printf '   sudo security add-trusted-cert -d
 
 ③ 让构建用它（写进 ~/.zshrc 即可长期生效）：
 
-   export CMUX_DEV_SIGN_IDENTITY="$NAME"
+   export CMDR_DEV_SIGN_IDENTITY="$NAME"
 
    然后重新构建一次（scripts/reload.sh / scripts/reloads.sh 都认这个变量），
    并**重新授权一次**屏幕录制等 TCC 权限（旧的 ad-hoc 记录认的是旧 cdhash）：
-   tccutil reset ScreenCapture com.xhqing.cmux     # Release 版
-   tccutil reset ScreenCapture com.cmuxterm.app.debug    # 开发版（reload.sh 默认 bundle id）
+   tccutil reset ScreenCapture com.xhqing.cmdr     # Release 版
+   tccutil reset ScreenCapture com.cmdrterm.app.debug    # 开发版（reload.sh 默认 bundle id）
    再打开 app，按系统提示重新授予。
 
 备忘：

@@ -1,6 +1,6 @@
 import AppKit
-import CmuxSettings
-import CmuxSidebar
+import CmdrSettings
+import CmdrSidebar
 
 /// Mode shown in the right sidebar (the panel toggled by ⌘⌥B).
 enum RightSidebarMode: String, CaseIterable, Codable, Sendable {

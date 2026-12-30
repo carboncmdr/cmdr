@@ -1,12 +1,12 @@
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 import Foundation
 import WebKit
 
 extension Notification.Name {
-    static let terminalPortalDidBecomePresentable = Notification.Name("cmux.terminalPortalDidBecomePresentable")
-    static let browserPortalDidBecomePresentable = Notification.Name("cmux.browserPortalDidBecomePresentable")
-    static let workspaceSwitchDidFinish = Notification.Name("cmux.workspaceSwitchDidFinish")
+    static let terminalPortalDidBecomePresentable = Notification.Name("cmdr.terminalPortalDidBecomePresentable")
+    static let browserPortalDidBecomePresentable = Notification.Name("cmdr.browserPortalDidBecomePresentable")
+    static let workspaceSwitchDidFinish = Notification.Name("cmdr.workspaceSwitchDidFinish")
 }
 
 /// Records one window's selection, presentation, and input-readiness intervals.

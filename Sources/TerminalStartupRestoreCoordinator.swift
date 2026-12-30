@@ -1,6 +1,6 @@
-import CmuxAgentChat
-import CmuxTerminal
-import CmuxWorkspaces
+import CmdrAgentChat
+import CmdrTerminal
+import CmdrWorkspaces
 import Foundation
 
 /// Commits structured terminal restores after their owning topology is authoritative.
@@ -291,7 +291,7 @@ final class TerminalStartupRestoreCoordinator {
         )
         resumeIntentRecorder.record(resumeIntent)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "session.restore.resumeBinding workspace=\(workspaceID.uuidString.prefix(8)) " +
             "surface=\(panelID.uuidString.prefix(8)) source=\(resumeIntent.source) " +
             "session=\(resumeIntent.sessionID.prefix(8))"

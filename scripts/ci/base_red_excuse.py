@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Excuse a red check that fails the same way on the base branch.
 
-Run via scripts/gh-merge-green before it refuses a red cmux-next run or a red
+Run via scripts/gh-merge-green before it refuses a red cmdr-next run or a red
 required check. A failed job on the PR head is excused only when the same job
 of the same workflow, on the latest completed run of the base branch that has
 a verdict, also failed, and the head's failed steps and failing test names are
@@ -17,7 +17,7 @@ fixing them deadlocked on each other's reds).
 A test helper that dies on a signal names different in-flight tests and
 crashed-thread frames each run, so its crash lines are not compared: the
 base's job must have died on the same signal, which makes the crash the
-base's (2026-10-09: a base SIGTRAP refused every feat-cmux-next PR). Failed
+base's (2026-10-09: a base SIGTRAP refused every feat-cmdr-next PR). Failed
 steps and any test red before the crash are still compared.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ GitHub, Refused, job_for, latest_checks = _evidence.GitHub, _evidence.Refused, _
 SETUP_STEPS = frozenset({"Set up job", "Set up runner"})
 # Jobs that only report the run's other jobs: judged by those jobs, never by themselves.
 AGGREGATES = frozenset({"ci-status"})
-HOOK_REFUSAL = "glaeda-cmux-runner-hook: refused"
+HOOK_REFUSAL = "glaeda-cmdr-runner-hook: refused"
 VERDICTS = frozenset({"success", "failure"})
 TESTS = (
     re.compile(r"✘ Test (.+?\)) (?:recorded an issue|failed)"),  # Swift Testing

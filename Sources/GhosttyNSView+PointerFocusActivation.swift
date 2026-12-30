@@ -1,4 +1,4 @@
-import CmuxTerminalCore
+import CmdrTerminalCore
 import GhosttyKit
 
 extension GhosttyNSView {

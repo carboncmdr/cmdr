@@ -1,4 +1,4 @@
-import CmuxTerminalCore
+import CmdrTerminalCore
 
 /// Coalesced request waiting to replace Ghostty's runtime configuration.
 ///

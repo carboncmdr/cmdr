@@ -4,11 +4,11 @@
 Inspired by upstream manaflow-ai/cmux's "Changed test files" idea, but kept
 deliberately minimal and fail-safe for this repository's single combined CI job:
 
-  * cmuxTests/<Name>.swift changed   -> run the test suite declared in that file
+  * cmdrTests/<Name>.swift changed   -> run the test suite declared in that file
   * Packages/.../<Pkg>/{Sources,Tests}/... changed -> run that SwiftPM package's tests
   * everything else (Sources/, ghostty/, *.xcodeproj, Package.swift,
     Package.resolved, workflows, docs-only changes, ...) -> fall back to the FULL
-    cmuxTests run
+    cmdrTests run
   * any problem (git diff failure, unparseable test class, empty diff) ->
     fall back to the FULL run
 
@@ -18,7 +18,7 @@ regression, so anything we cannot classify with certainty runs everything.
 Output (KEY=VALUE lines, also appended to --out for $GITHUB_ENV):
     AFFECTED_TEST_MODE=full|selected
     AFFECTED_TEST_REASON=<short reason>
-    AFFECTED_TEST_SELECTORS=<space-separated cmuxTests/<Class>>   (empty when full)
+    AFFECTED_TEST_SELECTORS=<space-separated cmdrTests/<Class>>   (empty when full)
     AFFECTED_TEST_PACKAGES=<space-separated package dirs>         (empty when full)
 
 Usage:
@@ -125,13 +125,13 @@ def main() -> int:
     for path in changed:
         if is_doc_only(path):
             continue
-        if path.startswith("cmuxTests/") and path.endswith(".swift") and path.count("/") == 1:
+        if path.startswith("cmdrTests/") and path.endswith(".swift") and path.count("/") == 1:
             classes = class_names_in(repo, path)
             if not classes:
                 emit("full", f"unparseable-test-class:{path}", [], [], args.out)
                 return 0
             for name in classes:
-                selector = f"cmuxTests/{name}"
+                selector = f"cmdrTests/{name}"
                 if selector not in selectors:
                     selectors.append(selector)
             continue

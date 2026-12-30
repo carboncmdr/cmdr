@@ -1,5 +1,5 @@
-import CmuxControlSocket
-import CmuxRemoteWorkspace
+import CmdrControlSocket
+import CmdrRemoteWorkspace
 import Foundation
 
 /// Discovery responses for local callers and authenticated remote relays.
@@ -10,7 +10,7 @@ extension TerminalController {
             // A capability name is discovery, never a grant. Do not return the
             // local socket, access mode, or unrelated mobile capabilities.
             return [
-                "protocol": "cmux-socket", "version": 2, "scope": "remote_workspace",
+                "protocol": "cmdr-socket", "version": 2, "scope": "remote_workspace",
                 "methods": RemoteRelayCommandPolicy().permittedMethods(
                     from: capabilities["methods"] as? [String] ?? []
                 )
@@ -147,7 +147,7 @@ extension TerminalController {
             "vm.reflection",
             "vm.open_port",
             "vm.attach_info",
-            "vm.cmux_remote_info",
+            "vm.cmdr_remote_info",
             "vm.ssh_info",
             "vm.scp_info",
             "vm.sessions",
@@ -474,7 +474,7 @@ extension TerminalController {
 #endif
 
         return [
-            "protocol": "cmux-socket",
+            "protocol": "cmdr-socket",
             "version": 2,
             "socket_path": socketServer.currentSocketPath,
             "access_mode": socketServer.accessMode.rawValue,

@@ -1,5 +1,5 @@
-import CmuxControlSocket
-import CmuxSettings
+import CmdrControlSocket
+import CmdrSettings
 import Foundation
 
 extension AppDelegate {
@@ -13,7 +13,7 @@ extension AppDelegate {
 
     private func resolvedSocketListenerConfiguration() -> SocketControlServerConfiguration {
         return SocketControlServerConfiguration(
-            accessMode: CmuxSettingsFileStore.liveSocketAccessMode(),
+            accessMode: CmdrSettingsFileStore.liveSocketAccessMode(),
             preferredSocketPath: SocketControlSettings.socketPath()
         )
     }
@@ -36,7 +36,7 @@ extension AppDelegate {
         guard let config = socketListenerConfigurationIfEnabled() else {
             SocketStartupLog.listenerDisabled(
                 source: source,
-                configuredMode: CmuxSettingsFileStore.configuredSocketMode().rawValue
+                configuredMode: CmdrSettingsFileStore.configuredSocketMode().rawValue
             )
             TerminalController.shared.stop(cleanupDiscoveryState: true)
             return
@@ -61,7 +61,7 @@ extension AppDelegate {
         guard let config = socketListenerConfigurationIfEnabled() else {
             SocketStartupLog.listenerDisabled(
                 source: source,
-                configuredMode: CmuxSettingsFileStore.configuredSocketMode().rawValue
+                configuredMode: CmdrSettingsFileStore.configuredSocketMode().rawValue
             )
             TerminalController.shared.stop(cleanupDiscoveryState: true)
             return

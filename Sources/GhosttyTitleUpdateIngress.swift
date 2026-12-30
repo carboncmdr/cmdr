@@ -1,11 +1,11 @@
-import CmuxFoundation
-import CmuxTerminalCore
+import CmdrFoundation
+import CmdrTerminalCore
 import AppKit
 import Foundation
 
 /// Release-safe key-latency probe. Off by default; enable with
-/// `CMUX_KEY_LATENCY_PROBE=1` or `defaults write <bundle-id> cmuxKeyLatencyProbe -bool true`.
-/// Appends one line per key event to `~/.local/state/cmux/key-latency.log`:
+/// `CMDR_KEY_LATENCY_PROBE=1` or `defaults write <bundle-id> cmdrKeyLatencyProbe -bool true`.
+/// Appends one line per key event to `~/.local/state/cmdr/key-latency.log`:
 /// `<unixTime> <phase> <delayMs> <keyCode> <isRepeat>`, where delayMs is the gap
 /// between the system event timestamp and the moment the terminal handles it.
 /// This is the segment an out-of-process CLI probe cannot measure (physical key /
@@ -24,13 +24,13 @@ import Foundation
 /// the *next* one, so `keyDown.end` is what attributes a first-keystroke spike.
 enum KeyLatencyProbe {
     static let isEnabled: Bool = {
-        ProcessInfo.processInfo.environment["CMUX_KEY_LATENCY_PROBE"] == "1"
-            || UserDefaults.standard.bool(forKey: "cmuxKeyLatencyProbe")
+        ProcessInfo.processInfo.environment["CMDR_KEY_LATENCY_PROBE"] == "1"
+            || UserDefaults.standard.bool(forKey: "cmdrKeyLatencyProbe")
     }()
 
-    private static let queue = DispatchQueue(label: "com.cmuxterm.key-latency-probe")
+    private static let queue = DispatchQueue(label: "com.cmdrterm.key-latency-probe")
     private static let logPath: String = {
-        let dir = ("~/.local/state/cmux" as NSString).expandingTildeInPath
+        let dir = ("~/.local/state/cmdr" as NSString).expandingTildeInPath
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         return (dir as NSString).appendingPathComponent("key-latency.log")
     }()
@@ -220,7 +220,7 @@ final class GhosttyTitleUpdateIngress {
             schedule: schedule
         ) { updates in
 #if DEBUG
-            let timingStart = CmuxTypingTiming.start()
+            let timingStart = CmdrTypingTiming.start()
 #endif
             for update in updates {
                 let change = GhosttyTitleChange(
@@ -234,7 +234,7 @@ final class GhosttyTitleUpdateIngress {
                 center.post(name: .ghosttyDidSetTitle, object: nil, userInfo: change.userInfo)
             }
 #if DEBUG
-            CmuxTypingTiming.logDuration(
+            CmdrTypingTiming.logDuration(
                 path: "title.publish",
                 startedAt: timingStart,
                 extra: "published=\(updates.count)"

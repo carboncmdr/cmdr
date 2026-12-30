@@ -25,9 +25,9 @@
 
 它从上游 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的发布基线 **v0.65.2.2** 起步，做了大量精简与改造（补丁清单见 [PATCHES.md](PATCHES.md)）。
 
-## 为什么不再叫 cmux：
+## 为什么不再叫 cmdr：
 
-cmux 是 **coding-agent multiplexer** 的缩写；而本产品本身与 coding-agent 没有直接关系。虽然目的是方便用 TUI 指挥 agent 干活，但本质上与 agent 本身无关——它只是一个终端，AI Agent 可以在任意终端里运行。
+cmdr 是 **coding-agent multiplexer** 的缩写；而本产品本身与 coding-agent 没有直接关系。虽然目的是方便用 TUI 指挥 agent 干活，但本质上与 agent 本身无关——它只是一个终端，AI Agent 可以在任意终端里运行。
 
 ## 核心与插件化
 
@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmdr/main/scripts/instal
 bash /tmp/cmdr-install.sh
 ```
 
-脚本默认装最新版到 `/Applications/Cmdr.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r49` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/Cmux.app`、`/Applications/LightCMUX.app` 不会自动删除，检测到时会提示你手动清理。
+脚本默认装最新版到 `/Applications/Cmdr.app`，覆盖旧版本前会先问你；常用参数：`--tag v0.65.2.2-r49` 指定版本、`--dest <目录>` 换安装目录、`--no-launch` 装完不启动、`--yes` 跳过确认（非交互环境必须加）、`--skip-checksum` 应急跳过校验。旧名称的 `/Applications/Cmdr.app`、`/Applications/LightCMDR.app` 不会自动删除，检测到时会提示你手动清理。
 
 ### 手工安装（兜底）
 
@@ -64,7 +64,7 @@ xattr -dr com.apple.quarantine "/tmp/Cmdr-install/Cmdr.app"
 cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 ```
 
-这份构建默认是 ad-hoc 签名、没有公证。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 的「代码签名身份与 TCC 授权」一节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmdr" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
+这份构建默认是 ad-hoc 签名、没有公证。把 `CMDR_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 的「代码签名身份与 TCC 授权」一节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmdr" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
 
 ## 构建
 
@@ -84,4 +84,4 @@ cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 
 ## 致谢与许可
 
-cmux 由 [Manaflow](https://github.com/manaflow-ai/cmux) 开发，终端内核是 [Ghostty](https://github.com/ghostty-org/ghostty) 的分叉。上游版权归其作者所有；本仓库只承载 [PATCHES.md](PATCHES.md) 里列出的补丁和一条压平的历史。许可条款见 [LICENSE](LICENSE) 与 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)（GPL-3.0-or-later，另含第三方声明）。
+cmdr 由 [Manaflow](https://github.com/manaflow-ai/cmux) 开发，终端内核是 [Ghostty](https://github.com/ghostty-org/ghostty) 的分叉。上游版权归其作者所有；本仓库只承载 [PATCHES.md](PATCHES.md) 里列出的补丁和一条压平的历史。许可条款见 [LICENSE](LICENSE) 与 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)（GPL-3.0-or-later，另含第三方声明）。

@@ -1,5 +1,5 @@
 import Bonsplit
-import CmuxSettings
+import CmdrSettings
 import Foundation
 
 struct CloseOtherTabsConfirmationPrompt: Sendable {

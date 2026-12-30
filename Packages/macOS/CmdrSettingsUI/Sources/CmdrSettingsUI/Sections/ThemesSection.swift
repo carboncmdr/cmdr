@@ -1,0 +1,205 @@
+import CmdrFoundation
+import CmdrSettings
+import SwiftUI
+
+/// **Themes** section: every color and appearance setting in one place.
+/// App appearance, accent color and app icon, the browser page theme, the adaptive
+/// default theme toggle, and the terminal theme gallery with every theme
+/// Ghostty ships.
+@MainActor
+public struct ThemesSection: View {
+    private let hostActions: SettingsHostActions
+
+    @State private var appearance: DefaultsValueModel<AppearanceMode>
+    @State private var accentColor: DefaultsValueModel<CmdrAccentColorMode>
+    @State private var accentColorCustomHex: DefaultsValueModel<String>
+    @State private var accentColorWriter: AccentColorSettingsFileWriter
+    @State private var appIcon: DefaultsValueModel<AppIconMode>
+    @State private var adaptiveDefaultTheme: DefaultsValueModel<Bool>
+    @State private var browserTheme: DefaultsValueModel<BrowserThemeMode>
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let columnWidth: CGFloat = 196
+
+    /// Creates the Themes settings section.
+    ///
+    /// - Parameters:
+    ///   - defaultsStore: The store used to read and write theme settings.
+    ///   - jsonStore: cmdr.json, where the accent color choice is written.
+    ///   - catalog: The catalog that provides the theme-related setting keys.
+    ///   - errorLog: Records a failed accent color write.
+    ///   - hostActions: Host callbacks for the terminal theme gallery and reloads.
+    public init(
+        defaultsStore: UserDefaultsSettingsStore,
+        jsonStore: JSONConfigStore,
+        catalog: SettingCatalog,
+        errorLog: SettingsErrorLog,
+        hostActions: SettingsHostActions
+    ) {
+        self.hostActions = hostActions
+        _accentColorWriter = State(initialValue: AccentColorSettingsFileWriter(
+            write: { value in
+                _ = try await jsonStore.setWithReceipt(value, for: AccentColorSettingsFileWriter.settingsFileKey)
+                hostActions.reloadSettingsFile()
+            },
+            didFail: { error in
+                errorLog.record(error, keyID: AccentColorSettingsFileWriter.settingsFileKey.id)
+            }
+        ))
+        _appearance = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.appearance))
+        _accentColor = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.accentColor))
+        _accentColorCustomHex = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.accentColorCustomHex))
+        _appIcon = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.appIcon))
+        _adaptiveDefaultTheme = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.terminal.adaptiveDefaultTheme))
+        _browserTheme = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.browser.theme))
+    }
+
+    public var body: some View {
+        Group {
+            SettingsSectionHeader(String(localized: "settings.section.themes", defaultValue: "Themes"), section: .themes)
+            appCard
+            SettingsCard {
+                browserThemeRow
+            }
+            // Last: the gallery lists every theme and runs long.
+            SettingsCard {
+                adaptiveDefaultThemeRow
+                SettingsCardDivider()
+                TerminalThemeSettingsRows(hostActions: hostActions)
+            }
+        }
+        .task { startSettingsObservation([appearance, accentColor, accentColorCustomHex, appIcon, adaptiveDefaultTheme, browserTheme]) }
+    }
+
+    @ViewBuilder
+    private var appCard: some View {
+        SettingsCard {
+            ThemePickerRow(
+                selectedMode: appearance.current,
+                onSelect: { appearance.set($0) }
+            )
+            .settingsSearchAnchors(["setting:themes:appearance"])
+            SettingsCardDivider()
+            SettingsCardRow(
+                configurationReview: .json("app.accentColor"),
+                String(localized: "settings.app.accentColor", defaultValue: "Accent Color"),
+                subtitle: String(localized: "settings.app.accentColor.subtitle", defaultValue: "Color of the selected workspace, attention ring, agent status, and other cmdr highlights. System follows the macOS accent color."),
+                controlWidth: Self.columnWidth
+            ) {
+                HStack(spacing: 8) {
+                    Picker("", selection: Binding(get: { displayedAccentColor.mode }, set: { selectAccentColorMode($0) })) {
+                        Text(String(localized: "settings.app.accentColor.cmdr", defaultValue: "cmdr Blue")).tag(CmdrAccentColorMode.cmdr)
+                        Text(String(localized: "settings.app.accentColor.system", defaultValue: "System")).tag(CmdrAccentColorMode.system)
+                        Text(String(localized: "settings.app.accentColor.custom", defaultValue: "Custom")).tag(CmdrAccentColorMode.custom)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("SettingsAccentColorPicker")
+                    if displayedAccentColor.mode == .custom {
+                        HexColorPicker(
+                            storedHex: displayedAccentColor.customHex ?? "",
+                            fallback: Color(nsColor: CmdrAccentColor.cmdrBlue(isDark: colorScheme == .dark)),
+                            reconcileRevision: accentColor.revision &+ accentColorCustomHex.revision
+                        ) { hex in
+                            requestAccentColor(mode: .custom, customHex: hex)
+                        }
+                        .accessibilityIdentifier("SettingsAccentColorCustomPicker")
+                    }
+                }
+            }
+            SettingsCardDivider()
+            // Also under App. Both rows bind the same key and update each
+            // other; search lands on the App row, so this one has no anchor.
+            AppIconPickerRow(
+                selectedMode: appIcon.current,
+                onSelect: { appIcon.set($0) }
+            )
+        }
+    }
+
+    /// The accent the row shows: the newest choice still being written to
+    /// cmdr.json, else the applied setting.
+    private var displayedAccentColor: CmdrAccentColor {
+        if let requested = accentColorWriter.requestedValue,
+           let parsed = CmdrAccentColorMode.parseSettingsFileValue(requested) {
+            return CmdrAccentColor(mode: parsed.mode, customHex: parsed.customHex ?? accentColorCustomHex.current)
+        }
+        return CmdrAccentColor(mode: accentColor.current, customHex: accentColorCustomHex.current)
+    }
+
+    /// Switching to Custom keeps the last custom color, or seeds it with the
+    /// accent currently drawn so the chrome does not jump before a color is
+    /// picked.
+    private func selectAccentColorMode(_ mode: CmdrAccentColorMode) {
+        let displayed = displayedAccentColor
+        let customHex = mode == .custom
+            ? displayed.customHex ?? displayed.nsColor(isDark: colorScheme == .dark).hexString()
+            : nil
+        requestAccentColor(mode: mode, customHex: customHex)
+    }
+
+    /// Writes the choice to cmdr.json (`app.accentColor`); the host reload
+    /// then applies it to UserDefaults and the live chrome.
+    private func requestAccentColor(mode: CmdrAccentColorMode, customHex: String?) {
+        guard let value = CmdrAccentColorMode.settingsFileValue(mode: mode, customHex: customHex) else { return }
+        accentColorWriter.request(value)
+    }
+
+    private var adaptiveDefaultThemeRow: some View {
+        SettingsCardRow(
+            configurationReview: .json("terminal.adaptiveDefaultTheme"),
+            String(
+                localized: "settings.terminal.adaptiveDefaultTheme",
+                defaultValue: "Adapt Default Theme to Appearance"
+            ),
+            subtitle: String(localized: "settings.terminal.adaptiveDefaultTheme.subtitle", defaultValue: "The default theme no longer differs between light and dark appearance, so this setting has no effect.")
+        ) {
+            Toggle(
+                "",
+                isOn: Binding(
+                    get: { adaptiveDefaultTheme.current },
+                    set: { enabled in
+                        adaptiveDefaultTheme.set(enabled) {
+                            @MainActor [hostActions] in
+                            hostActions.terminalAdaptiveDefaultThemeDidChange()
+                        }
+                    }
+                )
+            )
+            .labelsHidden()
+            .controlSize(.small)
+            .accessibilityIdentifier("SettingsTerminalAdaptiveDefaultThemeToggle")
+        }
+    }
+
+    private var browserThemeRow: some View {
+        SettingsCardRow(
+            configurationReview: .json("browser.theme"),
+            String(localized: "settings.browser.theme", defaultValue: "Browser Theme"),
+            subtitle: String(localized: "settings.browser.theme.subtitle", defaultValue: "Choose light or dark pages for sites that support both. System matches the app appearance. Force Dark also darkens sites without a dark theme."),
+            controlWidth: Self.columnWidth
+        ) {
+            Picker("", selection: Binding(get: { browserTheme.current }, set: { browserTheme.set($0) })) {
+                ForEach(BrowserThemeMode.allCases, id: \.self) { mode in
+                    Text(Self.browserThemeDisplayName(mode)).tag(mode)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+        }
+    }
+
+    private static func browserThemeDisplayName(_ mode: BrowserThemeMode) -> String {
+        switch mode {
+        case .system:
+            return String(localized: "theme.system", defaultValue: "System")
+        case .light:
+            return String(localized: "theme.light", defaultValue: "Light")
+        case .dark:
+            return String(localized: "theme.dark", defaultValue: "Dark")
+        case .forceDark:
+            return String(localized: "theme.forceDark", defaultValue: "Force Dark")
+        }
+    }
+}

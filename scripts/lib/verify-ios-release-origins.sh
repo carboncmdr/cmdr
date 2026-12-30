@@ -77,16 +77,16 @@ require_empty() {
 
 bundle_id="$(read_plist CFBundleIdentifier)"
 case "$bundle_id" in
-  com.cmux.app|com.cmuxterm.app.nightly|dev.cmux.app.beta|dev.cmux.app.internal|dev.cmux.app.demo) ;;
+  com.cmdr.app|com.cmdrterm.app.nightly|dev.cmdr.app.beta|dev.cmdr.app.internal|dev.cmdr.app.demo) ;;
   *)
     echo "error: production iOS artifact has unexpected release bundle identifier '${bundle_id:-<absent>}'" >&2
     exit 1
     ;;
 esac
-require_exact "CMUXAuthEnvironment" "$(read_plist CMUXAuthEnvironment)" "production"
-require_exact "CMUXApiBaseURL" "$(read_plist CMUXApiBaseURL)" "https://cmux.com"
-require_exact "CMUXIrohBrokerBaseURL" "$(read_plist CMUXIrohBrokerBaseURL)" "https://cmux.com"
-require_exact "CMUXPresenceBaseURL" "$(read_plist CMUXPresenceBaseURL)" "https://presence.cmux.dev"
-require_empty "CMUXDevTag" "$(read_plist CMUXDevTag)"
+require_exact "CMDRAuthEnvironment" "$(read_plist CMDRAuthEnvironment)" "production"
+require_exact "CMDRApiBaseURL" "$(read_plist CMDRApiBaseURL)" "https://cmdr.com"
+require_exact "CMDRIrohBrokerBaseURL" "$(read_plist CMDRIrohBrokerBaseURL)" "https://cmdr.com"
+require_exact "CMDRPresenceBaseURL" "$(read_plist CMDRPresenceBaseURL)" "https://presence.cmux.dev"
+require_empty "CMDRDevTag" "$(read_plist CMDRDevTag)"
 
 echo "==> production iOS runtime origins verified for ${bundle_id:-unknown bundle}"

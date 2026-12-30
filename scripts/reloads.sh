@@ -3,17 +3,17 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-APP_NAME="cmux"
-# User-facing bundle name/display name (internal executable/product name stays cmux).
+APP_NAME="cmdr"
+# User-facing bundle name/display name (internal executable/product name stays cmdr).
 APP_DISPLAY_NAME=""
-BUNDLE_ID="com.xhqing.cmux"
-BASE_APP_NAME="cmux"
+BUNDLE_ID="com.xhqing.cmdr"
+BASE_APP_NAME="cmdr"
 DERIVED_DATA=""
 NAME_SET=0
 BUNDLE_SET=0
 DERIVED_SET=0
 TAG=""
-# Matches CmuxStateDirectory (non-TCC ~/.local/state/cmux) where the app/CLI now
+# Matches CmdrStateDirectory (non-TCC ~/.local/state/cmdr) where the app/CLI now
 # read the last-socket-path markers (https://github.com/manaflow-ai/cmux/issues/5146).
 # Resolve the real account home via getpwuid (the same syscall
 # homeDirectoryForCurrentUser uses) rather than $HOME, which a shell can override.
@@ -21,13 +21,13 @@ TAG=""
 # `dscl ... | awk` mis-parses such paths because dscl wraps a value with spaces onto
 # a second line. `|| true` keeps the lookup from aborting the script under
 # `set -euo pipefail`; an empty result falls back to $HOME.
-_cmux_account_home="$(perl -e 'print((getpwuid($<))[7])' 2>/dev/null || true)"
-LAST_SOCKET_PATH_DIR="${_cmux_account_home:-$HOME}/.local/state/cmux"
+_cmdr_account_home="$(perl -e 'print((getpwuid($<))[7])' 2>/dev/null || true)"
+LAST_SOCKET_PATH_DIR="${_cmdr_account_home:-$HOME}/.local/state/cmdr"
 
 write_last_socket_path() {
   local socket_path="$1"
   local marker_name="${BUNDLE_ID}-last-socket-path"
-  local tmp_marker="/tmp/cmux-${IDENTITY_SLUG:-xhqing}-last-socket-path"
+  local tmp_marker="/tmp/cmdr-${IDENTITY_SLUG:-xhqing}-last-socket-path"
   mkdir -p "$LAST_SOCKET_PATH_DIR"
   echo "$socket_path" > "${LAST_SOCKET_PATH_DIR}/${marker_name}" || true
   echo "$socket_path" > "$tmp_marker" || true
@@ -36,8 +36,8 @@ write_last_socket_path() {
 identity_slug_from_bundle_id() {
   local bundle_id="$1"
   local suffix=""
-  if [[ "$bundle_id" == "com.xhqing.cmux."* ]]; then
-    suffix="${bundle_id#com.xhqing.cmux.}"
+  if [[ "$bundle_id" == "com.xhqing.cmdr."* ]]; then
+    suffix="${bundle_id#com.xhqing.cmdr.}"
   fi
   sanitize_path "$suffix"
 }
@@ -46,8 +46,8 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/reloads.sh [options]
 
-Release build with this project's own "cmux" identity (bundle id
-com.xhqing.cmux), isolated from the official cmux app.
+Release build with this project's own "cmdr" identity (bundle id
+com.xhqing.cmdr), isolated from the official cmdr app.
 
 Options:
   --tag <name>           Short tag for parallel builds (e.g., feature-xyz-lol).
@@ -134,14 +134,14 @@ if [[ -n "$TAG" ]]; then
     exit 1
   fi
   if [[ "$NAME_SET" -eq 0 ]]; then
-    APP_NAME="cmux ${TAG}"
+    APP_NAME="cmdr ${TAG}"
     APP_DISPLAY_NAME="Cmdr ${TAG}"
   fi
   if [[ "$BUNDLE_SET" -eq 0 ]]; then
-    BUNDLE_ID="com.xhqing.cmux.${TAG_ID}"
+    BUNDLE_ID="com.xhqing.cmdr.${TAG_ID}"
   fi
   if [[ "$DERIVED_SET" -eq 0 ]]; then
-    DERIVED_DATA="/tmp/cmux-build-${TAG_SLUG}"
+    DERIVED_DATA="/tmp/cmdr-build-${TAG_SLUG}"
   fi
 fi
 
@@ -153,31 +153,31 @@ fi
 #   * 解锁：CI 的临时钥匙串由 build.yml 创建，1 小时空闲自动锁定曾经让长构建末尾那次
 #     codesign 去等 SecurityAgent 解锁——runner 上无人应答，于是挂到 6 小时作业上限
 #     （运行 44762116495 / 44820370848，取消时还留着一个活着的 codesign 进程）。
-#     build.yml 已经改成不设空闲锁定；这里再兜一层：只要它传了 CMUX_DEV_SIGN_KEYCHAIN，
+#     build.yml 已经改成不设空闲锁定；这里再兜一层：只要它传了 CMDR_DEV_SIGN_KEYCHAIN，
 #     签名前显式解锁，解不开就直接失败（不让它退化成「等解锁」）。
-#   * 看门狗：正常签名只要几秒，超过 CMUX_CODESIGN_TIMEOUT（默认 600 秒）一定是卡住，
+#   * 看门狗：正常签名只要几秒，超过 CMDR_CODESIGN_TIMEOUT（默认 600 秒）一定是卡住，
 #     直接失败，别让流水线空转到作业上限。
 sign_with_watchdog() {
-  if [[ -n "${CMUX_DEV_SIGN_KEYCHAIN:-}" ]]; then
-    if ! /usr/bin/security unlock-keychain -p "${CMUX_DEV_SIGN_KEYCHAIN_PASSWORD:-}" \
-           "$CMUX_DEV_SIGN_KEYCHAIN"; then
-      echo "error: 解锁签名钥匙串失败（$CMUX_DEV_SIGN_KEYCHAIN）：签名会一直等解锁，直接判失败" >&2
+  if [[ -n "${CMDR_DEV_SIGN_KEYCHAIN:-}" ]]; then
+    if ! /usr/bin/security unlock-keychain -p "${CMDR_DEV_SIGN_KEYCHAIN_PASSWORD:-}" \
+           "$CMDR_DEV_SIGN_KEYCHAIN"; then
+      echo "error: 解锁签名钥匙串失败（$CMDR_DEV_SIGN_KEYCHAIN）：签名会一直等解锁，直接判失败" >&2
       return 1
     fi
   fi
-  /usr/bin/perl -e 'alarm shift; exec @ARGV' "${CMUX_CODESIGN_TIMEOUT:-600}" \
+  /usr/bin/perl -e 'alarm shift; exec @ARGV' "${CMDR_CODESIGN_TIMEOUT:-600}" \
     /usr/bin/codesign "$@"
 }
 
 # 代码签名身份（Issue #121）：两套构建入口共用同一个解析器，解析规则与
-# CMUX_DEV_SIGN_IDENTITY 的语义见 scripts/resolve-sign-identity.sh。
+# CMDR_DEV_SIGN_IDENTITY 的语义见 scripts/resolve-sign-identity.sh。
 # 放在 xcodebuild 之前：指定的身份不存在时立刻失败，不要把两小时的构建跑完
 # 才发现签不了。未设置时解析成 `-`（ad-hoc），CI 未配证书时的行为完全不变。
 SIGN_IDENTITY="$("$SCRIPT_DIR/resolve-sign-identity.sh")"
 
 XCODEBUILD_ARGS=(
-  -project cmux.xcodeproj
-  -scheme cmux
+  -project cmdr.xcodeproj
+  -scheme cmdr
   -configuration Release
   -destination 'platform=macOS'
 )
@@ -187,8 +187,8 @@ fi
 # Cap parallel compile jobs. The Release build of this project OOM-kills
 # xcodebuild on the 7 GB macos-26 runner at full parallelism, and the kill
 # leaves no compiler error in the log (2026-11-06: three Release builds died
-# mid-build with no `error:`/`BUILD FAILED` line). Override with CMUX_BUILD_JOBS.
-XCODEBUILD_ARGS+=(-jobs "${CMUX_BUILD_JOBS:-2}")
+# mid-build with no `error:`/`BUILD FAILED` line). Override with CMDR_BUILD_JOBS.
+XCODEBUILD_ARGS+=(-jobs "${CMDR_BUILD_JOBS:-2}")
 # 架构与版本：CI 通过环境变量传这些构建设置，必须显式翻成 xcodebuild 的构建设置——
 # xcodebuild 不读环境变量，只认命令行里的 build settings（2026-11-02 实测两例）：
 #   * ARCHS 只写环境变量时，工程仍按 ARCHS_STANDARD 编 arm64 + x86_64 两遍（一轮几小时）；
@@ -251,9 +251,9 @@ fi
 
 # Copy the built app and rewrite its identity: display name, bundle id and the
 # identity keys that keep this build's Preferences domain separate from the
-# official cmux app. Socket paths are deliberately NOT baked in — see below.
+# official cmdr app. Socket paths are deliberately NOT baked in — see below.
 IDENTITY_APP_PATH="$(dirname "$APP_PATH")/${APP_NAME}.app"
-# When APP_NAME already matches the product name (e.g. "cmux"), the identity path
+# When APP_NAME already matches the product name (e.g. "cmdr"), the identity path
 # IS the build product. Copying onto itself would run `rm -rf` on the source of
 # the following `cp`, which deleted the freshly built app and failed the step
 # with `cp: ... No such file or directory` right after `** BUILD SUCCEEDED **`
@@ -274,48 +274,48 @@ if [[ -f "$INFO_PLIST" ]]; then
   # LSEnvironment carries identity only — never a machine-specific path.
   #
   # https://github.com/carboncmdr/cmdr/issues/46: this block used to bake
-  # "$HOME/Library/Application Support/cmux/cmux-<slug>.sock" into
-  # CMUX_SOCKET_PATH / CMUXD_UNIX_PATH. That value is frozen at build time, and
+  # "$HOME/Library/Application Support/cmdr/cmdr-<slug>.sock" into
+  # CMDR_SOCKET_PATH / CMDRD_UNIX_PATH. That value is frozen at build time, and
   # it is the *build* machine's home: on CI $HOME=/Users/runner, so the shipped
   # app carried a path that cannot exist on any user's machine, and even a
   # locally built app could not survive being installed for another account.
   #
   # The app resolves its own default at launch instead — the real account home
   # via FileManager.homeDirectoryForCurrentUser, i.e.
-  # ~/.local/state/cmux/cmux.sock (see CmuxStateDirectory) — and this script
+  # ~/.local/state/cmdr/cmdr.sock (see CmdrStateDirectory) — and this script
   # passes the identity-scoped paths through the launch environment below,
   # where they describe the machine that actually runs the build.
   # Do not put $HOME-derived values back into Info.plist: the check below fails
   # the build when any /Users/ path is baked in.
   IDENTITY_SLUG="$(identity_slug_from_bundle_id "$BUNDLE_ID")"
-  APP_SUPPORT_DIR="${_cmux_account_home:-$HOME}/Library/Application Support/cmux"
+  APP_SUPPORT_DIR="${_cmdr_account_home:-$HOME}/Library/Application Support/cmdr"
   SOCKET_SLUG="${IDENTITY_SLUG:-xhqing}"
-  CMUXD_SOCKET="${APP_SUPPORT_DIR}/cmuxd-${SOCKET_SLUG}.sock"
-  CMUX_SOCKET_PATH_VALUE="${APP_SUPPORT_DIR}/cmux-${SOCKET_SLUG}.sock"
-  write_last_socket_path "$CMUX_SOCKET_PATH_VALUE"
+  CMDRD_SOCKET="${APP_SUPPORT_DIR}/cmdrd-${SOCKET_SLUG}.sock"
+  CMDR_SOCKET_PATH_VALUE="${APP_SUPPORT_DIR}/cmdr-${SOCKET_SLUG}.sock"
+  write_last_socket_path "$CMDR_SOCKET_PATH_VALUE"
   /usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" "$INFO_PLIST" 2>/dev/null || true
-  /usr/libexec/PlistBuddy -c "Set :LSEnvironment:CMUX_BUNDLE_ID \"${BUNDLE_ID}\"" "$INFO_PLIST" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :LSEnvironment:CMUX_BUNDLE_ID string \"${BUNDLE_ID}\"" "$INFO_PLIST"
-  # CMUX_ALLOW_SOCKET_OVERRIDE lets this non-staging bundle id honor the
-  # CMUX_SOCKET_PATH handed to it at launch (see the `open` call below).
-  /usr/libexec/PlistBuddy -c "Set :LSEnvironment:CMUX_ALLOW_SOCKET_OVERRIDE 1" "$INFO_PLIST" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :LSEnvironment:CMUX_ALLOW_SOCKET_OVERRIDE string 1" "$INFO_PLIST"
+  /usr/libexec/PlistBuddy -c "Set :LSEnvironment:CMDR_BUNDLE_ID \"${BUNDLE_ID}\"" "$INFO_PLIST" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :LSEnvironment:CMDR_BUNDLE_ID string \"${BUNDLE_ID}\"" "$INFO_PLIST"
+  # CMDR_ALLOW_SOCKET_OVERRIDE lets this non-staging bundle id honor the
+  # CMDR_SOCKET_PATH handed to it at launch (see the `open` call below).
+  /usr/libexec/PlistBuddy -c "Set :LSEnvironment:CMDR_ALLOW_SOCKET_OVERRIDE 1" "$INFO_PLIST" 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :LSEnvironment:CMDR_ALLOW_SOCKET_OVERRIDE string 1" "$INFO_PLIST"
   # Drop the path keys instead of trusting the build to start from a clean
   # template: an incremental build into a reused derived-data directory does not
   # always regenerate Info.plist, so an older revision's baked paths can survive
   # in the product this script rewrites in place.
-  /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:CMUXD_UNIX_PATH" "$INFO_PLIST" 2>/dev/null || true
-  /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:CMUX_SOCKET_PATH" "$INFO_PLIST" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:CMDRD_UNIX_PATH" "$INFO_PLIST" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:CMDR_SOCKET_PATH" "$INFO_PLIST" 2>/dev/null || true
   # Fail the build if a home path ever gets baked back in (issue #46).
   "$(dirname "${BASH_SOURCE[0]}")/check-bundle-home-paths.sh" "$IDENTITY_APP_PATH"
-  if [[ -S "$CMUXD_SOCKET" ]]; then
-    for PID in $(lsof -t "$CMUXD_SOCKET" 2>/dev/null); do
+  if [[ -S "$CMDRD_SOCKET" ]]; then
+    for PID in $(lsof -t "$CMDRD_SOCKET" 2>/dev/null); do
       kill "$PID" 2>/dev/null || true
     done
-    rm -f "$CMUXD_SOCKET"
+    rm -f "$CMDRD_SOCKET"
   fi
-  if [[ -S "$CMUX_SOCKET_PATH_VALUE" ]]; then
-    rm -f "$CMUX_SOCKET_PATH_VALUE"
+  if [[ -S "$CMDR_SOCKET_PATH_VALUE" ]]; then
+    rm -f "$CMDR_SOCKET_PATH_VALUE"
   fi
   if [[ "$SIGN_IDENTITY" == "-" ]]; then
     sign_with_watchdog --force --sign "$SIGN_IDENTITY" --timestamp=none --generate-entitlement-der "$IDENTITY_APP_PATH" >/dev/null 2>&1 || true
@@ -334,33 +334,33 @@ sleep 0.3
 # installed /Applications copy the user may be running.
 pkill -f "${IDENTITY_APP_PATH}/Contents/MacOS/${BASE_APP_NAME}" || true
 sleep 0.3
-CMUXD_SRC="$PWD/cmuxd/zig-out/bin/cmuxd"
-if [[ -d "$PWD/cmuxd" ]]; then
-  (cd "$PWD/cmuxd" && zig build -Doptimize=ReleaseFast)
+CMDRD_SRC="$PWD/cmdrd/zig-out/bin/cmdrd"
+if [[ -d "$PWD/cmdrd" ]]; then
+  (cd "$PWD/cmdrd" && zig build -Doptimize=ReleaseFast)
 fi
-if [[ -x "$CMUXD_SRC" ]]; then
+if [[ -x "$CMDRD_SRC" ]]; then
   BIN_DIR="$APP_PATH/Contents/Resources/bin"
   mkdir -p "$BIN_DIR"
-  cp "$CMUXD_SRC" "$BIN_DIR/cmuxd"
-  chmod +x "$BIN_DIR/cmuxd"
+  cp "$CMDRD_SRC" "$BIN_DIR/cmdrd"
+  chmod +x "$BIN_DIR/cmdrd"
 fi
-# Avoid inheriting cmux/ghostty environment variables from the terminal that
-# runs this script (often inside another cmux instance), which can cause
+# Avoid inheriting cmdr/ghostty environment variables from the terminal that
+# runs this script (often inside another cmdr instance), which can cause
 # socket and resource-path conflicts.
 OPEN_CLEAN_ENV=(
   env
-  -u CMUX_SOCKET_PATH
-  -u CMUX_TAB_ID
-  -u CMUX_PANEL_ID
-  -u CMUXD_UNIX_PATH
-  -u CMUX_TAG
-  -u CMUX_BUNDLE_ID
-  -u CMUX_SHELL_INTEGRATION
+  -u CMDR_SOCKET_PATH
+  -u CMDR_TAB_ID
+  -u CMDR_PANEL_ID
+  -u CMDRD_UNIX_PATH
+  -u CMDR_TAG
+  -u CMDR_BUNDLE_ID
+  -u CMDR_SHELL_INTEGRATION
   -u GHOSTTY_BIN_DIR
   -u GHOSTTY_RESOURCES_DIR
   -u GHOSTTY_SHELL_FEATURES
   # Dev shells (including CI/Codex) often force-disable paging by exporting these.
-  # Don't leak that into cmux, otherwise `git diff` won't page even with PAGER=less.
+  # Don't leak that into cmdr, otherwise `git diff` won't page even with PAGER=less.
   -u GIT_PAGER
   -u GH_PAGER
   -u TERMINFO
@@ -370,8 +370,8 @@ OPEN_CLEAN_ENV=(
 # The socket paths belong to the machine that launches the app, so they travel
 # in this launch environment instead of being baked into Info.plist (see the
 # LSEnvironment block above, https://github.com/carboncmdr/cmdr/issues/46). Without
-# them the app falls back to its own default, ~/.local/state/cmux/cmux.sock.
-"${OPEN_CLEAN_ENV[@]}" CMUX_BUNDLE_ID="$BUNDLE_ID" CMUX_SOCKET_PATH="$CMUX_SOCKET_PATH_VALUE" CMUXD_UNIX_PATH="$CMUXD_SOCKET" open -g "$APP_PATH"
+# them the app falls back to its own default, ~/.local/state/cmdr/cmdr.sock.
+"${OPEN_CLEAN_ENV[@]}" CMDR_BUNDLE_ID="$BUNDLE_ID" CMDR_SOCKET_PATH="$CMDR_SOCKET_PATH_VALUE" CMDRD_UNIX_PATH="$CMDRD_SOCKET" open -g "$APP_PATH"
 
 # Safety: ensure only one instance is running.
 sleep 0.2

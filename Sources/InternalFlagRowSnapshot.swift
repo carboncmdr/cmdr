@@ -4,12 +4,12 @@ import Foundation
 struct InternalFlagRowSnapshot: Identifiable, Equatable {
     var id: String { definition.key }
 
-    let definition: CmuxFeatureFlagDefinition
-    let resolution: CmuxFeatureFlagResolution
+    let definition: CmdrFeatureFlagDefinition
+    let resolution: CmdrFeatureFlagResolution
     let overrideValue: Bool?
 
     @MainActor
-    init(definition: CmuxFeatureFlagDefinition, flags: CmuxFeatureFlags) {
+    init(definition: CmdrFeatureFlagDefinition, flags: CmdrFeatureFlags) {
         self.definition = definition
         resolution = flags.resolution(for: definition)
         overrideValue = flags.overrideValue(for: definition)
@@ -22,7 +22,7 @@ struct InternalFlagRowSnapshot: Identifiable, Equatable {
                 defaultValue: "Controlled remotely; local override inactive."
             )
         }
-        if definition.key == CmuxFeatureFlags.cloudMachinesFlag.key {
+        if definition.key == CmdrFeatureFlags.cloudMachinesFlag.key {
             return String(
                 localized: "featureFlags.override.cloudDogfoodNote",
                 defaultValue: "Cloud overrides take priority in this Nightly or debug build."

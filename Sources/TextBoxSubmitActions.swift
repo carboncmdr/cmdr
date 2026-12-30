@@ -1,6 +1,6 @@
 import AppKit
-import CmuxAppKitSupportUI
-import CmuxWorkspaces
+import CmdrAppKitSupportUI
+import CmdrWorkspaces
 import SwiftUI
 
 extension TextBoxInputContainer {
@@ -307,7 +307,7 @@ extension TextBoxInputContainer {
             submit()
         } label: {
             submitButtonActionImage(presentation.action, canSend: canSend)
-                .cmuxFont(size: TextBoxLayout.sendSymbolSize, weight: .bold)
+                .cmdrFont(size: TextBoxLayout.sendSymbolSize, weight: .bold)
                 .frame(
                     width: TextBoxSubmitActionImageSupport.iconSize,
                     height: TextBoxSubmitActionImageSupport.iconSize
@@ -368,7 +368,7 @@ extension TextBoxInputContainer {
                     height: TextBoxSubmitActionImageSupport.iconSize
                 )
         } else if let assetName = resolvedSubmitActionAssetName(for: action) {
-            CmuxResolvedIconImage(request: submitActionIconRequest(
+            CmdrResolvedIconImage(request: submitActionIconRequest(
                 assetName: assetName,
                 tintColor: action.id == "codex" ? .black : nil
             ))
@@ -399,7 +399,7 @@ extension TextBoxInputContainer {
                     height: TextBoxSubmitActionImageSupport.iconSize
                 )
         } else if let assetName = resolvedSubmitActionAssetName(for: action) {
-            CmuxResolvedIconImage(request: submitActionIconRequest(assetName: assetName))
+            CmdrResolvedIconImage(request: submitActionIconRequest(assetName: assetName))
                 .frame(
                     width: TextBoxSubmitActionImageSupport.iconSize,
                     height: TextBoxSubmitActionImageSupport.iconSize

@@ -152,7 +152,7 @@ jobs:
           set -euo pipefail
           # 只校验「由配置目录生成的 Swift 与源码一致」。上游原本还顺带校验 web/data
           # 下两份 JSON schema，但本仓库（2026-11-02 起）已经不含 web/，那一段随之去掉。
-          python3 scripts/generate-cmux-config-schema.py --check
+          python3 scripts/generate-cmdr-config-schema.py --check
 
       - name: Input latency guardrails
         # The baseline already contains equivalent fixes for several upstream
@@ -164,7 +164,7 @@ jobs:
       - name: Test files wired into the Xcode project
         run: |
           set -euo pipefail
-          # 上游自带的检查：cmuxTests/ 下的 Swift 文件必须已经在 project.pbxproj 里
+          # 上游自带的检查：cmdrTests/ 下的 Swift 文件必须已经在 project.pbxproj 里
           # 注册，否则它在 Xcode 里被静默忽略——测试永远不跑，却一路绿。
           # 1.5 秒就能跑完，没有理由不进门禁；纯文本扫描，Linux 上也照跑。
           ./scripts/lint-pbxproj-test-wiring.sh
@@ -267,8 +267,8 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # 包层测试需要 vendor/bonsplit：CmuxBrowser / CmuxPanes / CmuxRemoteSession /
-      # CmuxTerminal / CmuxWorkspaces 的 Package.swift 都用 path 依赖指向
+      # 包层测试需要 vendor/bonsplit：CmdrBrowser / CmdrPanes / CmdrRemoteSession /
+      # CmdrTerminal / CmdrWorkspaces 的 Package.swift 都用 path 依赖指向
       # ../../../vendor/bonsplit。checkout 为了速度用了 submodules: false，
       # 缺了它 `check-swift-packages.py` 会直接报路径不存在（改这五个包里任何一个的
       # PR 都会红，2026-11-18 实测于 PR #111）。ghostty 子模块不需要：它只参与
@@ -288,5 +288,5 @@ jobs:
           # not deterministic on hosted runners; tracked in issue #113.
           python3 scripts/check-swift-packages.py \
             --changed-file "$RUNNER_TEMP/changed.txt" \
-            --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
+            --test-skip 'Packages/macOS/CmdrFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
 

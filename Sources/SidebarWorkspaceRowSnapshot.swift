@@ -1,4 +1,4 @@
-import CmuxSidebar
+import CmdrSidebar
 import Foundation
 
 /// Complete immutable render value for one workspace row.

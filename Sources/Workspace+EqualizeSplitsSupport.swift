@@ -1,6 +1,6 @@
 import Bonsplit
-import CmuxPanes
-import CmuxSettings
+import CmdrPanes
+import CmdrSettings
 import Foundation
 
 extension Workspace {

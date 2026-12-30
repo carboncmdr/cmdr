@@ -1,5 +1,5 @@
 import AppKit
-import CmuxAppKitSupportUI
+import CmdrAppKitSupportUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -40,7 +40,7 @@ final class DraggableFolderNSView: NSView, NSDraggingSource {
     init(target: TitlebarProxyTarget) {
         self.target = target
         super.init(frame: .zero)
-        identifier = NSUserInterfaceItemIdentifier("cmux.folderDragIcon")
+        identifier = NSUserInterfaceItemIdentifier("cmdr.folderDragIcon")
         setupImageView()
     }
 
@@ -157,7 +157,7 @@ final class DraggableFolderNSView: NSView, NSDraggingSource {
         #if DEBUG
         let nowMovable = window.map { String($0.isMovable) } ?? "nil"
         let windowOrigin = window.map { formatPoint($0.frame.origin) } ?? "nil"
-        cmuxDebugLog("folder.dragEnd pathBytes=\(target.path.utf8.count) operation=\(operation.rawValue) screen=\(formatPoint(screenPoint)) nowMovable=\(nowMovable) windowOrigin=\(windowOrigin)")
+        cmdrDebugLog("folder.dragEnd pathBytes=\(target.path.utf8.count) operation=\(operation.rawValue) screen=\(formatPoint(screenPoint)) nowMovable=\(nowMovable) windowOrigin=\(windowOrigin)")
         #endif
         _ = session
     }
@@ -171,7 +171,7 @@ final class DraggableFolderNSView: NSView, NSDraggingSource {
         let hitDesc = hit.map { String(describing: type(of: $0)) } ?? "nil"
         let imageHit = (hit === imageView)
         let nowMovable = window.map { String($0.isMovable) } ?? "nil"
-        cmuxDebugLog("folder.hitTest point=\(formatPoint(point)) hit=\(hitDesc) imageViewHit=\(imageHit) returning=DraggableFolderNSView nowMovable=\(nowMovable)")
+        cmdrDebugLog("folder.hitTest point=\(formatPoint(point)) hit=\(hitDesc) imageViewHit=\(imageHit) returning=DraggableFolderNSView nowMovable=\(nowMovable)")
         #endif
         return self
     }
@@ -194,7 +194,7 @@ final class DraggableFolderNSView: NSView, NSDraggingSource {
         let responderDesc = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
         let nowMovable = window.map { String($0.isMovable) } ?? "nil"
         let windowOrigin = window.map { formatPoint($0.frame.origin) } ?? "nil"
-        cmuxDebugLog("folder.mouseDown pathBytes=\(target.path.utf8.count) point=\(formatPoint(localPoint)) firstResponder=\(responderDesc) nowMovable=\(nowMovable) windowOrigin=\(windowOrigin)")
+        cmdrDebugLog("folder.mouseDown pathBytes=\(target.path.utf8.count) point=\(formatPoint(localPoint)) firstResponder=\(responderDesc) nowMovable=\(nowMovable) windowOrigin=\(windowOrigin)")
         #endif
 
         pendingDragEvent = event
@@ -236,7 +236,7 @@ final class DraggableFolderNSView: NSView, NSDraggingSource {
         let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
         #if DEBUG
         let itemCount = session.draggingPasteboard.pasteboardItems?.count ?? 0
-        cmuxDebugLog("folder.dragStart pathBytes=\(target.path.utf8.count) pasteboardItems=\(itemCount)")
+        cmdrDebugLog("folder.dragStart pathBytes=\(target.path.utf8.count) pasteboardItems=\(itemCount)")
         #endif
     }
 

@@ -8,7 +8,7 @@
 | --- | --- |
 | 仓库 | `carboncmdr/cmdr`，独立仓库（不是 fork network 成员） |
 | git 历史 | 1 个上游基线提交 + 我们的补丁提交（压平历史，减小体积） |
-| 构建闭包 | 只保留 macOS app 所需：`Sources/`、`CLI/`、`Packages/`、`Resources/`、`cmux.xcodeproj`、`scripts/`、`ghostty` 子模块、`vendor/bonsplit` |
+| 构建闭包 | 只保留 macOS app 所需：`Sources/`、`CLI/`、`Packages/`、`Resources/`、`cmdr.xcodeproj`、`scripts/`、`ghostty` 子模块、`vendor/bonsplit` |
 | workflow | `build.yml`（Release 构建）、`unit-tests.yml`（手动 Debug 测试）、`pr-checks.yml`（PR 门禁）、`attach-release-asset.yml`（挂 Release 资产） |
 | 许可 | GPL-3.0-or-later，第三方声明见 `THIRD_PARTY_LICENSES.md` |
 
@@ -22,10 +22,10 @@ workflow：`.github/workflows/build.yml`。
 
 - 触发：手动 `workflow_dispatch`，或推送形如 `v*-r[0-9]*` 的 tag。
 - **架构默认只编 `arm64`**：`universal` 是整个 app 编两遍，实测一轮 3.5 小时以上；确需装 Intel 机器时手动选 `x86_64`。
-- **版本号注入**：以仓库根 `VERSION` 为准。`CFBundleShortVersionString` 取去掉 `-rN` 的纯数字段；完整版本写进 `CMUXVersion`（About 面板显示）；`CFBundleVersion` 用「UTC 日期 + run 号」保持单调递增。构建末尾会比对写入值与 `VERSION`，不一致直接红。
+- **版本号注入**：以仓库根 `VERSION` 为准。`CFBundleShortVersionString` 取去掉 `-rN` 的纯数字段；完整版本写进 `CMDRVersion`（About 面板显示）；`CFBundleVersion` 用「UTC 日期 + run 号」保持单调递增。构建末尾会比对写入值与 `VERSION`，不一致直接红。
 - runner：`macos-26`；需要 `ghostty` 与 `vendor/bonsplit` 两个子模块。
-- 流水线关键点：选 Xcode 26、装 Metal 工具链、装 Zig **0.16.0**、装固定版本 Rust 工具链 → `./scripts/setup.sh` → `./scripts/reloads.sh --derived-data /tmp/cmux-build` → 跑 `scripts/check-bundle-home-paths.sh` 断言产物不含构建机 home 路径 → 打包 zip。
-- 产物：`cmdr-<版本>-macos-<arch>.zip`，解压后是 `Cmdr.app`（包内可执行仍是 `cmux`），bundle id `com.xhqing.cmux`。
+- 流水线关键点：选 Xcode 26、装 Metal 工具链、装 Zig **0.16.0**、装固定版本 Rust 工具链 → `./scripts/setup.sh` → `./scripts/reloads.sh --derived-data /tmp/cmdr-build` → 跑 `scripts/check-bundle-home-paths.sh` 断言产物不含构建机 home 路径 → 打包 zip。
+- 产物：`cmdr-<版本>-macos-<arch>.zip`，解压后是 `Cmdr.app`（包内可执行仍是 `cmdr`），bundle id `com.xhqing.cmdr`。
 - `gh` 在本仓库有两个 remote，触发 / 查询时一律带 `-R carboncmdr/cmdr`。
 
 ### 2. 本机构建（退路）
@@ -39,14 +39,14 @@ xcodebuild -downloadComponent MetalToolchain
 # Zig 必须 0.16.0：brew 的 latest 已是 0.17.x，scripts/setup.sh 会报不兼容
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
-cd ~/Developer/cmux
+cd ~/Developer/cmdr
 ./scripts/setup.sh
-CMUX_DEV_BACKEND_MODE=local ./scripts/reloads.sh --tag xhqing
+CMDR_DEV_BACKEND_MODE=local ./scripts/reloads.sh --tag xhqing
 ```
 
-`setup.sh` 会初始化子模块、安装固定版本 Rust 工具链、拉 checksum 固定的预编译 `GhosttyKit.xcframework`（失败才回退到用 Zig 源码构建，可用 `CMUX_GHOSTTYKIT_NO_PREBUILT=1` 强制源码构建）。
+`setup.sh` 会初始化子模块、安装固定版本 Rust 工具链、拉 checksum 固定的预编译 `GhosttyKit.xcframework`（失败才回退到用 Zig 源码构建，可用 `CMDR_GHOSTTYKIT_NO_PREBUILT=1` 强制源码构建）。
 
-`socket 路径不在构建期写死`：产物 `Info.plist` 只带身份键，`CMUX_SOCKET_PATH` / `CMUXD_UNIX_PATH` 由启动环境传入；默认落到 `~/.local/state/cmux/cmux.sock`。构建期由 `scripts/check-bundle-home-paths.sh` 拦住任何 `/Users/...` 绝对路径。
+`socket 路径不在构建期写死`：产物 `Info.plist` 只带身份键，`CMDR_SOCKET_PATH` / `CMDRD_UNIX_PATH` 由启动环境传入；默认落到 `~/.local/state/cmdr/cmdr.sock`。构建期由 `scripts/check-bundle-home-paths.sh` 拦住任何 `/Users/...` 绝对路径。
 
 ## 三、安装与验证
 
@@ -57,10 +57,10 @@ CMUX_DEV_BACKEND_MODE=local ./scripts/reloads.sh --tag xhqing
 ./scripts/install-release.sh
 
 # 指定版本、装到临时目录、装完不启动
-./scripts/install-release.sh --tag v0.65.2.2-r15 --dest /tmp/cmux-install-test --yes --no-launch
+./scripts/install-release.sh --tag v0.65.2.2-r15 --dest /tmp/cmdr-install-test --yes --no-launch
 ```
 
-不 clone 仓库也能用：脚本自己从 GitHub Release 取资产（下载 → sha256 校验 → `ditto` 原子替换 → 去隔离 → 启动）。默认装到 `/Applications/Cmdr.app`；旧名称 `/Applications/Cmux.app`、`/Applications/LightCMUX.app` 不会自动删除，只会提示手动清理。如果目标 app 正在运行，脚本拒绝安装，绝不强行替换（没有强制开关）。
+不 clone 仓库也能用：脚本自己从 GitHub Release 取资产（下载 → sha256 校验 → `ditto` 原子替换 → 去隔离 → 启动）。默认装到 `/Applications/Cmdr.app`；旧名称 `/Applications/Cmdr.app`、`/Applications/LightCMDR.app` 不会自动删除，只会提示手动清理。如果目标 app 正在运行，脚本拒绝安装，绝不强行替换（没有强制开关）。
 
 ### 2. 手工安装（兜底）
 
@@ -73,11 +73,11 @@ open "/Applications/Cmdr.app"
 
 - 默认 ad-hoc 签名、没有公证，**必须先去掉隔离属性**，否则系统报「已损坏」或「无法验证开发者」。
 - 浏览器下载的 zip 及其解压副本一定带 `com.apple.quarantine`；`curl` 不会带，所以上面的安装脚本不会踩这个坑。
-- 本项目用独立 bundle id（`com.xhqing.cmux`）与独立 Preferences 域，与官方版互不干扰。
+- 本项目用独立 bundle id（`com.xhqing.cmdr`）与独立 Preferences 域，与官方版互不干扰。
 
 ### 3. 绝对不要做的事
 
-用户日常就在用已安装的那份 app（`/Applications/Cmdr.app`，旧名 `/Applications/Cmux.app`、`/Applications/LightCMUX.app`），里面跑着多个 pi 会话——**在它运行时绝不 quit / kill / 重启 / 替换它**，也不要设 `CMUX_ALLOW_REPLACING_RUNNING_CMUX`（只有用户本人可以决定）。验证新版一律用隔离 bundle id 并行安装；替换 `/Applications/Cmdr.app` 那一步必须用户单独点头。
+用户日常就在用已安装的那份 app（`/Applications/Cmdr.app`，旧名 `/Applications/Cmdr.app`、`/Applications/LightCMDR.app`），里面跑着多个 pi 会话——**在它运行时绝不 quit / kill / 重启 / 替换它**，也不要设 `CMDR_ALLOW_REPLACING_RUNNING_CMDR`（只有用户本人可以决定）。验证新版一律用隔离 bundle id 并行安装；替换 `/Applications/Cmdr.app` 那一步必须用户单独点头。
 
 ### 4. 自建版验证清单
 
@@ -96,30 +96,30 @@ open "/Applications/Cmdr.app"
 两个构建入口都通过 `scripts/resolve-sign-identity.sh` 解析身份，认同一个环境变量：
 
 ```bash
-export CMUX_DEV_SIGN_IDENTITY="cmux Local Code Signing"
+export CMDR_DEV_SIGN_IDENTITY="cmdr Local Code Signing"
 ./scripts/reload.sh                       # Debug
-./scripts/reloads.sh --derived-data /tmp/cmux-build   # Release
+./scripts/reloads.sh --derived-data /tmp/cmdr-build   # Release
 ```
 
 - 未设置 / 空 / 全空白 → 输出 `-`，退回 ad-hoc，并在 stderr 提示 TCC 会失效；
 - 显式设为 `-` → 明确要求 ad-hoc，照办；
 - 设为身份名或 SHA-1 前缀 → 必须在 `security find-identity -v -p codesigning` 里找得到，找不到直接构建失败（不静默回退）。
 
-创建证书：`./scripts/create-dev-signing-cert.sh`（自签名、3650 天，备份到 `~/.dev/private/cmux/signing/`，p12 密码单独存密码库；同名证书存在时拒绝覆盖）。之后必须在钥匙串里把该证书设为**始终信任**：
+创建证书：`./scripts/create-dev-signing-cert.sh`（自签名、3650 天，备份到 `~/.dev/private/cmdr/signing/`，p12 密码单独存密码库；同名证书存在时拒绝覆盖）。之后必须在钥匙串里把该证书设为**始终信任**：
 
 ```bash
 sudo security add-trusted-cert -d -r trustRoot \
-  -k /Library/Keychains/System.keychain ~/.dev/private/cmux/signing/cmux-dev-signing.cert.pem
+  -k /Library/Keychains/System.keychain ~/.dev/private/cmdr/signing/cmdr-dev-signing.cert.pem
 ```
 
 第一次切换签名身份时，旧 ad-hoc 记录会残留，需要清一次并重新授权：
 
 ```bash
-tccutil reset ScreenCapture com.xhqing.cmux
-tccutil reset ScreenCapture com.cmuxterm.app.debug
+tccutil reset ScreenCapture com.xhqing.cmdr
+tccutil reset ScreenCapture com.cmdrterm.app.debug
 ```
 
-CI 用三个 secret 给 Release 产物挂同一张证书：`CMUX_DEV_SIGNING_CERT_P12_BASE64`、`CMUX_DEV_SIGNING_CERT_PASSWORD`、`CMUX_DEV_SIGNING_IDENTITY`。导入失败或身份找不到时构建直接红，不静默回退 ad-hoc。证书轮换 = 换 TCC 身份，所有机器都要重新授权，非必要不要轮换。
+CI 用三个 secret 给 Release 产物挂同一张证书：`CMDR_DEV_SIGNING_CERT_P12_BASE64`、`CMDR_DEV_SIGNING_CERT_PASSWORD`、`CMDR_DEV_SIGNING_IDENTITY`。导入失败或身份找不到时构建直接红，不静默回退 ad-hoc。证书轮换 = 换 TCC 身份，所有机器都要重新授权，非必要不要轮换。
 
 自签名证书只解决开发机自用的 TCC；对外分发仍需 Apple Developer ID + 公证。
 
@@ -154,12 +154,12 @@ CI 用三个 secret 给 Release 产物挂同一张证书：`CMUX_DEV_SIGNING_CER
 2. 签名身份解析测试 `scripts/tests/test_resolve_sign_identity.py`；
 3. 单元测试失败提取器自测 `scripts/tests/test_rerun_failed_unit_tests.py`；
 4. 单元测试缓存 / 耗时基线守护（`test_unit_tests_workflow_cache.py`、`test_summarize_unit_tests.py`、`test_restore_file_mtimes.py`）；
-5. 配置 schema 与生成的 Swift 常量一致（`scripts/generate-cmux-config-schema.py --check`）；
+5. 配置 schema 与生成的 Swift 常量一致（`scripts/generate-cmdr-config-schema.py --check`）；
 6. 输入延迟守护 `scripts/check-latency-guardrails.py`；
 7. 测试文件已注册进 `project.pbxproj`（`scripts/lint-pbxproj-test-wiring.sh`）；
 8. 只扫本次改动文件的 gitleaks 密钥扫描。
 
-另有 `checks-macos`（允许失败，不进分支保护）：改动不只落在 docs / markdown / CI 时，跑包层 SwiftPM 测试（`scripts/check-swift-packages.py`）。完整构建与 `cmuxTests` 由 `build.yml` 兜底。
+另有 `checks-macos`（允许失败，不进分支保护）：改动不只落在 docs / markdown / CI 时，跑包层 SwiftPM 测试（`scripts/check-swift-packages.py`）。完整构建与 `cmdrTests` 由 `build.yml` 兜底。
 
 ### 3. 为什么 PR 门禁是轻量的
 
@@ -169,7 +169,7 @@ CI 用三个 secret 给 Release 产物挂同一张证书：`CMUX_DEV_SIGNING_CER
 
 ### 4. 测试怎么接
 
-- `cmuxTests`（scheme `cmux-unit`）依赖整个 app target，跑一次等于再走一遍 Debug 构建；`cmuxCLITests` 只测 CLI target。
-- tag 构建的 `build.yml` 同时负责构建与 `cmuxTests`；测试失败 = job 失败，Release 不会创建。
-- `unit-tests.yml` 只保留为手动 dispatch 的 Debug 通道；`cmuxTests` 与 CLI 测试的跳过清单、重跑逻辑在 `build.yml` / `unit-tests.yml` 同源维护，改动任一处时对照另一处。
+- `cmdrTests`（scheme `cmdr-unit`）依赖整个 app target，跑一次等于再走一遍 Debug 构建；`cmdrCLITests` 只测 CLI target。
+- tag 构建的 `build.yml` 同时负责构建与 `cmdrTests`；测试失败 = job 失败，Release 不会创建。
+- `unit-tests.yml` 只保留为手动 dispatch 的 Debug 通道；`cmdrTests` 与 CLI 测试的跳过清单、重跑逻辑在 `build.yml` / `unit-tests.yml` 同源维护，改动任一处时对照另一处。
 - 需要真实窗口服务器 / 键盘事件 / 登录账号等环境的用例不进 CI，放到本机 `./scripts/test-all-local.sh`；跳过清单直接从 workflow 的 `SKIP` 数组看，不要在文档里复制一份会漂移的列表。

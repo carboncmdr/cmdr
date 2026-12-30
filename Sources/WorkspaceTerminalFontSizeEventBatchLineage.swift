@@ -1,5 +1,5 @@
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrTerminal
+import CmdrTerminalCore
 import Foundation
 
 extension WorkspaceTerminalFontSizeCoordinator {

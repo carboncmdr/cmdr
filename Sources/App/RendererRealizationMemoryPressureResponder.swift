@@ -1,5 +1,5 @@
 import Foundation
-import CmuxMemoryPressure
+import CmdrMemoryPressure
 
 @MainActor
 final class RendererRealizationMemoryPressureResponder: MemoryPressureResponder {

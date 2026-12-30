@@ -1,5 +1,5 @@
 import Foundation
-import CmuxSettings
+import CmdrSettings
 
 struct SurfaceNewWorkspaceMoveResult {
     let sourceWindowId: UUID

@@ -2,7 +2,7 @@
 """Issue #156: unit-tests 耗时汇总脚本的输出。
 
 输入是 `xcodebuild test` 的原始日志（workflow 里已经从测试 step 留存到
-`/tmp/cmux-tests-raw.log`），输出是一段 Markdown，直接追加进 job summary。
+`/tmp/cmdr-tests-raw.log`），输出是一段 Markdown，直接追加进 job summary。
 断言只覆盖对外可观察行为：退出码、输出里出现的三段耗时与用例数。
 
 运行：python3 scripts/tests/test_summarize_unit_tests.py
@@ -61,7 +61,7 @@ class SummarizeUnitTestsTests(unittest.TestCase):
 
     def test_missing_log_fails_loudly(self) -> None:
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--log", "/nonexistent/cmux-tests.log"],
+            [sys.executable, str(SCRIPT), "--log", "/nonexistent/cmdr-tests.log"],
             capture_output=True,
             text=True,
         )

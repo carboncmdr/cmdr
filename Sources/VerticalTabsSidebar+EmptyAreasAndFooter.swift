@@ -1,13 +1,13 @@
 import AppKit
-import CmuxAppKitSupportUI
-import CmuxCloud
-import CmuxProductAnalytics
-import CmuxFoundation
-import CmuxSettingsUI
-import CmuxSidebar
-import CmuxSidebarProviderKit
-import CmuxUpdater
-import CmuxWorkspaces
+import CmdrAppKitSupportUI
+import CmdrCloud
+import CmdrProductAnalytics
+import CmdrFoundation
+import CmdrSettingsUI
+import CmdrSidebar
+import CmdrSidebarProviderKit
+import CmdrUpdater
+import CmdrWorkspaces
 import SwiftUI
 
 /// Footer debug controls and empty-area drop targets for the vertical tabs sidebar, extracted from `ContentView.swift`, which sits at its file-length budget.
@@ -211,7 +211,7 @@ struct SidebarFooterCircularIcon: View {
     @Environment(\.sidebarReadabilityBackdrop) private var readabilityBackdrop
 
     var body: some View {
-        CmuxSystemSymbolImage(
+        CmdrSystemSymbolImage(
             systemName: systemName,
             pointSize: style.pointSize,
             weight: style.weight,
@@ -375,7 +375,7 @@ struct SidebarDevFooter: View {
             SidebarFooterButtons(updateViewModel: updateViewModel, fileExplorerState: fileExplorerState, modifierKeyMonitor: modifierKeyMonitor, onSendFeedback: onSendFeedback)
             if showSidebarDevBuildBanner {
                 Text(String(localized: "debug.devBuildBanner.title", defaultValue: "THIS IS A DEV BUILD"))
-                    .cmuxFont(size: 11, weight: .semibold)
+                    .cmdrFont(size: 11, weight: .semibold)
                     .foregroundColor(.red)
             }
         }
@@ -387,7 +387,7 @@ struct SidebarDevFooter: View {
 #endif
 
 struct SidebarEmptyArea: View {
-    @Environment(\.cmuxAccentColor) private var cmuxAccent
+    @Environment(\.cmdrAccentColor) private var cmdrAccent
     @EnvironmentObject var tabManager: TabManager
     let rowSpacing: CGFloat
     @Binding var selection: SidebarSelection
@@ -416,7 +416,7 @@ struct SidebarEmptyArea: View {
             .overlay(alignment: .top) {
                 if topDropIndicatorVisible {
                     Rectangle()
-                        .fill(cmuxAccent.color)
+                        .fill(cmdrAccent.color)
                         .frame(height: 2)
                         .padding(.horizontal, 8)
                         .offset(y: -(rowSpacing / 2))
@@ -493,14 +493,14 @@ private extension View {
 }
 
 struct ExtensionSidebarBrowserStackEmptyArea: View {
-    @Environment(\.cmuxAccentColor) private var cmuxAccent
+    @Environment(\.cmdrAccentColor) private var cmdrAccent
     let rowSpacing: CGFloat
     let orderedRows: [ExtensionSidebarBrowserStackDropRow]
     let dragAutoScrollController: SidebarDragAutoScrollController
     @Binding var draggedTabId: UUID?
     @Binding var dropIndicator: SidebarDropIndicator?
     let onNewTab: () -> Void
-    let onMove: (CmuxSidebarProviderWorkspaceMove) -> Bool
+    let onMove: (CmdrSidebarProviderWorkspaceMove) -> Bool
 
     var body: some View {
         Color.clear
@@ -517,7 +517,7 @@ struct ExtensionSidebarBrowserStackEmptyArea: View {
             .overlay(alignment: .top) {
                 if shouldShowTopDropIndicator {
                     Rectangle()
-                        .fill(cmuxAccent.color)
+                        .fill(cmdrAccent.color)
                         .frame(height: 2)
                         .padding(.horizontal, 8)
                         .offset(y: -(rowSpacing / 2))
@@ -540,7 +540,7 @@ private struct ExtensionSidebarBrowserStackEndDropDelegate: DropDelegate {
     @Binding var draggedTabId: UUID?
     let dragAutoScrollController: SidebarDragAutoScrollController
     @Binding var dropIndicator: SidebarDropIndicator?
-    let onMove: (CmuxSidebarProviderWorkspaceMove) -> Bool
+    let onMove: (CmdrSidebarProviderWorkspaceMove) -> Bool
 
     func validateDrop(info: DropInfo) -> Bool {
         info.hasItemsConforming(to: [SidebarTabDragPayload.typeIdentifier])

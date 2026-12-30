@@ -1,4 +1,4 @@
-import CmuxControlSocket
+import CmdrControlSocket
 import Foundation
 
 extension TerminalController {

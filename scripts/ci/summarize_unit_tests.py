@@ -9,7 +9,7 @@ the three phases into `$GITHUB_STEP_SUMMARY` every run, so an abnormal run is
 visible on the run page instead of six log clicks deep.
 
 Sources, all from the raw `xcodebuild test` log the test step already keeps at
-`/tmp/cmux-tests-raw.log` (GitHub prefixes every log line with an ISO-8601 UTC
+`/tmp/cmdr-tests-raw.log` (GitHub prefixes every log line with an ISO-8601 UTC
 timestamp):
 
   * build: first timestamped line -> `Test Suite 'Selected tests' started at`.

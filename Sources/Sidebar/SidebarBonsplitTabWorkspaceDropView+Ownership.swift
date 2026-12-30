@@ -1,6 +1,6 @@
-import CmuxCloud
+import CmdrCloud
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 
 extension SidebarBonsplitTabWorkspaceDropView {
     /// SwiftUI and NSTableView sidebars share this same native destination.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List the `-only-testing:` identifiers of the tests that failed a unit-test run.
 
-Why this exists (TODO T13): the headless `unit-tests` job runs every `cmuxTests`
+Why this exists (TODO T13): the headless `unit-tests` job runs every `cmdrTests`
 suite in one process on a shared runner. A handful of suites flip red from
 timing noise (window server, run-loop pumping, cross-suite counters) even though
 the implementation is fine, and each full run is expensive. Instead of rerunning
@@ -36,7 +36,7 @@ import re
 import sys
 from pathlib import Path
 
-TARGET = "cmuxTests"
+TARGET = "cmdrTests"
 
 # Swift Testing: `✘ Test <name> recorded an issue at <path>.swift:<line>:...`
 ST_RECORDED = re.compile(

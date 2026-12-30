@@ -2,7 +2,7 @@
 #
 # 校验构建产物的 Info.plist 里没有固化构建机的 home 绝对路径。
 #
-# 为什么需要它：`scripts/reloads.sh` 曾经用 `$HOME/Library/Application Support/cmux`
+# 为什么需要它：`scripts/reloads.sh` 曾经用 `$HOME/Library/Application Support/cmdr`
 # 算出 socket 路径、写进 `LSEnvironment`。这个值在构建期就被烤进产物，CI 上
 # `$HOME` 是 `/Users/runner`，于是任何用户装到的 app 都带着一个本机根本不可能
 # 存在的路径（carboncmdr/cmdr#46：socket 只能落到 fallback 或直接失败）。
@@ -11,7 +11,7 @@
 # 产物里再出现 `/Users/<某人>`，构建就直接失败，而不是等装到用户机器上才发现。
 #
 # 用法：
-#   ./scripts/check-bundle-home-paths.sh <path/to/cmux.app>
+#   ./scripts/check-bundle-home-paths.sh <path/to/cmdr.app>
 #   ./scripts/check-bundle-home-paths.sh <path/to/Info.plist>
 #
 # 退出码：0 = 干净；1 = 发现固化路径；2 = 用法错误或文件不存在。

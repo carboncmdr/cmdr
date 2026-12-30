@@ -1,4 +1,4 @@
-import CmuxTerminal
+import CmdrTerminal
 import Darwin
 import Foundation
 

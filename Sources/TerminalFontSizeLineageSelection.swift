@@ -1,6 +1,6 @@
-import CmuxFoundation
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrFoundation
+import CmdrTerminal
+import CmdrTerminalCore
 import Foundation
 
 /// Selects one stable lineage when a request spans unordered panel stores.

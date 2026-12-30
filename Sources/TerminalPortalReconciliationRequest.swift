@@ -1,4 +1,4 @@
-import CMUXMobileCore
+import CMDRMobileCore
 
 /// Coalesced portal work and the transition attached to its diagnostic interval.
 struct TerminalPortalReconciliationRequest {

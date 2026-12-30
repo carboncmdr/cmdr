@@ -12,7 +12,7 @@ import {
 } from "./temporary-stack-user.mjs";
 
 function fixtureDirectory() {
-  const directory = mkdtempSync(path.join(os.tmpdir(), "cmux-stack-user-test-"));
+  const directory = mkdtempSync(path.join(os.tmpdir(), "cmdr-stack-user-test-"));
   chmodSync(directory, 0o700);
   return directory;
 }
@@ -49,7 +49,7 @@ test("create writes only protected state and credential files", async (t) => {
     async createUser(options) {
       assert.equal(options.primaryEmailVerified, true);
       assert.equal(options.primaryEmailAuthEnabled, true);
-      assert.match(options.primaryEmail, /^cmux-iroh-gate\+/u);
+      assert.match(options.primaryEmail, /^cmdr-iroh-gate\+/u);
       return user;
     },
   };
@@ -60,8 +60,8 @@ test("create writes only protected state and credential files", async (t) => {
   assert.doesNotThrow(() => assertSecureFile(stateFile));
   assert.doesNotThrow(() => assertSecureFile(credentialsFile));
   const credentials = readFileSync(credentialsFile, "utf8");
-  assert.match(credentials, /CMUX_UITEST_STACK_EMAIL=/u);
-  assert.match(credentials, /CMUX_UITEST_STACK_PASSWORD=/u);
+  assert.match(credentials, /CMDR_UITEST_STACK_EMAIL=/u);
+  assert.match(credentials, /CMDR_UITEST_STACK_PASSWORD=/u);
   assert.doesNotMatch(credentials, /access-token|refresh-token/u);
 });
 
@@ -87,7 +87,7 @@ test("cleanup API failure deletes directly and passes after absence is verified"
     stateFile,
     credentialsFile,
     recoveryFile,
-    apiBaseURL: "https://cmux.com",
+    apiBaseURL: "https://cmdr.com",
     fetchImpl: async () => new Response(JSON.stringify({ error: "account_delete_failed" }), {
       status: 500,
       headers: { "content-type": "application/json" },
@@ -126,7 +126,7 @@ test("cleanup uses direct deletion when a successful API response did not delete
     stateFile,
     credentialsFile,
     recoveryFile,
-    apiBaseURL: "https://cmux.com",
+    apiBaseURL: "https://cmdr.com",
     fetchImpl: async () => new Response(null, { status: 204 }),
   });
 
@@ -157,7 +157,7 @@ test("cleanup report replaces unstructured server errors with a safe code", asyn
     stateFile,
     credentialsFile,
     recoveryFile,
-    apiBaseURL: "https://cmux.com",
+    apiBaseURL: "https://cmdr.com",
     fetchImpl: async () => new Response(JSON.stringify({
       error: "deletion failed for temporary@example.com with token secret",
     }), {
@@ -195,7 +195,7 @@ test("failed session creation preserves a direct-cleanup recovery record", async
     stateFile,
     credentialsFile,
     recoveryFile,
-    apiBaseURL: "https://cmux.com",
+    apiBaseURL: "https://cmdr.com",
     fetchImpl: async () => { throw new Error("must not call account API without tokens"); },
   });
   assert.equal(result.apiErrorCode, "temporary_session_unavailable");
@@ -222,7 +222,7 @@ test("cleanup preserves per-user recovery state when direct deletion fails", asy
     stateFile,
     credentialsFile,
     recoveryFile,
-    apiBaseURL: "https://cmux.com",
+    apiBaseURL: "https://cmdr.com",
     fetchImpl: async () => { throw new Error("offline"); },
   });
 

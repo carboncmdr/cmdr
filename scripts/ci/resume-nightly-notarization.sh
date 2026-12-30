@@ -10,8 +10,8 @@ usage() {
 usage: resume-nightly-notarization.sh <state-file> <signed-app> <signed-dmg> <immutable-dmg>
 
 Required environment: ASC_API_KEY_ID, ASC_API_ISSUER_ID, ASC_API_KEY_P8_BASE64.
-Optional publication environment: CMUX_PUBLISH_REPO, CMUX_PUBLISH_RELEASE_ID,
-CMUX_PUBLISH_ALIAS, and GH_TOKEN. Publication is attempted only after Apple
+Optional publication environment: CMDR_PUBLISH_REPO, CMDR_PUBLISH_RELEASE_ID,
+CMDR_PUBLISH_ALIAS, and GH_TOKEN. Publication is attempted only after Apple
 returns Accepted and every local stapling and validation check passes.
 EOF
 }
@@ -26,30 +26,30 @@ APP_PATH="$2"
 DMG_RELEASE="$3"
 DMG_IMMUTABLE="$4"
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-XCRUN_TOOL="${CMUX_XCRUN_TOOL:-xcrun}"
-CODESIGN_TOOL="${CMUX_CODESIGN_TOOL:-/usr/bin/codesign}"
-DITTO_TOOL="${CMUX_DITTO_TOOL:-/usr/bin/ditto}"
-HDIUTIL_TOOL="${CMUX_HDIUTIL_TOOL:-/usr/bin/hdiutil}"
-SPCTL_TOOL="${CMUX_SPCTL_TOOL:-spctl}"
-SYSPOLICY_TOOL="${CMUX_SYSPOLICY_TOOL:-syspolicy_check}"
-SMOKE_TOOL="${CMUX_SMOKE_TOOL:-$ROOT_DIR/scripts/smoke-launch-macos-app.sh}"
-VERIFY_METADATA_TOOL="${CMUX_VERIFY_METADATA_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-channel-metadata.sh}"
-VERIFY_LICENSES_TOOL="${CMUX_VERIFY_LICENSES_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-licenses.sh}"
-NOTARY_WAIT_TIMEOUT="${CMUX_NOTARY_WAIT_TIMEOUT:-60m}"
-NOTARY_LOG_TIMEOUT_SECONDS="${CMUX_NOTARY_LOG_TIMEOUT_SECONDS:-300}"
-EVIDENCE_FILE="${CMUX_NOTARY_EVIDENCE_FILE:-${DMG_RELEASE}.notarization.log}"
-NOTARY_OUTPUT_FILE="${CMUX_NOTARY_OUTPUT_FILE:-${DMG_RELEASE}.resume-notarization.log}"
-GATEKEEPER_ASSESS_ATTEMPTS="${CMUX_GATEKEEPER_ASSESS_ATTEMPTS:-80}"
-GATEKEEPER_ASSESS_DELAY_SECONDS="${CMUX_GATEKEEPER_ASSESS_DELAY_SECONDS:-15}"
+XCRUN_TOOL="${CMDR_XCRUN_TOOL:-xcrun}"
+CODESIGN_TOOL="${CMDR_CODESIGN_TOOL:-/usr/bin/codesign}"
+DITTO_TOOL="${CMDR_DITTO_TOOL:-/usr/bin/ditto}"
+HDIUTIL_TOOL="${CMDR_HDIUTIL_TOOL:-/usr/bin/hdiutil}"
+SPCTL_TOOL="${CMDR_SPCTL_TOOL:-spctl}"
+SYSPOLICY_TOOL="${CMDR_SYSPOLICY_TOOL:-syspolicy_check}"
+SMOKE_TOOL="${CMDR_SMOKE_TOOL:-$ROOT_DIR/scripts/smoke-launch-macos-app.sh}"
+VERIFY_METADATA_TOOL="${CMDR_VERIFY_METADATA_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-channel-metadata.sh}"
+VERIFY_LICENSES_TOOL="${CMDR_VERIFY_LICENSES_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-licenses.sh}"
+NOTARY_WAIT_TIMEOUT="${CMDR_NOTARY_WAIT_TIMEOUT:-60m}"
+NOTARY_LOG_TIMEOUT_SECONDS="${CMDR_NOTARY_LOG_TIMEOUT_SECONDS:-300}"
+EVIDENCE_FILE="${CMDR_NOTARY_EVIDENCE_FILE:-${DMG_RELEASE}.notarization.log}"
+NOTARY_OUTPUT_FILE="${CMDR_NOTARY_OUTPUT_FILE:-${DMG_RELEASE}.resume-notarization.log}"
+GATEKEEPER_ASSESS_ATTEMPTS="${CMDR_GATEKEEPER_ASSESS_ATTEMPTS:-80}"
+GATEKEEPER_ASSESS_DELAY_SECONDS="${CMDR_GATEKEEPER_ASSESS_DELAY_SECONDS:-15}"
 
 case "$NOTARY_LOG_TIMEOUT_SECONDS" in
   ''|*[!0-9]*)
-    echo "CMUX_NOTARY_LOG_TIMEOUT_SECONDS must be a positive integer" >&2
+    echo "CMDR_NOTARY_LOG_TIMEOUT_SECONDS must be a positive integer" >&2
     exit 2
     ;;
 esac
 if [ "$NOTARY_LOG_TIMEOUT_SECONDS" -le 0 ]; then
-  echo "CMUX_NOTARY_LOG_TIMEOUT_SECONDS must be a positive integer" >&2
+  echo "CMDR_NOTARY_LOG_TIMEOUT_SECONDS must be a positive integer" >&2
   exit 2
 fi
 
@@ -102,7 +102,7 @@ RECORDED_DMG="$(state_value dmg_path)"
 RECORDED_SHA256="$(state_value dmg_sha256)"
 RECORDED_IMMUTABLE="$(state_value immutable_path)"
 RECORDED_CHANNEL="$(state_value channel)"
-CHANNEL="${CMUX_CHANNEL:-${RECORDED_CHANNEL:-nightly}}"
+CHANNEL="${CMDR_CHANNEL:-${RECORDED_CHANNEL:-nightly}}"
 if [ -z "$SUBMISSION_ID" ] || [ -z "$RECORDED_DMG" ] || [ -z "$RECORDED_SHA256" ] || [ -z "$RECORDED_IMMUTABLE" ] || [ -z "$RECORDED_CHANNEL" ]; then
   echo "Incomplete notarization state: $STATE_FILE" >&2
   exit 1
@@ -162,8 +162,8 @@ cleanup() {
 trap cleanup EXIT
 
 verify_computer_use_helper() {
-  local helper_path="$APP_PATH/Contents/Library/cmux Computer Use.app"
-  local standalone_helper="$TMP_DIR/cmux Computer Use.app"
+  local helper_path="$APP_PATH/Contents/Library/cmdr Computer Use.app"
+  local standalone_helper="$TMP_DIR/cmdr Computer Use.app"
   if [ ! -d "$helper_path/Contents" ]; then
     echo "Recovered app is missing the Computer Use helper: $helper_path" >&2
     return 1
@@ -258,8 +258,8 @@ verify_computer_use_helper
 "$XCRUN_TOOL" stapler staple "$APP_PATH"
 "$XCRUN_TOOL" stapler validate "$APP_PATH"
 "$SPCTL_TOOL" -a -vv --type execute "$APP_PATH"
-CMUX_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
-CMUX_SMOKE_DIRECT_EXEC=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
+CMDR_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
+CMDR_SMOKE_DIRECT_EXEC=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
 "$VERIFY_METADATA_TOOL" "$APP_PATH" "$CHANNEL"
 "$VERIFY_LICENSES_TOOL" "$APP_PATH"
 "$SYSPOLICY_TOOL" distribution "$APP_PATH"
@@ -274,8 +274,8 @@ if [ -z "$MOUNTED_APP" ]; then
   exit 1
 fi
 "$SPCTL_TOOL" -a -vv --type execute "$MOUNTED_APP"
-CMUX_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
-CMUX_SMOKE_DIRECT_EXEC=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
+CMDR_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
+CMDR_SMOKE_DIRECT_EXEC=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
 "$VERIFY_METADATA_TOOL" "$MOUNTED_APP" "$CHANNEL"
 "$VERIFY_LICENSES_TOOL" "$MOUNTED_APP"
 "$HDIUTIL_TOOL" detach "$MOUNT_DIR" || "$HDIUTIL_TOOL" detach -force "$MOUNT_DIR"
@@ -286,16 +286,16 @@ cp "$DMG_RELEASE" "$immutable_tmp"
 cmp -s "$DMG_RELEASE" "$immutable_tmp"
 mv -f "$immutable_tmp" "$DMG_IMMUTABLE"
 
-if [ -n "${CMUX_PUBLISH_REPO:-}" ] || [ -n "${CMUX_PUBLISH_RELEASE_ID:-}" ] || [ -n "${CMUX_PUBLISH_ALIAS:-}" ]; then
-  if [ -z "${CMUX_PUBLISH_REPO:-}" ] || [ -z "${CMUX_PUBLISH_RELEASE_ID:-}" ] || [ -z "${CMUX_PUBLISH_ALIAS:-}" ] || [ -z "${GH_TOKEN:-}" ]; then
-    echo "Publication requires CMUX_PUBLISH_REPO, CMUX_PUBLISH_RELEASE_ID, CMUX_PUBLISH_ALIAS, and GH_TOKEN" >&2
+if [ -n "${CMDR_PUBLISH_REPO:-}" ] || [ -n "${CMDR_PUBLISH_RELEASE_ID:-}" ] || [ -n "${CMDR_PUBLISH_ALIAS:-}" ]; then
+  if [ -z "${CMDR_PUBLISH_REPO:-}" ] || [ -z "${CMDR_PUBLISH_RELEASE_ID:-}" ] || [ -z "${CMDR_PUBLISH_ALIAS:-}" ] || [ -z "${GH_TOKEN:-}" ]; then
+    echo "Publication requires CMDR_PUBLISH_REPO, CMDR_PUBLISH_RELEASE_ID, CMDR_PUBLISH_ALIAS, and GH_TOKEN" >&2
     exit 1
   fi
   python3 "$ROOT_DIR/scripts/ci/publish-release-assets.py" \
-    --repo "$CMUX_PUBLISH_REPO" \
-    --release-id "$CMUX_PUBLISH_RELEASE_ID" \
+    --repo "$CMDR_PUBLISH_REPO" \
+    --release-id "$CMDR_PUBLISH_RELEASE_ID" \
     --immutable "$DMG_IMMUTABLE" \
-    --alias "$CMUX_PUBLISH_ALIAS"
+    --alias "$CMDR_PUBLISH_ALIAS"
 fi
 
 echo "Resumed notarization accepted and verified: $SUBMISSION_ID"

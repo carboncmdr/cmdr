@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The CLI and the app it talks to can come from different builds: the app
 /// bundle was updated on disk but the running app was not relaunched, a
-/// `cmux` earlier on `PATH` belongs to another install, or the socket belongs
-/// to a different cmux app (cmux-next answers with its own method set). A bare
+/// `cmdr` earlier on `PATH` belongs to another install, or the socket belongs
+/// to a different cmdr app (cmdr-next answers with its own method set). A bare
 /// `method_not_found: Unknown method` hides all of that. Callers that probe
 /// for optional methods catch `method_not_found` before it gets here, so this
 /// runs only for errors the CLI is about to print.
@@ -15,7 +15,7 @@ import Foundation
 enum CLIVersionSkew {
     /// What the connected app says about itself in `system.identify`.
     struct Peer: Equatable {
-        /// `app` from `system.identify` (`cmux`, `cmux-next`); nil from apps
+        /// `app` from `system.identify` (`cmdr`, `cmdr-next`); nil from apps
         /// that predate the field.
         var app: String?
         var version: String?
@@ -48,7 +48,7 @@ enum CLIVersionSkew {
     }
 
     /// The product name this CLI belongs to, as `system.identify` reports it.
-    static let cliProduct = "cmux"
+    static let cliProduct = "cmdr"
 
     /// The user-facing explanation, or nil when the original error already
     /// says enough: the app is the same build as this CLI, lists the method,
@@ -146,7 +146,7 @@ enum CLIVersionSkew {
                 fix = String(
                     format: String(
                         localized: "cli.versionSkew.fix.otherProductNoPath",
-                        defaultValue: "This socket belongs to %@, which has its own CLI. Run the cmux CLI inside that app's bundle (Contents/Resources/bin/cmux).",
+                        defaultValue: "This socket belongs to %@, which has its own CLI. Run the cmdr CLI inside that app's bundle (Contents/Resources/bin/cmdr).",
                         bundle: bundle
                     ),
                     locale: .current,
@@ -154,15 +154,15 @@ enum CLIVersionSkew {
                 )
             }
         } else if order == .orderedAscending {
-            // The app is newer than this CLI: an older `cmux` is earlier on PATH.
+            // The app is newer than this CLI: an older `cmdr` is earlier on PATH.
             fix = String(
                 format: String(
                     localized: "cli.versionSkew.fix.cliOlder",
-                    defaultValue: "This CLI is older than the app. Run the app's CLI, %@, or remove the older cmux from PATH.",
+                    defaultValue: "This CLI is older than the app. Run the app's CLI, %@, or remove the older cmdr from PATH.",
                     bundle: bundle
                 ),
                 locale: .current,
-                peerCLI ?? "Contents/Resources/bin/cmux"
+                peerCLI ?? "Contents/Resources/bin/cmdr"
             )
         } else if order == .orderedDescending || (peer != nil && peer?.app == nil && peer?.version == nil) {
             // The app is older, or answers identify without `app` and
@@ -170,7 +170,7 @@ enum CLIVersionSkew {
             // usually an installed update waiting for a relaunch.
             fix = String(
                 localized: "cli.versionSkew.fix.appOlder",
-                defaultValue: "The running app is older than this CLI. Quit and reopen cmux to finish an installed update, or update it with cmux > Check for Updates.",
+                defaultValue: "The running app is older than this CLI. Quit and reopen cmdr to finish an installed update, or update it with cmdr > Check for Updates.",
                 bundle: bundle
             )
         } else {
@@ -178,7 +178,7 @@ enum CLIVersionSkew {
             // the direction of the skew is unknown, so do not guess it.
             fix = String(
                 localized: "cli.versionSkew.fix.unknown",
-                defaultValue: "Could not read the app's version. Compare it in cmux > About cmux with this CLI, then relaunch or update the older one.",
+                defaultValue: "Could not read the app's version. Compare it in cmdr > About cmdr with this CLI, then relaunch or update the older one.",
                 bundle: bundle
             )
         }

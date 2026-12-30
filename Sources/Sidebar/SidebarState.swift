@@ -1,4 +1,4 @@
-import CmuxWorkspaces
+import CmdrWorkspaces
 import Combine
 import CoreGraphics
 import Foundation

@@ -12,14 +12,14 @@ enum GhosttyCrashBreadcrumb {
 
     private static let sessionLifecycleDirectoryName = "lifecycle"
     private static let sessionLaunchSentinelFileName = "running.sentinel"
-    private static let fallbackBundleIdentifier = "com.cmuxterm.app"
+    private static let fallbackBundleIdentifier = "com.cmdrterm.app"
 
     nonisolated static var defaultCrashDirectoryURL: URL {
-        SessionPersistencePolicy.defaultCmuxCrashDirectoryURL()
+        SessionPersistencePolicy.defaultCmdrCrashDirectoryURL()
     }
 
     nonisolated static var defaultCrashDirectoryURLs: [URL] {
-        SessionPersistencePolicy.cmuxCrashDirectoryURLs()
+        SessionPersistencePolicy.cmdrCrashDirectoryURLs()
     }
 
     #if compiler(>=6.2)
@@ -219,12 +219,12 @@ enum GhosttyCrashBreadcrumb {
                 fileURLWithPath: (xdgStateHome as NSString).expandingTildeInPath,
                 isDirectory: true
             )
-            .appendingPathComponent("cmux", isDirectory: true)
+            .appendingPathComponent("cmdr", isDirectory: true)
         } else {
             stateRoot = homeDirectory
                 .appendingPathComponent(".local", isDirectory: true)
                 .appendingPathComponent("state", isDirectory: true)
-                .appendingPathComponent("cmux", isDirectory: true)
+                .appendingPathComponent("cmdr", isDirectory: true)
         }
 
         return stateRoot
@@ -234,7 +234,7 @@ enum GhosttyCrashBreadcrumb {
     }
 
     private static func sessionLifecycleScope(environment: [String: String]) -> String {
-        let rawBundleIdentifier = environment["CMUX_BUNDLE_ID"]
+        let rawBundleIdentifier = environment["CMDR_BUNDLE_ID"]
             ?? Bundle.main.bundleIdentifier
             ?? fallbackBundleIdentifier
         let trimmedBundleIdentifier = rawBundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)

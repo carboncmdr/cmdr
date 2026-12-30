@@ -5,7 +5,7 @@
 # main has no required status checks, so `gh pr merge --auto` merges at once; agents use this instead.
 set -Eeuo pipefail
 
-repair_note='see cmuxterm-hq REPAIR.md#merging'
+repair_note='see cmdrterm-hq REPAIR.md#merging'
 refusal_reported=0
 
 print_repair() {
@@ -192,7 +192,7 @@ fi
 if [ "$fix" -eq 1 ]; then
   validator="$script_dir/ci/main_fix_evidence.py"
   if [ ! -f "$validator" ]; then
-    repo_root="${CMUX_REPO_ROOT:-}"
+    repo_root="${CMDR_REPO_ROOT:-}"
     if [ -z "$repo_root" ]; then
       repo_root=$(git rev-parse --show-toplevel 2>/dev/null || true)
     fi
@@ -207,7 +207,7 @@ if [ "$fix" -eq 1 ]; then
   if [ -z "$validator" ] || [ ! -f "$validator" ]; then
     refuse \
       'not green: --main-fix validator is unavailable' \
-      'set CMUX_REPO_ROOT to a cmux checkout containing scripts/ci/main_fix_evidence.py'
+      'set CMDR_REPO_ROOT to a cmdr checkout containing scripts/ci/main_fix_evidence.py'
   fi
   if ! python3 "$validator" "$ref" "$@"; then
     refuse \
@@ -274,7 +274,7 @@ if [ "$base" = main ] && [ "$has_app_compile" -eq 1 ]; then
       "not green: cannot list changed files for $ref" \
       'restore GitHub API access, then retry the exact-head check'
   fi
-  if grep -qE '\.(swift|m|mm|h|c|cpp|xcconfig|plist|entitlements|xcstrings)$|\.xcodeproj/|^(Sources|Packages|cmuxTests|cmuxUITests|ghostty|vendor)/|^Package\.(swift|resolved)$' <<<"$files"; then
+  if grep -qE '\.(swift|m|mm|h|c|cpp|xcconfig|plist|entitlements|xcstrings)$|\.xcodeproj/|^(Sources|Packages|cmdrTests|cmdrUITests|ghostty|vendor)/|^Package\.(swift|resolved)$' <<<"$files"; then
     needs_app_compile=1
   fi
 fi
@@ -335,17 +335,17 @@ while IFS=$'\t' read -r name st co; do
   esac
 done <<<"$runs"
 
-# Pull requests into feat-cmux-next also run the branch's dedicated cmux-next
+# Pull requests into feat-cmdr-next also run the branch's dedicated cmdr-next
 # workflow. Its Release and native app checks are separate check runs, so the
 # legacy ci-status job on that branch cannot stand in for them. Require each
 # one that reported on this exact head; a skipped lane remains a passing
 # conclusion, while a pending or red lane blocks the merge.
-if [ "$base" = feat-cmux-next ]; then
+if [ "$base" = feat-cmdr-next ]; then
   # A check run that has not been created yet (native jobs still queued behind
   # the Linux lanes) or a rerun after a runner loss leaves the old verdict in
-  # place, so also wait for every cmux-next.yml run on this exact head to finish.
+  # place, so also wait for every cmdr-next.yml run on this exact head to finish.
   # --override cannot bypass this: a pending run has no verdict to waive.
-  if ! next_runs_json=$(gh api "repos/$repo/actions/workflows/cmux-next.yml/runs?head_sha=$sha&per_page=20" 2>/dev/null) \
+  if ! next_runs_json=$(gh api "repos/$repo/actions/workflows/cmdr-next.yml/runs?head_sha=$sha&per_page=20" 2>/dev/null) \
     || ! next_pending=$(jq -r '
       (if type == "object" then (.workflow_runs // []) else [] end)[]
       | select(.head_sha == null or .head_sha == $sha)
@@ -353,13 +353,13 @@ if [ "$base" = feat-cmux-next ]; then
       | "\(.id) attempt \(.run_attempt // 1) is \(.status)"
       ' --arg sha "$sha" <<<"$next_runs_json" 2>/dev/null); then
     refuse \
-      "not green: cannot read cmux-next workflow runs for $sha" \
+      "not green: cannot read cmdr-next workflow runs for $sha" \
       'restore GitHub API access, then retry the exact-head check'
   fi
   if [ -n "$next_pending" ]; then
     refuse \
-      "not green: cmux-next run still pending on $sha ($(tr '\n' ';' <<<"$next_pending" | sed 's/;$//')); --override cannot bypass a run that has not finished" \
-      "wait for the cmux-next workflow run to complete on the exact head, then retry"
+      "not green: cmdr-next run still pending on $sha ($(tr '\n' ';' <<<"$next_pending" | sed 's/;$//')); --override cannot bypass a run that has not finished" \
+      "wait for the cmdr-next workflow run to complete on the exact head, then retry"
   fi
   # A cancelled run is completed too: heads merged between cancelling stale runs
   # and rerunning them (#17653, #18079, #18080, #18083) with no native job run.
@@ -374,7 +374,7 @@ if [ "$base" = feat-cmux-next ]; then
       | "\(.id) attempt \(.run_attempt // 1) (\(.event // "unknown")) is \(.conclusion // "unknown")"
       ' --arg sha "$sha" <<<"$next_runs_json" 2>/dev/null); then
     refuse \
-      "not green: cannot parse cmux-next workflow runs for $sha" \
+      "not green: cannot parse cmdr-next workflow runs for $sha" \
       'retry after GitHub returns valid workflow run metadata'
   fi
   # No run is fine only for a pull request outside the workflow's pull_request
@@ -382,11 +382,11 @@ if [ "$base" = feat-cmux-next ]; then
   # covers gets a run, so none yet means GitHub has not created it (#18100 merged
   # seconds after a push). Read the filter from this head and fail closed.
   if [ -z "$next_verdicts" ]; then
-    if ! next_workflow=$(gh api "repos/$repo/contents/.github/workflows/cmux-next.yml?ref=$sha" \
+    if ! next_workflow=$(gh api "repos/$repo/contents/.github/workflows/cmdr-next.yml?ref=$sha" \
         -H 'Accept: application/vnd.github.raw' 2>/dev/null) || [ -z "$next_workflow" ] \
       || ! next_files=$(gh api --paginate "repos/$repo/pulls/$num/files?per_page=100" -q '.[].filename' 2>/dev/null); then
       refuse \
-        "not green: no cmux-next run on $sha, and its paths filter or changed files cannot be read" \
+        "not green: no cmdr-next run on $sha, and its paths filter or changed files cannot be read" \
         'restore GitHub API access, then retry the exact-head check'
     fi
     if ! next_covered=$(python3 -c '
@@ -439,13 +439,13 @@ for name in open(sys.argv[2]).read().split():
         print(name)
 ' <(printf '%s' "$next_workflow") <(printf '%s\n' "$next_files") 2>/dev/null); then
       refuse \
-        "not green: no cmux-next run on $sha, and its pull_request paths filter cannot be parsed" \
-        'check .github/workflows/cmux-next.yml on the exact head, then retry'
+        "not green: no cmdr-next run on $sha, and its pull_request paths filter cannot be parsed" \
+        'check .github/workflows/cmdr-next.yml on the exact head, then retry'
     fi
     if [ -n "$next_covered" ]; then
       refuse \
-        "not green: no cmux-next run on $sha yet, but it changes paths the workflow covers ($(head -n 3 <<<"$next_covered" | tr '\n' ' ' | sed 's/ $//')); --override cannot bypass a run that does not exist" \
-        "wait for GitHub to create and finish the cmux-next run on the exact head, then retry"
+        "not green: no cmdr-next run on $sha yet, but it changes paths the workflow covers ($(head -n 3 <<<"$next_covered" | tr '\n' ' ' | sed 's/ $//')); --override cannot bypass a run that does not exist" \
+        "wait for GitHub to create and finish the cmdr-next run on the exact head, then retry"
     fi
   fi
   while IFS= read -r verdict; do
@@ -456,20 +456,20 @@ for name in open(sys.argv[2]).read().split():
         # Judged below: a failure the base branch also has is excused.
         if [ -z "$override_reason" ]; then
           excuse_runs+=(--run "${verdict%% *}")
-          red_lanes+=("cmux-next run $verdict")
+          red_lanes+=("cmdr-next run $verdict")
         fi
         ;;
       *)
         refuse \
-          "not green: cmux-next run $verdict on $sha; its native jobs did not all run, and --override cannot bypass that" \
-          "rerun the cmux-next workflow on the exact head and wait for it to succeed, then retry"
+          "not green: cmdr-next run $verdict on $sha; its native jobs did not all run, and --override cannot bypass that" \
+          "rerun the cmdr-next workflow on the exact head and wait for it to succeed, then retry"
         ;;
     esac
   done <<<"$next_verdicts"
   for next_check in \
-    "cmux-next Release compile (Xcode 26)" \
-    "cmux app scheme compile (Debug)" \
-    "cmux-next swift test"; do
+    "cmdr-next Release compile (Xcode 26)" \
+    "cmdr app scheme compile (Debug)" \
+    "cmdr-next swift test"; do
     if awk -F '\t' -v expected="$next_check" '$1 == expected { found = 1 } END { exit !found }' <<<"$runs"; then
       must+=("$next_check")
     fi
@@ -582,22 +582,22 @@ if grep -qE '^\+(<<<<<<<|>>>>>>>|=======$)' <<<"$patches"; then
     "not green: conflict markers are present in $ref" \
     'resolve the conflict markers, push the repaired head, and rerun the checks'
 fi
-# A feat-cmux-next merge stops at a frozen path. The coordinator's WINDOW
-# (cmux-lawrence:~/agent-mailbox/WINDOW) names each freeze as
+# A feat-cmdr-next merge stops at a frozen path. The coordinator's WINDOW
+# (cmdr-lawrence:~/agent-mailbox/WINDOW) names each freeze as
 # `FREEZE: <path prefix>... token=<token>`; only the token holder
 # (--freeze-token) merges into it, and --override never lifts it. A WINDOW
 # that cannot be read refuses: the coordinator merges while freezes are unknown.
 window=''
-if [ "$base" = feat-cmux-next ] || [ -n "$freeze_token" ] || [ "${#window_tokens[@]}" -gt 0 ]; then
+if [ "$base" = feat-cmdr-next ] || [ -n "$freeze_token" ] || [ "${#window_tokens[@]}" -gt 0 ]; then
   if [ -n "${GH_MERGE_GREEN_WINDOW_FILE:-}" ]; then
     window=$(cat -- "$GH_MERGE_GREEN_WINDOW_FILE" 2>/dev/null) || window=''
   elif [ -n "${GH_MERGE_GREEN_TEST:-}" ]; then
     window=''
   else
-    window=$(timeout 30 ssh -o BatchMode=yes -o ConnectTimeout=10 cmux-lawrence 'cat ~/agent-mailbox/WINDOW' 2>/dev/null) || window=''
+    window=$(timeout 30 ssh -o BatchMode=yes -o ConnectTimeout=10 cmdr-lawrence 'cat ~/agent-mailbox/WINDOW' 2>/dev/null) || window=''
   fi
 fi
-if [ "$base" = feat-cmux-next ]; then
+if [ "$base" = feat-cmdr-next ]; then
   if [ -z "$window" ]; then
     refuse \
       "not merged: cannot read the coordinator's WINDOW, so active freezes on $ref are unknown" \
@@ -700,7 +700,7 @@ if missing:
 fi
 # The merged head passes the checks a red lint job can hide (#18326 grew a god
 # type while an unrelated lint red masked the god-file step): the Swift god-file
-# check when CmuxNext changes, vp check when webviews changes. They run here on
+# check when CmdrNext changes, vp check when webviews changes. They run here on
 # base + head merged locally, with the base branch's copy of the god-file script
 # and baseline, so a pull request cannot loosen its own check.
 # The files a vp check report names, sorted (ANSI colors stripped).
@@ -710,7 +710,7 @@ vp_flagged_files() {
 merged_head_checks() {
   local repo_dir tmp merged base_sha head_sha status=0 output bun
   local swift_changed=0 web_changed=0
-  grep -q '^Packages/macOS/CmuxNext/' <<<"$changed" && swift_changed=1
+  grep -q '^Packages/macOS/CmdrNext/' <<<"$changed" && swift_changed=1
   grep -q '^webviews/' <<<"$changed" && web_changed=1
   [ "$swift_changed" -eq 1 ] || [ "$web_changed" -eq 1 ] || return 0
   if jq -e '.isCrossRepository == true' <<<"$pr_json" >/dev/null 2>&1; then
@@ -723,7 +723,7 @@ merged_head_checks() {
       "+refs/heads/$base:refs/gh-merge-green/base" "+refs/pull/$num/head:refs/gh-merge-green/head" 2>/dev/null; then
     refuse \
       "not merged: cannot fetch $base and $ref to check the merged head" \
-      'run gh-merge-green from its cmux checkout with network access, or set GH_MERGE_GREEN_REPO_DIR to a cmux clone'
+      'run gh-merge-green from its cmdr checkout with network access, or set GH_MERGE_GREEN_REPO_DIR to a cmdr clone'
   fi
   base_sha=$(git -C "$repo_dir" rev-parse refs/gh-merge-green/base)
   head_sha=$(git -C "$repo_dir" rev-parse refs/gh-merge-green/head)
@@ -744,10 +744,10 @@ merged_head_checks() {
       'merge the base into the PR (scripts/merge-main.sh), push, and retry'
   fi
   if [ "$swift_changed" -eq 1 ]; then
-    git -C "$repo_dir" show "$base_sha:scripts/cmux-next/check-no-godfiles.sh" > "$merged/scripts/cmux-next/check-no-godfiles.sh"
-    git -C "$repo_dir" show "$base_sha:scripts/cmux-next/godfile-baseline.tsv" > "$merged/scripts/cmux-next/godfile-baseline.tsv"
-    if ! output=$(bash "$merged/scripts/cmux-next/check-no-godfiles.sh" --only swift --base "$base_sha" \
-        "$merged/Packages/macOS/CmuxNext" 2>&1); then
+    git -C "$repo_dir" show "$base_sha:scripts/cmdr-next/check-no-godfiles.sh" > "$merged/scripts/cmdr-next/check-no-godfiles.sh"
+    git -C "$repo_dir" show "$base_sha:scripts/cmdr-next/godfile-baseline.tsv" > "$merged/scripts/cmdr-next/godfile-baseline.tsv"
+    if ! output=$(bash "$merged/scripts/cmdr-next/check-no-godfiles.sh" --only swift --base "$base_sha" \
+        "$merged/Packages/macOS/CmdrNext" 2>&1); then
       status=1
       printf '%s\n' "$output" | grep -E 'FAIL|god|split' | sed 's/^/  /' >&2 || true
       printf 'not merged: the merged head of %s fails the Swift god-file check\n' "$ref" >&2
@@ -786,7 +786,7 @@ merged_head_checks() {
     exit 1
   fi
 }
-if [ "$base" = feat-cmux-next ]; then
+if [ "$base" = feat-cmdr-next ]; then
   merged_head_checks
 fi
 if [ -n "$override_reason" ]; then
@@ -837,7 +837,7 @@ while IFS=$'\t' read -r area token; do
   elif ! mailbox_is_local; then
     mail_failed=1
   else
-    printf '%s\n' "$body" | timeout 30 ssh -o BatchMode=yes -o ConnectTimeout=10 cmux-lawrence \
+    printf '%s\n' "$body" | timeout 30 ssh -o BatchMode=yes -o ConnectTimeout=10 cmdr-lawrence \
       "f=~/agent-mailbox/inbox/lawrence-coordinator/$name; cat > \"\$f.tmp\" && mv \"\$f.tmp\" \"\$f\"" || mail_failed=1
   fi
   if [ "$mail_failed" -eq 1 ]; then
