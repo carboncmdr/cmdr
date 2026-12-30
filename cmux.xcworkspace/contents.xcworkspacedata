@@ -316,9 +316,6 @@
          location = "group:CmuxTestSupport">
       </FileRef>
       <FileRef
-         location = "group:CmuxTmuxPlugin">
-      </FileRef>
-      <FileRef
          location = "group:CmuxUpdater">
       </FileRef>
       <FileRef

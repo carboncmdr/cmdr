@@ -105,3 +105,16 @@ Plugin 需要的宿主能力分两层记录，避免把「设计目标」误当�
 ## 七、瘦身后的边界
 
 2026-12 的三批瘦身已经删除 Cloud / Auth / Mobile / Devices、内置浏览器、Markdown 预览与编辑器、文件预览、Feed、Diff、通知、更新器等上游功能；这些功能原本对应的内置面板与设置项不再属于内核，也不再作为 Plugin 随包提供。后续若要恢复类似能力，按本文件的 Plugin 接口新增，不改内核视图。
+
+## 八、进程内 Plugin 宿主与终端 spawn hook
+
+内核只保留宿主与 hook 接缝，**不随包提供具体 Plugin**：
+
+- 宿主与合约：`Packages/macOS/CmuxFoundation/Sources/CmuxFoundation/Plugin/`
+  - `CmuxPluginManifest`：`id`（反向域名，全局唯一）、`displayName`、`version`、`capabilities`（能力标识，用于诊断）；
+  - `CmuxPlugin`：生命周期协议（`manifest` / `activate()` / `deactivate()`）；
+  - `CmuxPluginHost`：进程内注册表与生命周期宿主（`register` / `unregister` / `registeredPluginIDs` / `wrapTerminalCommand`）；
+  - `CmuxTerminalCommandProvider` + `CmuxTerminalSpawnContext`：终端 spawn hook 合约。上下文只给持久化标识与标志（`workspaceId`、`surfaceId`、`isRestore`、`hasExplicitCommand`、`isRemoteTerminal`），不暴露内核对象。
+- 调用点：`Packages/macOS/CmuxTerminal/Sources/CmuxTerminal/Surface/TerminalSurface+RuntimeSurfaceCreation.swift` 解析完普通 shell 后询问 `CmuxPluginHost.shared.wrapTerminalCommand(...)`，返回值替换启动命令；显式启动命令（socket / agent resume / 布局命令）与远程终端由 `hasExplicitCommand` / `isRemoteTerminal` 交给插件自行跳过。内核本身不含任何具体插件逻辑。
+- 加载入口：`Packages/macOS/CmuxExtensionKit/Sources/CmuxExtensionKit/Plugins/CmuxBuiltinPlugins.swift` 的 `register(into:)` 由 `Sources/cmuxApp.swift` 启动时调用一次（当前树内不打包任何插件，留作稳定接缝）。
+- 第一方插件（如 tmux 会话）放在独立仓库 [`carboncmdr/cmdr-plugins`](https://github.com/carboncmdr/cmdr-plugins)，目录 `plugins/<name>/`（含 `manifest.json` 与 Swift 包），不再进本仓库。

@@ -595,18 +595,6 @@
         }
       }
     },
-    "tmux": {
-      "x-cmux-scopes": ["global"],
-      "title": "tmux",
-      "description": "Run each new terminal in a persistent tmux session via the tmux plugin.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean", "default": false, "description": "Enable the tmux terminal plugin. Off by default; existing terminals keep spawning normally." },
-        "sessionPrefix": { "type": "string", "default": "cmdr", "description": "Session-name prefix substituted for {prefix} in sessionTemplate." },
-        "sessionTemplate": { "type": "string", "default": "{prefix}-{workspace}-{surface}", "description": "tmux session-name template. Placeholders: {prefix}, {workspace}, {surface} (alias {tab}). Derived from persisted workspace and surface ids so restored terminals re-attach to the same session." }
-      }
-    },
     "newWorkspaceCommand": {
       "type": "string",
       "description": "Legacy name of a workspace command to run when creating a new workspace. Prefer ui.newWorkspace.action for new configs."

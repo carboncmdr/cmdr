@@ -2,6 +2,13 @@
 
 All notable changes to cmux are documented here.
 
+## [未发布]
+
+### 插件仓库拆分：tmux 插件移出核心，只留 Plugin 宿主与 spawn hook
+
+- **为什么改**：第一方插件改放独立仓库 [`carboncmdr/cmdr-plugins`](https://github.com/carboncmdr/cmdr-plugins)，cmdr 核心只保留 Plugin 宿主与 hook 接缝，不随包提供具体插件。
+- **改了什么**：删除 `Packages/macOS/CmuxTmuxPlugin`（tmux 插件实现与 `tmux.*` 设置键、schema 条目、设置文件解析、workspace 引用）；保留 `CmuxPluginHost` / `CmuxPluginManifest` / `CmuxPlugin` / `CmuxTerminalCommandProvider` / `CmuxTerminalSpawnContext`（`CmuxFoundation`）、`TerminalSurface` 的 spawn hook 调用点与 `isSessionRestore` 透传、`CmuxBuiltinPlugins.register()` 加载入口（当前不注册任何插件）；`docs/plugins.md` 新增「八、进程内 Plugin 宿主与终端 spawn hook」说明宿主合约与插件所在仓库。
+
 ## [0.65.2.2-r49] - 2026-12-30
 
 ### 新增 + 瘦身收尾（终端会话跑进 tmux；Batch B~E5 删掉非核心功能；r48 构建被取消，本版补发）
