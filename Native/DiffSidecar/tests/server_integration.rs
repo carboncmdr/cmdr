@@ -54,7 +54,7 @@ fn cancelling_rpc_terminates_its_process_group_and_removes_partial_patch() {
     std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
         .expect("secure root permissions");
 
-    let token = "0123456789abcdef";
+    let token = "0123456789abcdef"; // gitleaks:allow
     write_cancellation_test_authorization(&root, &repo, token);
 
     let request = serde_json::to_vec(&serde_json::json!({
@@ -274,7 +274,7 @@ fn rpc_git_sessions_match_git_without_starting_a_server() {
     run_git(&repo, &["commit", "-m", "initial"]);
     std::fs::write(repo.join("story.txt"), b"one\ntwo\n").expect("write changed file");
 
-    let token = "0123456789abcdef";
+    let token = "0123456789abcdef"; // gitleaks:allow
     let shell = root.join("viewer.html");
     std::fs::write(&shell, b"<!doctype html>").expect("write shell");
     std::fs::write(
@@ -384,7 +384,7 @@ fn assert_overlapping_sessions_remain_independently_closable(
         session_paths,
         [abandoned_path.as_str(), replacement_path.as_str()]
     );
-    let attacker_token = "fedcba9876543210";
+    let attacker_token = "fedcba9876543210"; // gitleaks:allow
     std::fs::write(
         root.join(format!(".manifest-{attacker_token}.json")),
         serde_json::to_vec(&serde_json::json!({
@@ -527,7 +527,7 @@ fn serves_only_manifest_allowlisted_files() {
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
             .expect("secure root permissions");
     }
-    let token = "0123456789abcdef";
+    let token = "0123456789abcdef"; // gitleaks:allow
     let group = "short-group";
     let patch_path = root.join("sample.patch");
     let generated_path = root.join("generated.html");
@@ -696,7 +696,7 @@ async fn verify_rpc(client: &reqwest::Client, port: u16, token: &str, group: &st
         "method": "branchList",
         "params": {
             "repoRoot": root,
-            "capabilityToken": "fedcba9876543210",
+            "capabilityToken": "fedcba9876543210", // gitleaks:allow
             "selectedBase": "main"
         }
     });

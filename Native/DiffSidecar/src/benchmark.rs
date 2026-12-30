@@ -45,7 +45,7 @@ pub fn run(sample_bytes: usize, iterations: usize) -> Result<BenchmarkReport, St
     std::fs::write(&patch_path, &patch).map_err(|error| error.to_string())?;
 
     let manifest = serde_json::json!({
-        "token": "0123456789abcdef",
+        "token": "0123456789abcdef", // gitleaks:allow
         "files": [{
             "request_path": "/sample.patch",
             "file_path": patch_path,

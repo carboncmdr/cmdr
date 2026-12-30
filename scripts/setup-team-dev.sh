@@ -111,10 +111,10 @@ verify_credentials() {
   case "$environment" in
     development)
       project_id="454ecd03-1db2-4050-845e-4ce5b0cd9895"
-      client_key="pck_xb63160bwe9699vtxfzfj6emmxpafg5mkjrtp6ehzxv5g" ;;
+      client_key="pck_xb63160bwe9699vtxfzfj6emmxpafg5mkjrtp6ehzxv5g" ;; # gitleaks:allow
     production)
       project_id="9790718f-14cd-4f7e-824d-eaf527a82b82"
-      client_key="pck_kzj80gx4mh2jrzn1cx6y5e8jk0kwa01vkevh2p9zd4twr" ;;
+      client_key="pck_kzj80gx4mh2jrzn1cx6y5e8jk0kwa01vkevh2p9zd4twr" ;; # gitleaks:allow
     *) return 1 ;;
   esac
   if ! command -v curl >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
