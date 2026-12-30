@@ -12,9 +12,17 @@ let package = Package(
             targets: ["CmuxExtensionKit"]
         ),
     ],
+    dependencies: [
+        .package(path: "../CmuxFoundation"),
+        .package(path: "../CmuxTmuxPlugin"),
+    ],
     targets: [
         .target(
-            name: "CmuxExtensionKit"
+            name: "CmuxExtensionKit",
+            dependencies: [
+                .product(name: "CmuxFoundation", package: "CmuxFoundation"),
+                .product(name: "CmuxTmuxPlugin", package: "CmuxTmuxPlugin"),
+            ]
         ),
         .testTarget(
             name: "CmuxExtensionKitTests",

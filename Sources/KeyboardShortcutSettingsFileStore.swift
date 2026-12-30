@@ -501,6 +501,11 @@ final class CmuxSettingsFileStore {
         } else if root.keys.contains("sleepyMode") {
             logInvalid("sleepyMode", sourcePath: sourcePath)
         }
+        if let tmuxSection = root["tmux"] as? [String: Any] {
+            parseTmuxSection(tmuxSection, sourcePath: sourcePath, snapshot: &snapshot)
+        } else if root.keys.contains("tmux") {
+            logInvalid("tmux", sourcePath: sourcePath)
+        }
         if let shortcutsSection = root["shortcuts"] {
             parseShortcutsSection(shortcutsSection, sourcePath: sourcePath, snapshot: &snapshot)
         }

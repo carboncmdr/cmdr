@@ -9774,6 +9774,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             portOrdinal: portOrdinal,
             initialCommand: startupCommand,
             tmuxStartCommand: tmuxStartCommand,
+            isSessionRestore: restoredSurfaceId != nil,
             initialInput: initialInput,
             additionalEnvironment: effectiveStartupEnvironment,
             isRemoteTerminal: tracksRemoteTerminalSurface,
