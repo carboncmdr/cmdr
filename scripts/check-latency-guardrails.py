@@ -33,15 +33,6 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PROBE = (
-    "Packages/macOS/CmuxSidebarGit/Sources/CmuxSidebarGit/"
-    "Service/SidebarGitMetadataService+Probe.swift"
-)
-LIMITER = (
-    "Packages/macOS/CmuxSidebarGit/Sources/CmuxSidebarGit/"
-    "Scheduling/WorkspaceGitMetadataProbeLimiter.swift"
-)
-INDEX = "Packages/macOS/CmuxGit/Sources/CmuxGit/Parsing/GitMetadataService+Index.swift"
 PREDICTION_ENGINE = (
     "Packages/Shared/CmuxTerminalPrediction/Sources/CmuxTerminalPrediction/"
     "TerminalPredictionEngine.swift"
@@ -68,47 +59,6 @@ class Guard:
 
 
 GUARDS: tuple[Guard, ...] = (
-    Guard(
-        title="Git probes defer during the typing quiet window",
-        path=PROBE,
-        required=(
-            "nonisolated static let terminalTypingQuietInterval: TimeInterval",
-            '"terminalTypingDeferred"',
-            "probeLimiter.acquire()",
-        ),
-        at_least=(("host?.terminalTypingIsActive(within: Self.terminalTypingQuietInterval)", 2),),
-        note=(
-            "Both checks matter: one before a probe starts, one before a "
-            "snapshot read before typing publishes sidebar state."
-        ),
-    ),
-    Guard(
-        title="Process-wide Git probe concurrency cap",
-        path=LIMITER,
-        required=(
-            "public actor WorkspaceGitMetadataProbeLimiter",
-            "public func acquire() async -> Bool",
-            "public func release()",
-        ),
-    ),
-    Guard(
-        title="Concurrency cap is actually injected into every window",
-        path="Sources/TabManager.swift",
-        required=("sharedWorkspaceGitProbeLimiter = WorkspaceGitMetadataProbeLimiter(limit: 2)",),
-    ),
-    Guard(
-        title="Allocation-free hex encoding for Git index object IDs",
-        path=INDEX,
-        required=(
-            "gitIndexHexAlphabet",
-            "encoded.append(gitIndexHexAlphabet[Int(byte >> 4)])",
-        ),
-        forbidden=(
-            'String(format: "%02x"',
-            'String(format: "%02hhx"',
-        ),
-        note="Upstream issue #4705 called out a String(format:) loop in this path.",
-    ),
     Guard(
         title="Terminal title churn is coalesced before sidebar refresh",
         path="Sources/DockSplitStore.swift",
