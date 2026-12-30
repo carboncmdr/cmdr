@@ -2,7 +2,7 @@
 
 All notable changes to cmux are documented here.
 
-## [未发布] - 2026-12-30
+## [0.65.2.2-r48] - 2026-12-30
 
 ### 变更（命名定稿：项目名 cmdr / 品牌名 Cmdr；去掉 LightCMUX 别名；双语 README 按新定位重写）
 
