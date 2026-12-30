@@ -2,6 +2,18 @@
 
 All notable changes to cmux are documented here.
 
+## [0.65.2.2-r49] - 2026-12-30
+
+### 新增 + 瘦身收尾（终端会话跑进 tmux；Batch B~E5 删掉非核心功能；r48 构建被取消，本版补发）
+
+- **为什么改**：① r48 的 tag 已推，但 `build-macos` run 52723553164 在排队阶段被取消（15 分钟未拿到 macOS runner），Release 没建出来，Latest 仍停在 r47——按「发版失败不删不改旧 tag、bump 下一号重发」的口径出 r49；② 自 r48 起 main 上落了 1 个 feat（#216）与 6 个 chore(slim)（#210~#215），本版一并发出。
+- **改了什么**：
+  - **feat #216**：终端会话通过 Plugin 的 spawn hook 在 tmux 里运行——`TmuxSpawnHook` 把新建会话的启动命令包进 tmux（会话名 / 前缀可配），关窗口不再等于杀进程，重连能接回；顺带修了 Swift 6.0 parser 不支持的尾随逗号。
+  - **slim 批次 B~E5（#210~#215）**：删掉不属于「libghostty 终端 + 最小窗口 / 标签 / 会话骨架 + 设置 + Plugin 宿主」的一切——Vault、编辑器 / Markdown 预览 / 内置浏览器、Feed、Diff 侧栏、内置侧栏面板（#210）；Cloud、remote / SSH、mobile / account 层（#211）；agent 集成 / telemetry / 通知 / 更新器 / 命令面板 / computer-use / 内存压力诊断（#212）；Automation、Caffeine、端口扫描与进程诊断、录屏截图、工作区分组 / 待办清单、CLI 的 VM/VPN/tmux/zellij 子命令与旧 Examples（#213）；孤儿代码与延迟门禁残留（#214）；工程引用、本地化串、资源、脚本与文档同步裁剪（#215）。合计约 1500 个文件删除，仓库只剩终端内核与 Plugin 接口层。
+  - 版本号载体：`VERSION`、双语 README 的 `--tag` 示例对齐本版。
+- **怎么验证**：PR 门禁 `checks`（Swift 语法、配置 schema、测试接线、gitleaks、签名身份）全绿；tag 构建 `build-macos` 跑完 Release 构建与 `cmuxTests`，`attach-release-asset` 挂上 `cmdr-0.65.2.2-r49-macos-arm64.zip`、sha256 与 `appcast.xml`。
+- **边界**：内部标识（bundle id `com.xhqing.cmux`、可执行名与 CLI 名 `cmux`、目录名 `cmux`、配置路径 `~/.config/cmux/`、`CMUX_*` 环境变量）一律不改；r48 的 tag 保留原样、不补建 Release；替换 `/Applications/Cmdr.app` 那一步仍由用户本人决定。
+
 ## [0.65.2.2-r48] - 2026-12-30
 
 ### 变更（命名定稿：项目名 cmdr / 品牌名 Cmdr；去掉 LightCMUX 别名；双语 README 按新定位重写）
