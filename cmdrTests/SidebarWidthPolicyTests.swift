@@ -504,7 +504,7 @@ struct SidebarWorkspaceSelectionColorTests {
 
     private func assertColor(
         _ actual: NSColor?,
-        equals expected: NSColor?,
+        equals expected: NSColor?
     ) {
         guard let actual, let expected else {
             #expect(actual != nil)
