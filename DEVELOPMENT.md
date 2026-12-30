@@ -159,7 +159,7 @@ CI 用三个 secret 给 Release 产物挂同一张证书：`CMDR_DEV_SIGNING_CER
 7. 测试文件已注册进 `project.pbxproj`（`scripts/lint-pbxproj-test-wiring.sh`）；
 8. 只扫本次改动文件的 gitleaks 密钥扫描。
 
-另有 `checks-macos`（允许失败，不进分支保护）：改动不只落在 docs / markdown / CI 时，跑包层 SwiftPM 测试（`scripts/check-swift-packages.py`）。完整构建与 `cmdrTests` 由 `build.yml` 兜底。
+PR 门禁只在 Ubuntu runner 上跑 `checks`（2026-12-30 起）：本仓库拿不到 GitHub 托管的 macOS runner，曾经的 `checks-macos` 只会排队 15 分钟被取消并把整组 checks 染红，已从 `pr-checks.yml` 移除。包层 SwiftPM 测试（`scripts/check-swift-packages.py`）与 `cmdrTests` 的完整编译仍由 `build.yml` / `unit-tests.yml` 在 tag 发版链上兜底。
 
 ### 3. 为什么 PR 门禁是轻量的
 
