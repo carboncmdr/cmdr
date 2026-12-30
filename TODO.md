@@ -4,6 +4,10 @@
 
 ## 🟠 橙色（边界情况、防护缺口，可能演化为实际问题）
 
+- [ ] **T14** r49 已打 tag 但 Release 未建出（三条发布侧 workflow 被手动停用）（记录：2026-12-30 20:42）
+  **现状**：自 `v0.65.2.2-r48` 起 main 上有 1 个 feat（#216 tmux spawn hook）与 6 个 chore(slim)（#210~#215），已走完 bump → PR #217 → CI 合并（main `fc7f468`）→ 打 tag `v0.65.2.2-r49` 并推送。但 `gh workflow list -a -R carboncmdr/cmdr` 显示 `build-macos`、`attach-release-asset`、`unit-tests` 三条 workflow 均为 `disabled_manually`，`updated_at` 都是 2026-12-30 17:47（r48 的 build run 9:57 在排队阶段被取消）——所以推 tag 没触发任何构建，Release 仍停在 v0.65.2.2-r47。
+  **要做什么**：确认三条 workflow 的停用是否用户本意（是否在等 macOS runner 配额 / 省额度）；若要发 r49：`gh workflow enable build-macos attach-release-asset -R carboncmdr/cmdr` 后跑 `gh workflow run build-macos -R carboncmdr/cmdr -f tag=v0.65.2.2-r49`，`attach-release-asset` 会在 build + cmuxTests 全绿后自动建出 Release 并挂 zip / sha256 / appcast。恢复前不要再推新 tag（tag 只增不删，r49 已推就不动）。
+
 - [ ] **T13** `unit-tests` 全量在 CI 上的 flake / 挂死面收口（记录：2026-11-24 03:11）
   **现状**：codex 那条调度竞态用例（`coordinationContentionResolvesWithinOneWaitingRequest`）已修（PR #128，两度实测转绿）；两条 Cloud 用例的轮询预算已放宽到 30s（PR #129）。但同一时期的全量仍有第三条不同的用例红，每次还不是同一条：r26 / r29 rerun 是 `CloudPortRoutePlanTests.stopDuringStart`，修复后 main（run 44688219519）是 `CloudDesktopNavigationLifecycleTests.leaveAndReenter`（都是轮询预算到期）；2026-11-20 那次 dispatch（run 44703813508）更是在 `UpgradeAnalyticsTests.welcomeOtherOutcomes` 上挂死 4 小时、最后撞 360 分钟 job 上限被 cancelled（同一条用例在前两次跑里 1.8s 通过），整轮没有结论。
   **要做什么**：① 给「等外部信号」的用例路径（`analytics.drain()`、窗口 present / dismiss、`waitUntil`）加**有界**等待，避免无超时的挂死把整轮拖到 job 上限；② 评估给 workflow 加 per-step `timeout-minutes`（挂死能快速失败、不再烧 6 小时）；③ 定 flake 策略：继续按 SKIP 名单逐个排除（已有 4 轮先例）还是接受「全量红不阻塞发版」（现 `build-macos` 与 Release 资产不受影响）。
