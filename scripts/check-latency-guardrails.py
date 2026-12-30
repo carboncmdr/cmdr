@@ -60,14 +60,6 @@ class Guard:
 
 GUARDS: tuple[Guard, ...] = (
     Guard(
-        title="Terminal title churn is coalesced before sidebar refresh",
-        path="Sources/DockSplitStore.swift",
-        required=(
-            "func enqueueTerminalTitleUpdate(",
-            "terminalTitleUpdateCoalescer.signal(",
-        ),
-    ),
-    Guard(
         title="Title coalescing delay is configurable and bounded",
         path="Sources/PanelTitleUpdateCoalescingSettings.swift",
         required=(

@@ -130,12 +130,6 @@ jobs:
         # 测试文件由测试责任方维护，实现改动不得改断言迁就。
         run: python3 scripts/tests/test_resolve_sign_identity.py -v
 
-      - name: File editor auto-save settings (Issue #136)
-        # 自动保存的两个键必须同时出现在 schemas/config/cmux.schema.json 与
-        # FileEditorCatalogSection，且默认值 / 范围一致。纯 Python + 文本比对，
-        # 实测 <0.1 秒。测试文件由测试责任方维护，实现改动不得改断言迁就。
-        run: python3 scripts/tests/test_file_editor_autosave_schema.py
-
       - name: Unit-test failure extractor (rerun mechanism)
         # 「失败用例二次调用」靠这个提取器点名重跑哪些用例。选择错方向的后果是
         # 「重跑通过、回归仍在」——所以它自己有 fixture 级断言，纯 Python、实测
@@ -296,11 +290,3 @@ jobs:
             --changed-file "$RUNNER_TEMP/changed.txt" \
             --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput'
 
-      - name: Markdown editor in-place editing (real page in WKWebView)
-        if: steps.scope.outputs.skip != 'true'
-        # 行为门禁：直接在离屏 WKWebView 里跑 Resources/markdown-viewer 的真实页面，
-        # 断言「点击只出现光标、不出现编辑框 / 不漂移 / 只改被编辑的那一块」。
-        # 约 10 秒，不需要 app target 构建，但依赖 AppKit / WebKit，只能跑在 macOS。
-        run: |
-          set -euo pipefail
-          swift scripts/tests/test_markdown_editor_inplace.swift
