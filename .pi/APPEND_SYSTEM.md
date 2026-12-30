@@ -11,9 +11,9 @@
 用户可以砍掉上游大部分功能，本项目只留**少数必需能力**。
 
 - **命名**：项目名 `cmdr`、品牌名 **Cmdr**（仓库 `carboncmdr/cmdr`、README 标题、发布 App 名 `Cmdr.app`、安装路径 `/Applications/Cmdr.app`、产物 `cmdr-<version>-macos-<arch>.zip`）。**内部标识一律不改**（代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
-- **内核边界（默认只允许这些进内核）**：基于 libghostty 的终端渲染、pane / split、tabs（= 工作区容器）、会话恢复、agent 集成接缝（hooks / 恢复 / 通知）、设置与命令行入口、**插件宿主与其 API**。
+- **内核边界（默认只允许这些进内核）**：基于 libghostty 的终端渲染、输入、键位与主题，pane / split，tabs（= 工作区容器）与窗口 / 标签 / 会话骨架，设置与命令行入口，**插件宿主与其 API**。
 - **Everything is Plugin（一切皆插件）**：凡能用 Plugin 表达的（侧栏、面板、命令、主题、自动化、状态采集等），一律进 Plugin 层；确实需要内核改动时，先在 Issue 里说明为什么插件层做不到，再动源码。
-- **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 Plugin 层**（如现有 `CmuxExtensionKit` 侧栏插件、custom sidebar、Dock 面板、cmux.json actions / snippets），而不是留在内核或直接砍掉；清单与迁移路径见 `docs/plugins.md`。
+- **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 Plugin 层**（如 `CmuxExtensionKit` 侧栏插件、进程内 sidebar provider、custom sidebar、`ToolSidebarPanelRegistry` 面板注册表），而不是留在内核或直接砍掉；当前实现见 `docs/plugins.md`。
 - **术语统一用 Plugin**：指本项目插件体系时一律写 Plugin，不再用 extension。
 - **判据**：一个需求如果只是「把已有能力组合成新行为」，那就写 Plugin；只有当它需要新的内核事件、新的渲染介面或新的权限模型时，才改内核。
 
@@ -33,7 +33,6 @@
 - **架构只编 arm64**：`universal` 是整个 app 编两遍，实测一轮 3.5 小时还没完。
 - 版本号注入：`VERSION` 去掉 `-rN` 后缀写进 `CFBundleShortVersionString`，完整版本写进 `CMUXVersion`（About 面板显示）；构建末尾有校验 step。
 - 安装：默认 ad-hoc 签名、无公证，**必须先 `xattr -dr com.apple.quarantine`**，否则系统报「已损坏」（手工路径；用 `scripts/install-release.sh` 安装则会自动下载、校验、去隔离）。想重建不打断屏幕录制等 TCC 授权，把 `CMUX_DEV_SIGN_IDENTITY` 指向本机固定代码签名证书（`scripts/create-dev-signing-cert.sh` 生成，`reload.sh` / `reloads.sh` 都认；详见 `DEVELOPMENT.md` 第十节）。
-- **更新通道（Sparkle）**：自动**安装**关着（`SUAutomaticallyUpdate=false`），自动检查沿用上游默认；CI 用 GitHub secret `SPARKLE_PRIVATE_KEY` 生成并签名 `appcast.xml`，`attach-release-asset` 自动挂到 Release。改 `project.pbxproj` 的 `SPARKLE_PUBLIC_KEY`（两处）**必须**同步更新该 secret，否则签名对不上、app 内更新装不上；私钥本机备份在 macOS 钥匙串（服务名 `cmux-sparkle-eddsa`、账号 `private-key`）。详见 `DEVELOPMENT.md` 第四节。
 
 ## PR 门禁只能说轻量（刻意的取舍，别去"优化"）
 
@@ -62,7 +61,7 @@
 
 ## 自建版验证清单（改行为后必须过）
 
-装好新版、在新窗口里逐条走（完整版见 `DEVELOPMENT.md` 第三节）：① 跑着进程的工作区关闭时**默认不弹**；② Cmd+W / Cmd+Ctrl+W 同样不弹；③ 设置里打开「Confirm Before Closing Running Processes」后重试**应该弹**；④ 勾选 "Don't ask again" 后不再弹；⑤ 浏览器面板有未保存内容时**仍要弹**；⑥ pinned 工作区仍要弹；⑦ 更新通道只问本仓库（菜单「Check for Updates…」不应请求上游 `manaflow-ai/cmux`，装的是最新版时应提示已是最新）。
+装好新版、在新窗口里逐条走（完整版见 `DEVELOPMENT.md` 第三节）：① 跑着进程的工作区关闭时**默认不弹**；② Cmd+W / Cmd+Ctrl+W 同样不弹；③ 设置里打开「Confirm Before Closing Running Processes」后重试**应该弹**；④ 勾选 "Don't ask again" 后不再弹；⑤ pinned 工作区仍要弹。
 
 ## 测试文件对 Worker 只读（2026-11-13 立）
 

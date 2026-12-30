@@ -3,9 +3,9 @@
 ## 项目方向：极简内核 + Plugin 生态（2026-12-27 用户定；命名 2026-12-29 定稿）
 
 - 对外名称：**Cmdr**（项目名 `cmdr`、品牌名 `Cmdr`、仓库 `carboncmdr/cmdr`、README 标题、发布 App 名 `Cmdr.app`，产物 `cmdr-<version>-macos-<arch>.zip`）。**内部标识一律不改**：代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`。
-- 上游（`manaflow-ai/cmux`）的大部分功能会被砍掉，只留少数必需能力；内核只保留：基于 libghostty 的终端渲染、pane/split、tabs（= 工作区容器）、会话恢复、agent 集成接缝、设置与命令行入口、插件宿主与 API。
+- 上游（`manaflow-ai/cmux`）的大部分功能会被砍掉，只留少数必需能力；内核只保留：基于 libghostty 的终端渲染、输入、键位与主题，pane/split，tabs（= 工作区容器）与窗口 / 标签 / 会话骨架，设置与命令行入口，以及 Plugin 宿主与 API。
 - **Everything is Plugin（一切皆插件）**：新功能优先做 Plugin，尽量不改 Cmdr 源码；确实需要内核改动时，先在 Issue 说明插件层为何做不到。
-- **现有功能能下沉就下沉**：大改时优先把现有功能迁到 Plugin 层（`CmuxExtensionKit` 侧栏插件 / custom sidebar / Dock / actions），不留在内核也不直接砍；清单与迁移顺序见 `docs/plugins.md`。
+- **现有功能能下沉就下沉**：大改时优先把现有功能迁到 Plugin 层（`CmuxExtensionKit` 侧栏插件、进程内 sidebar provider、custom sidebar、`ToolSidebarPanelRegistry` 面板注册表），清单与当前实现见 `docs/plugins.md`。
 - 术语统一用 **Plugin**（指本项目插件体系时不再用 extension）。
 - 详细约束见 `.pi/APPEND_SYSTEM.md`「项目方向」节。
 

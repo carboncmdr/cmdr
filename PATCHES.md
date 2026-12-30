@@ -6,6 +6,8 @@
 
 > **本地历史形态（2026-11-02 起）**：本仓库为脱离 fork network 重建，`main` 的根提交是本地的**压平基线** `ef4b8cf4538a645164e6fed7d3e149c597215ba4`——它的树 = 上游 `v0.65.2.2` 的树**去掉 web / docs / ios（除 6 个依赖包）/ cmux-tui / webviews / daemon 等非 macOS 构建内容**后的结果。上游原本那 20,328 个提交的历史不在本地仓库里，需要时按 `SYNC.md` 浅拉上游 tag。补丁清单本身不受影响：下面每条补丁都仍然以「相对上游代码的改动」来描述。
 
+> **瘦身说明（2026-12-30）**：2026-12 的三批瘦身删除了 Cloud / Auth / Mobile / Browser / Markdown 预览与编辑器 / 文件预览 / 通知 / 更新器等上游功能。下面标注「已随瘦身删除」的补丁只保留历史记录，对应代码与设置项已不在当前仓库里。
+
 ---
 
 ## P1 — 关闭工作区/标签页/窗口时，不再因为「有进程在跑」弹确认
@@ -181,7 +183,7 @@
 
 ---
 
-## P4 — Markdown 面板：预览态就地编辑（锁 / 笔滑钮，VS Code 式）
+## P4 — Markdown 面板：预览态就地编辑（锁 / 笔滑钮，VS Code 式）（「已随瘦身删除」）
 
 **状态**：已实现（自建版 `0.65.2.2-xhqing.5` 起）
 
@@ -275,7 +277,7 @@ About 窗口的「Version」一行显示 `0.65.2.2`，而 GitHub Release / tag �
 
 ---
 
-## P6 — Markdown 预览默认加载安全远程图片（`markdown.loadRemoteImages`，默认开启）
+## P6 — Markdown 预览默认加载安全远程图片（`markdown.loadRemoteImages`，默认开启）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -347,7 +349,7 @@ About 窗口的「Version」一行显示 `0.65.2.2`，而 GitHub Release / tag �
 
 ---
 
-## P7 — Markdown 面板显示本地 SVG 图片（README 项目 LOGO 不再破图）
+## P7 — Markdown 面板显示本地 SVG 图片（README 项目 LOGO 不再破图）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -402,7 +404,7 @@ SVG 能带 `<script>` / `onload` / 外部引用，看起来像「放开一个可
 
 ---
 
-## P8 — 修好「Check for Updates…」：从 `carboncmdr/cmdr` 的 Release 检测并安装最新版
+## P8 — 修好「Check for Updates…」：从 `carboncmdr/cmdr` 的 Release 检测并安装最新版（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -694,7 +696,7 @@ Issue #43 的现象是「装在 `/Applications` 的 `com.xhqing.cmux` 永远不�
 
 ---
 
-## P14 — Markdown 面板跟随磁盘更新：dirty 时给可见提示，不再吞掉 watcher 事件（Issue #94）
+## P14 — Markdown 面板跟随磁盘更新：dirty 时给可见提示，不再吞掉 watcher 事件（Issue #94）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -736,7 +738,7 @@ Markdown 面板（预览 / 就地编辑 / TextEdit）里打开的文件被外部
 
 ---
 
-## P15 — 浏览器第四档主题「Force Dark」：内置 Dark Reader 4.9.135（Issue #109）
+## P15 — 浏览器第四档主题「Force Dark」：内置 Dark Reader 4.9.135（Issue #109）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -829,7 +831,7 @@ Markdown 面板（预览 / 就地编辑 / TextEdit）里打开的文件被外部
 - `ruby -ryaml -e 'YAML.load_file(...)'` 解析 `build.yml` 与 `pr-checks.yml` 通过。
 - 未做：本机完整构建（一轮几小时，按仓库规矩不在本机跑）；真实证书签名后的 TCC 保持需要用户按第十节建证书后实测。
 
-## P17 — 标题栏铃铛的未读角标可单独关闭（`notifications.titlebarBadge`）
+## P17 — 标题栏铃铛的未读角标可单独关闭（`notifications.titlebarBadge`）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -877,7 +879,7 @@ Markdown 面板（预览 / 就地编辑 / TextEdit）里打开的文件被外部
 - CI：`checks` 的 `scripts/check-swift-packages.py` 对 `CmuxNotifications` / `CmuxSettings` / `CmuxSettingsUI` 跑 `swift build` + `swift test`，覆盖两个新测试文件与搜索锚点契约；app target 的编译由 `build-macos` 兜底。
 - 真机验收（装新版后走）：设置 → App → Dock Badge 下面把 Titlebar Badge 关掉，角标立刻消失；侧边栏未读徽标、通知面板、桌面弹窗不受影响；再打开立刻恢复；重启后保持。
 
-## P18 — 内置文件编辑器自动保存 + 外部改动冲突保护（`fileEditor.autoSave*`，Issue #136）
+## P18 — 内置文件编辑器自动保存 + 外部改动冲突保护（`fileEditor.autoSave*`，Issue #136）（「已随瘦身删除」）
 
 **状态**：已实现
 
@@ -973,7 +975,7 @@ Phone（iPhone/iPad 配对、APNs 推送、模拟器/浏览器串流、手机端
 
 ---
 
-## P20 — 纯文本文件预览面板支持 Cmd+F 查找（移植上游 `eba70e732`）
+## P20 — 纯文本文件预览面板支持 Cmd+F 查找（移植上游 `eba70e732`）（「已随瘦身删除」）
 
 **状态**：已实现（v0.65.2.2-r36）
 
