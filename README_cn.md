@@ -33,7 +33,9 @@ cmux 是 **coding-agent multiplexer** 的缩写；而本产品本身与 coding-a
 
 核心是 **libghostty 终端**。不直接用 Ghostty，是因为它没有集成可视化工具（如文本编辑器），用起来不方便。
 
-libghostty 终端以外，主要通过 **Plugin** 提供可视化工具与文本编辑工具等**给人类用**的工具。术语统一叫 **Plugin**（不再用 extension）。
+内核只保留终端必需的部分：libghostty 终端渲染、输入、键位与主题；窗口 / 标签 / 会话骨架；设置与命令行入口；以及 **Plugin** 接口层。
+
+其余可视化工具与文本编辑工具等**给人类用**的工具，一律通过 **Plugin** 提供。术语统一叫 **Plugin**（不再用 extension）。
 
 口号：**Everything is Plugin / 一切皆插件**。
 
@@ -62,7 +64,7 @@ xattr -dr com.apple.quarantine "/tmp/Cmdr-install/Cmdr.app"
 cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 ```
 
-这份构建默认是 ad-hoc 签名、没有公证。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 第十节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmdr" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
+这份构建默认是 ad-hoc 签名、没有公证。把 `CMUX_DEV_SIGN_IDENTITY` 指向本机的代码签名证书，重建就不再打断屏幕录制等 TCC 授权，做法见 `DEVELOPMENT.md` 的「代码签名身份与 TCC 授权」一节。**用浏览器下载的 zip 及其解压副本会带 `com.apple.quarantine` 隔离属性**，双击时会被 Gatekeeper 拦下（弹窗「Apple could not verify "Cmdr" ...」），所以手工安装**必须**先 `xattr -dr com.apple.quarantine` 去掉它，否则系统会报「已损坏」或「无法验证开发者」。上面的脚本用 `curl` 下载（curl 不写这个属性），安装后还会再补一次 `xattr -dr`，所以不会有这个坑。
 
 ## 构建
 
@@ -74,7 +76,7 @@ cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 | --- | --- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 构建、安装、版本、开发流程、PR 门禁 |
 | [PATCHES.md](PATCHES.md) | 相对上游的每一个补丁，含根因分析 |
-| [docs/plugins.md](docs/plugins.md) | Plugin 路线图：什么留在内核、什么下沉成插件 |
+| [docs/plugins.md](docs/plugins.md) | Plugin 接口、面板注册表、生命周期与宿主能力 |
 | [LATENCY.md](LATENCY.md) | 上游未解决的输入延迟问题在本仓库基线的逐条核实与处置（附源码证据） |
 | [SYNC.md](SYNC.md) | 怎么跟上上游的新 release tag |
 | [CHANGELOG.md](CHANGELOG.md) | 变更记录 |

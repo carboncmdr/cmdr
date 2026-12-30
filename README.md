@@ -33,7 +33,9 @@ cmux stands for **coding-agent multiplexer**, while this product itself is not d
 
 The core is the **libghostty** terminal. We do not use Ghostty directly because it does not integrate visual tools such as a text editor, which makes it inconvenient to use.
 
-Beyond the libghostty terminal, visual tools and text-editing tools for **humans** are provided mainly through **Plugins**. The terminology is unified as **Plugin** (no longer extension).
+The core keeps only what a terminal needs: libghostty terminal rendering, input, keybindings and themes; the window / tab / session skeleton; settings and the command-line entry point; and the **Plugin** interface layer.
+
+Everything else — visual tools and text-editing tools for **humans** — is provided through **Plugins**. The terminology is unified as **Plugin** (no longer extension).
 
 Slogan: **Everything is Plugin**.
 
@@ -62,7 +64,7 @@ xattr -dr com.apple.quarantine "/tmp/Cmdr-install/Cmdr.app"
 cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 ```
 
-The build is ad-hoc signed by default (no notarization either way). Setting `CMUX_DEV_SIGN_IDENTITY` to a local code-signing identity keeps Screen Recording and other TCC grants alive across rebuilds — see DEVELOPMENT.md §10. **A zip downloaded through a browser — and everything extracted from it — carries the `com.apple.quarantine` attribute**, so Gatekeeper blocks the app on first launch ("Apple could not verify \"Cmdr\" ..."). Manual installs therefore **must** run `xattr -dr com.apple.quarantine` first; otherwise macOS reports the app as damaged or from an unidentified developer. The script above downloads with `curl` (which does not set that attribute) and strips quarantine again after installing, so it never hits this.
+The build is ad-hoc signed by default (no notarization either way). Setting `CMUX_DEV_SIGN_IDENTITY` to a local code-signing identity keeps Screen Recording and other TCC grants alive across rebuilds — see the signing / TCC section of DEVELOPMENT.md. **A zip downloaded through a browser — and everything extracted from it — carries the `com.apple.quarantine` attribute**, so Gatekeeper blocks the app on first launch ("Apple could not verify \"Cmdr\" ..."). Manual installs therefore **must** run `xattr -dr com.apple.quarantine` first; otherwise macOS reports the app as damaged or from an unidentified developer. The script above downloads with `curl` (which does not set that attribute) and strips quarantine again after installing, so it never hits this.
 
 ## Build
 
@@ -74,7 +76,7 @@ CI first: run the `build-macos` workflow (`workflow_dispatch`, `arch=arm64` by d
 | --- | --- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, install, versioning, workflow, PR gates |
 | [PATCHES.md](PATCHES.md) | Every patch on top of upstream, with root-cause notes |
-| [docs/plugins.md](docs/plugins.md) | Plugin roadmap: what stays in the kernel, what moves to plugins |
+| [docs/plugins.md](docs/plugins.md) | Plugin interfaces, panel registry, lifecycle, and host capabilities |
 | [LATENCY.md](LATENCY.md) | How upstream's open typing-latency issues map to this baseline (with source evidence) |
 | [SYNC.md](SYNC.md) | How to move to a new upstream release tag |
 | [CHANGELOG.md](CHANGELOG.md) | Changelog |
