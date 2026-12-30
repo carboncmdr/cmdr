@@ -1,18 +1,18 @@
 "use strict";
 
 const IMMUTABLE_RELEASE_ASSETS = [
-  "cmux-macos.dmg",
-  "cmux-macos-arm64.dmg",
-  "cmux-macos-x86_64.dmg",
+  "cmdr-macos.dmg",
+  "cmdr-macos-arm64.dmg",
+  "cmdr-macos-x86_64.dmg",
   "appcast.xml",
   "appcast-arm64.xml",
   "appcast-x86_64.xml",
-  "cmuxd-remote-darwin-arm64",
-  "cmuxd-remote-darwin-amd64",
-  "cmuxd-remote-linux-arm64",
-  "cmuxd-remote-linux-amd64",
-  "cmuxd-remote-checksums.txt",
-  "cmuxd-remote-manifest.json",
+  "cmdrd-remote-darwin-arm64",
+  "cmdrd-remote-darwin-amd64",
+  "cmdrd-remote-linux-arm64",
+  "cmdrd-remote-linux-amd64",
+  "cmdrd-remote-checksums.txt",
+  "cmdrd-remote-manifest.json",
 ];
 const RELEASE_ASSET_GUARD_STATE = Object.freeze({
   CLEAR: "clear",

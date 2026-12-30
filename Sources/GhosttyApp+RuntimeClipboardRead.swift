@@ -1,12 +1,12 @@
-import CmuxCloud
+import CmdrCloud
 import AppKit
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrTerminal
+import CmdrTerminalCore
 import GhosttyKit
 import os
 
 nonisolated private let runtimeClipboardLogger = Logger(
-    subsystem: Bundle.main.bundleIdentifier ?? "com.cmuxterm.app",
+    subsystem: Bundle.main.bundleIdentifier ?? "com.cmdrterm.app",
     category: "RuntimeClipboard"
 )
 
@@ -188,7 +188,7 @@ extension GhosttyApp {
                 let preparationMilliseconds = Int(
                     ((now - preparationStartedAt) * 1_000).rounded()
                 )
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "terminal.clipboard.prepare.failure " +
                     "surface=\(callbackContext.surfaceId.uuidString.prefix(5)) " +
                     "mode=\(String(describing: readContent)) " +
@@ -198,10 +198,10 @@ extension GhosttyApp {
                     "prepare_ms=\(preparationMilliseconds)"
                 )
             }
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "terminal.clipboard.read surface=\(callbackContext.surfaceId.uuidString.prefix(5)) " +
                 "types=\(pasteboardTypeDescription) " +
-                "prepared=\(preparedContent.cmuxDebugDescription)"
+                "prepared=\(preparedContent.cmdrDebugDescription)"
             )
 #endif
 
@@ -296,7 +296,7 @@ extension GhosttyApp {
                                 return requestTerminalSurface.owningWorkspace()
                             }
                             guard let workspace else {
-                                finish(.failure(NSError(domain: "cmux.remote.paste", code: 3)))
+                                finish(.failure(NSError(domain: "cmdr.remote.paste", code: 3)))
                                 preparationService.cleanupTransferredTemporaryFiles(
                                     .fileURLs(fileURLs)
                                 )
@@ -317,7 +317,7 @@ extension GhosttyApp {
                             guard MainActor.assumeIsolated({
                                 requestSurfaceIdentity.matches(requestTerminalSurface)
                             }) else {
-                                finish(.failure(NSError(domain: "cmux.remote.paste", code: 4)))
+                                finish(.failure(NSError(domain: "cmdr.remote.paste", code: 4)))
                                 preparationService.cleanupTransferredTemporaryFiles(
                                     .fileURLs(fileURLs)
                                 )
@@ -370,7 +370,7 @@ extension GhosttyApp {
                             }
                             if shouldPresentFailure {
 #if DEBUG
-                                cmuxDebugLog(
+                                cmdrDebugLog(
                                     "terminal.remotePasteUpload.failed " +
                                     "surface=\(callbackContext.surfaceId.uuidString.prefix(5))"
                                 )

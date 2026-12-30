@@ -1,13 +1,13 @@
-import CMUXMobileCore
-import CmuxFoundation
-import CmuxTerminalCore
+import CMDRMobileCore
+import CmdrFoundation
+import CmdrTerminalCore
 import Foundation
 
 extension TerminalTheme {
     /// Builds the wire `TerminalTheme` from the Mac's resolved terminal config.
     ///
-    /// `GhosttyConfig.loadForCmux()` folds a named `theme = <name>` directive,
-    /// Ghostty's built-in defaults or cmux's managed fresh-config appearance,
+    /// `GhosttyConfig.loadForCmdr()` folds a named `theme = <name>` directive,
+    /// Ghostty's built-in defaults or cmdr's managed fresh-config appearance,
     /// and explicit `background=`/`palette=` settings into concrete `NSColor`s,
     /// so reading the resolved colors captures the effective palette. Palette
     /// indices the config did not populate fall back to Monokai so the consumer

@@ -54,8 +54,8 @@ def local_binary_target_missing(package: Path) -> list[str]:
     """Collect local `.binaryTarget(path:)` artifacts that are missing on disk.
 
     Walks the package and its same-repository `.package(path:)` dependencies so
-    a package that only *consumes* a binary target (like CmuxTerminalCore via
-    CmuxGhosttyKit) is still detected. Only path-based binary targets whose
+    a package that only *consumes* a binary target (like CmdrTerminalCore via
+    CmdrGhosttyKit) is still detected. Only path-based binary targets whose
     file does not exist are reported; URL-based targets are ignored because
     SwiftPM fetches them itself.
     """

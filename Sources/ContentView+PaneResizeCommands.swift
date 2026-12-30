@@ -1,6 +1,6 @@
 import AppKit
-import CmuxCommandPalette
-import CmuxPanes
+import CmdrCommandPalette
+import CmdrPanes
 
 extension ContentView {
     func paneSizingContributions(

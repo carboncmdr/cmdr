@@ -1,4 +1,4 @@
-import CmuxWorkspaces
+import CmdrWorkspaces
 
 extension TerminalPanel {
     func updateShellActivityState(_ state: PanelShellActivityState) {

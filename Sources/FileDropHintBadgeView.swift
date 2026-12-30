@@ -1,5 +1,5 @@
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 
 @MainActor
 final class FileDropHintBadgeView: NSView {

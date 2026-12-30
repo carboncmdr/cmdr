@@ -93,7 +93,7 @@ import ui_tests_dispatch  # noqa: E402
 from pr_runner_pool import LAST_OWNED_ATTEMPT  # noqa: E402
 
 MACHINE, CODE, DERIVED, UNKNOWN = "machine", "code", "derived", "unknown"
-MARKER = "<!-- cmux-ci-failure-attribution -->"
+MARKER = "<!-- cmdr-ci-failure-attribution -->"
 BOT = "github-actions[bot]"
 RED = {"failure", "timed_out"}
 # Jobs that only read other jobs' results. Their names as the jobs API reports
@@ -132,9 +132,9 @@ DOWNLOAD_ARTIFACT_STEP = r"^actions/download-artifact@"
 SIGNATURES = (
     sig("admission-declined", DERIVED, r"macOS admission gate declined: ",
         "compile admission stopped because a Linux job failed"),
-    sig("runner-hook-refused", MACHINE, r"glaeda-cmux-runner-hook: refused: ",
+    sig("runner-hook-refused", MACHINE, r"glaeda-cmdr-runner-hook: refused: ",
         "the owned runner refused the job (host busy or out of capacity)"),
-    sig("product-restore-failed", MACHINE, r'^CMUX_TEST_PRODUCT_RESTORE \{.*"outcome": "failure"',
+    sig("product-restore-failed", MACHINE, r'^CMDR_TEST_PRODUCT_RESTORE \{.*"outcome": "failure"',
         "the compiled app-host products did not restore on this runner"),
     sig("app-host-preparation", MACHINE, r"Unexpected app-host preparation outcome",
         "the isolated app-host home was not prepared"),
@@ -154,7 +154,7 @@ SIGNATURES = (
     # marker is today's text; the anchored messages are what a pull request
     # branched before it prints (the classifier runs main's copy on any head).
     sig("xcode-pin-missing", MACHINE,
-        r"\[cmux-ci machine: xcode-pin-missing\]|^Pinned Xcode developer dir (?:does not exist|has no usable macOS SDK): "
+        r"\[cmdr-ci machine: xcode-pin-missing\]|^Pinned Xcode developer dir (?:does not exist|has no usable macOS SDK): "
         r"|^This macOS \d+ runner has no Xcode \S+, the version scripts/ci/xcode-pins\.txt pins",
         "the runner does not have the Xcode this job pins (install it: scripts/ci/xcode_pin_audit.py)"),
     # `Download compiled (app-host) test product`: GitHub's artifact storage did not deliver the
@@ -285,7 +285,7 @@ SWIFT_ISSUE = re.compile(
     r'^✘ Test (?P<test>"(?:[^"\\]|\\.)*"|\S+) recorded an issue (?:.*? )?at '
     r"(?P<path>[\w+.\-/]+\.swift):(?P<line>\d+):\d+: (?P<message>.*)$")
 SWIFT_FAILED = re.compile(r'^✘ Test (?P<test>"(?:[^"\\]|\\.)*"|\S+) (?:with \d+ test cases? )?failed after ')
-# XCTest: `<path>/<File>.swift:<line>: error: -[cmuxTests.Suite testName] : XCTAssert... failed: ...`.
+# XCTest: `<path>/<File>.swift:<line>: error: -[cmdrTests.Suite testName] : XCTAssert... failed: ...`.
 XCTEST_ISSUE = re.compile(
     r"^(?P<path>\S+\.swift):(?P<line>\d+): error: -\[(?:\w+\.)?(?P<suite>\w+) (?P<test>\w+)\] : (?P<message>.*)$")
 XCTEST_FAILED = re.compile(r"^Test Case '-\[(?:\w+\.)?(?P<suite>\w+) (?P<test>\w+)\]' failed \(")
@@ -304,8 +304,8 @@ NOISE = re.compile(
     r"^error: (?:Error Domain=|<dictionary|UpdateFailed|read-only cache client|failed to update cache)"
     r"|Error Domain=(?:RBSServiceErrorDomain|NSCocoaErrorDomain) Code=")
 HEX = re.compile(r"0x[0-9a-fA-F]+")
-# Where a CI checkout's paths start (/tmp/cmux-ci/src/Sources/X.swift is Sources/X.swift).
-REPO_ROOTS = re.compile(r"(?:^|/)((?:Sources|cmuxTests|cmuxUITests|Packages|CLI|TunnelExtension|ios|web|scripts|tests)/.+)$")
+# Where a CI checkout's paths start (/tmp/cmdr-ci/src/Sources/X.swift is Sources/X.swift).
+REPO_ROOTS = re.compile(r"(?:^|/)((?:Sources|cmdrTests|cmdrUITests|Packages|CLI|TunnelExtension|ios|web|scripts|tests)/.+)$")
 MAX_FAILURES_PER_JOB = 8
 MAX_RENDERED_FAILURES = 10
 MAX_FAILURE_MESSAGE_CHARS = 160
@@ -535,7 +535,7 @@ def run_pull(gh: GitHub, run: Mapping, pr: int | None = ...) -> tuple[int | None
 
 
 # Paths whose change means the macOS jobs should have run (detect_ci_change_areas.py routes more).
-APP_PATHS = ("Sources/", "cmuxTests/", "cmuxUITests/", "CLI/", "Packages/", "TunnelExtension/", "cmux.xcodeproj/")
+APP_PATHS = ("Sources/", "cmdrTests/", "cmdrUITests/", "CLI/", "Packages/", "TunnelExtension/", "cmdr.xcodeproj/")
 MAX_FILE_PAGES = 10
 
 
@@ -565,7 +565,7 @@ def touches_app(files: Iterable[str]) -> bool:
 
 # main_full_suite.py keeps one open issue while main's full suite is red, and
 # writes the concrete failures of each red run it reports into it as data.
-MAIN_FAILURES_PREFIX = "<!-- cmux-main-failures "
+MAIN_FAILURES_PREFIX = "<!-- cmdr-main-failures "
 MAIN_FAILURES_RE = re.compile(re.escape(MAIN_FAILURES_PREFIX) + r"(\{.*?\}) -->")
 
 
@@ -646,7 +646,7 @@ def main_red(gh: GitHub) -> dict:
 # otherwise plant failures to excuse another PR's. Concurrent runs may drop each other's update; the
 # record is evidence, not a ledger.
 SEEN_ISSUE = 17286
-SEEN_PREFIX = "<!-- cmux-pr-failures-seen "
+SEEN_PREFIX = "<!-- cmdr-pr-failures-seen "
 SEEN_RE = re.compile(re.escape(SEEN_PREFIX) + r"(\{.*?\}) -->", re.DOTALL)
 SEEN_DAYS = 14
 MAX_SEEN_PRS = 5
@@ -772,7 +772,7 @@ def seen_body(body: str, record: Mapping[str, Mapping[str, str]]) -> str:
 
 # The head and state the comment speaks for, so a push can mark it stale.
 # Older comments name their head only in the text (LEGACY_HEAD).
-HEAD_RE = re.compile(r"<!-- cmux-ci-failure-attribution head=([0-9a-f]+) state=([\w-]+) -->")
+HEAD_RE = re.compile(r"<!-- cmdr-ci-failure-attribution head=([0-9a-f]+) state=([\w-]+) -->")
 LEGACY_HEAD = re.compile(r"CI (?:passes|failed|stopped) on `([0-9a-f]{7,40})`")
 VERDICT_PREFIX = "**"
 MACOS_SKIPPED = "macOS jobs did not run: compile and app tests were skipped"
@@ -780,7 +780,7 @@ MAX_VERDICT_ITEMS = 3
 
 
 def head_marker(sha: str, state: str) -> str:
-    return f"<!-- cmux-ci-failure-attribution head={sha} state={state} -->"
+    return f"<!-- cmdr-ci-failure-attribution head={sha} state={state} -->"
 
 
 def comment_head(body: str) -> tuple[str, str]:

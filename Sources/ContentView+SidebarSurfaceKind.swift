@@ -1,7 +1,7 @@
-import CmuxExtensionKit
+import CmdrExtensionKit
 
 extension VerticalTabsSidebar {
-    func cmuxSidebarSurfaceKind(for panelType: PanelType) -> CmuxSidebarSurfaceKind {
+    func cmdrSidebarSurfaceKind(for panelType: PanelType) -> CmdrSidebarSurfaceKind {
         switch panelType {
         case .terminal:
             return .terminal

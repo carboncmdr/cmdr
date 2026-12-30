@@ -12,7 +12,7 @@ of only printing it.
 An mp4 is also converted to a gif, because GitHub renders a gif inline from a
 raw URL and will not render an mp4 from one: a reviewer scrolling a PR sees the
 gif move without clicking, and the mp4 stays linked next to it at full quality.
-`cmux record --gif` output needs no conversion and is uploaded as it is.
+`cmdr record --gif` output needs no conversion and is uploaded as it is.
 
 A gif or screenshot has to stay under 5 MiB, the limit of the proxy GitHub
 renders an inline image through; past it a reader sees a broken image, so the

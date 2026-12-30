@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "group:cmdr.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:ios/cmdr-ios.xcodeproj">
+   </FileRef>
+   <Group
+      location = "container:Packages/Shared"
+      name = "Packages (Shared)">
+      <FileRef
+         location = "group:CmdrAgentChat">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAPIClient">
+      </FileRef>
+      <FileRef
+         location = "group:CMDRAuthCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAuthRuntime">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrClientConfig">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrGhosttyKit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrIrohTransport">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrIrxTransport">
+      </FileRef>
+      <FileRef
+         location = "group:CMDRMobileCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSentryTelemetry">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSimulatorStreamKit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSyncStore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSyntaxHighlighting">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalClient">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalPrediction">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalSizing">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrWorkspacePresence">
+      </FileRef>
+   </Group>
+   <Group
+      location = "container:Packages/iOS"
+      name = "Packages (iOS)">
+      <FileRef
+         location = "container:ios/cmdrPackage">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAgentChatUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileAnalytics">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileBilling">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileBrowser">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileBrowserStream">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileCamera">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileChanges">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileCloud">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileCloudBridge">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileCloudUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileCrashReporting">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileDiagnostics">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobilePairedMac">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileRPC">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileShell">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileShellModel">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileShellUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileSimulatorStream">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileSSH">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileSupport">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileTerminal">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileTerminalKit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileToast">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileTransport">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileTunnel">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileWorkspace">
+      </FileRef>
+   </Group>
+   <Group
+      location = "container:Packages/macOS"
+      name = "Packages (macOS)">
+      <FileRef
+         location = "group:CmdrAgentDeliveryCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAgentJournal">
+      </FileRef>
+      <FileRef
+         location = "group:CMDRAgentLaunch">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAgentSessionStore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrAppKitSupportUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrBrowser">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCanvas">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCanvasUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloud">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudBannerCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudImagePaste">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudMachines">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudResizeCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudTui">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCloudTunnelCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCommandPalette">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrComputerUse">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrControlSocket">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrCore">
+      </FileRef>
+      <FileRef
+         location = "group:CMDRDebugLog">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrDiffComments">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrExtensionKit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrFeedback">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrFilePreviewCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrFoundation">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrGit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrHive">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrLiveEval">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMemoryPressure">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrMobileHost">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrNotifications">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrPanes">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrPhonePush">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrProductAnalytics">
+      </FileRef>
+      <FileRef
+         location = "group:CMDRProjectModel">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrRemoteDaemon">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrRemoteSession">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrRemoteWorkspace">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSettings">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSettingsUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSidebar">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSidebarGit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSidebarInterpreterService">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSidebarProviderKit">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSimulator">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSudoBroker">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSudoBrokerUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSurfaceCatalogModel">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSwiftRender">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrSwiftRenderUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminal">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalCore">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalImport">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTerminalSharing">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrTestSupport">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrUpdater">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrUpdaterUI">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrWindowing">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrWorkspaces">
+      </FileRef>
+   </Group>
+   <Group
+      location = "container:Examples"
+      name = "Examples">
+      <FileRef
+         location = "group:TabsVisibleSidebar/TabsVisibleSidebar.xcodeproj">
+      </FileRef>
+      <FileRef
+         location = "group:SampleSidebarExtensionApp/SampleSidebarExtensionApp.xcodeproj">
+      </FileRef>
+      <FileRef
+         location = "group:CmdrExtensionSidebarExamples">
+      </FileRef>
+   </Group>
+</Workspace>

@@ -32,18 +32,18 @@ fi
 
 case "$CHANNEL" in
   stable)
-    EXPECTED_NAME="cmux"
-    EXPECTED_BUNDLE_ID="com.cmuxterm.app"
+    EXPECTED_NAME="cmdr"
+    EXPECTED_BUNDLE_ID="com.cmdrterm.app"
     EXPECTED_ICON_NAME="AppIcon"
     ;;
   nightly)
-    EXPECTED_NAME="cmux NIGHTLY"
-    EXPECTED_BUNDLE_ID="com.cmuxterm.app.nightly"
+    EXPECTED_NAME="cmdr NIGHTLY"
+    EXPECTED_BUNDLE_ID="com.cmdrterm.app.nightly"
     EXPECTED_ICON_NAME="AppIcon-Nightly"
     ;;
   rc)
-    EXPECTED_NAME="cmux RC"
-    EXPECTED_BUNDLE_ID="com.cmuxterm.app.rc"
+    EXPECTED_NAME="cmdr RC"
+    EXPECTED_BUNDLE_ID="com.cmdrterm.app.rc"
     EXPECTED_ICON_NAME="AppIcon-RC"
     ;;
   *)

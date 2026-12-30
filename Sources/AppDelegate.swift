@@ -1,53 +1,53 @@
-import CmuxCloud
-import CmuxCloudBannerCore
-import CmuxProductAnalytics
-import CmuxCloudTui
-import CmuxComputerUse
-import CmuxCloudMachines
+import CmdrCloud
+import CmdrCloudBannerCore
+import CmdrProductAnalytics
+import CmdrCloudTui
+import CmdrComputerUse
+import CmdrCloudMachines
 import AppKit
-import CmuxAppKitSupportUI
-import CmuxAuthRuntime
-import CmuxBrowser
-import CmuxCommandPalette
-import CmuxPanes
-import CmuxControlSocket
-import CmuxSurfaceCatalogModel
-import CmuxWindowing
-import CmuxNotifications
-import CmuxTerminalCore
-import CmuxTerminal
-import CmuxSettings
-import CmuxSettingsUI
-import CmuxSudoBroker
-import CmuxSudoBrokerUI
-import CmuxUpdater
-import CmuxWorkspaces
-import CmuxUpdaterUI
+import CmdrAppKitSupportUI
+import CmdrAuthRuntime
+import CmdrBrowser
+import CmdrCommandPalette
+import CmdrPanes
+import CmdrControlSocket
+import CmdrSurfaceCatalogModel
+import CmdrWindowing
+import CmdrNotifications
+import CmdrTerminalCore
+import CmdrTerminal
+import CmdrSettings
+import CmdrSettingsUI
+import CmdrSudoBroker
+import CmdrSudoBrokerUI
+import CmdrUpdater
+import CmdrWorkspaces
+import CmdrUpdaterUI
 import SwiftUI
 import Bonsplit
-import CMUXAgentLaunch
+import CMDRAgentLaunch
 import CoreServices
 import CoreGraphics
 import UserNotifications
-import CMUXMobileCore
+import CMDRMobileCore
 import Sentry
 import WebKit
 import Combine
 import ObjectiveC.runtime
 import Darwin
-import CmuxFoundation
-import CmuxSentryReporting
-import CmuxSidebar
-import CmuxGit
+import CmdrFoundation
+import CmdrSentryReporting
+import CmdrSidebar
+import CmdrGit
 import os
 
 private nonisolated let sudoApprovalLogger = Logger(
-    subsystem: "com.cmuxterm.app",
+    subsystem: "com.cmdrterm.app",
     category: "SudoApproval"
 )
 
-private enum CmuxThemeNotifications {
-    static let reloadConfig = Notification.Name("com.cmuxterm.themes.reload-config")
+private enum CmdrThemeNotifications {
+    static let reloadConfig = Notification.Name("com.cmdrterm.themes.reload-config")
 }
 
 struct WorkspaceGroupNewWorkspaceTarget {
@@ -58,7 +58,7 @@ struct WorkspaceGroupNewWorkspaceTarget {
 
 /// Owns debug-window coordinators at the application composition root.
 @MainActor
-final class CmuxDebugWindowsCoordinator {
+final class CmdrDebugWindowsCoordinator {
     private let aboutTitlebarCoordinator: DebugWindowsCoordinator
 #if DEBUG
     let cloudSidebarDebugSettings = CloudSidebarDebugSettings(defaults: .standard)
@@ -99,7 +99,7 @@ final class CmuxDebugWindowsCoordinator {
 /// Short-lived helper that watches for the next workspace to appear in a
 /// TabManager and joins it to a target group. Used by group `+` context-menu
 /// actions whose underlying executor creates the workspace asynchronously
-/// (cloudVM in particular launches `cmux vm base open` and returns immediately).
+/// (cloudVM in particular launches `cmdr vm base open` and returns immediately).
 /// Subscribes to `tabManager.tabsPublisher` (the legacy Combine bridge fed by
 /// every `tabs` mutation, regardless of whether a NotificationCenter event
 /// fired) so VM workspaces, dropped attaches, or any other slow async path
@@ -214,21 +214,21 @@ final class ConfiguredGroupActionAsyncWorkspaceObserver {
 }
 
 #if DEBUG
-enum CmuxTypingTiming {
+enum CmdrTypingTiming {
     static let isEnabled: Bool = {
         let environment = ProcessInfo.processInfo.environment
-        if environment["CMUX_TYPING_TIMING_LOGS"] == "1" || environment["CMUX_KEY_LATENCY_PROBE"] == "1" {
+        if environment["CMDR_TYPING_TIMING_LOGS"] == "1" || environment["CMDR_KEY_LATENCY_PROBE"] == "1" {
             return true
         }
         let defaults = UserDefaults.standard
-        return defaults.bool(forKey: "cmuxTypingTimingLogs") || defaults.bool(forKey: "cmuxKeyLatencyProbe")
+        return defaults.bool(forKey: "cmdrTypingTimingLogs") || defaults.bool(forKey: "cmdrKeyLatencyProbe")
     }()
     static let isVerboseProbeEnabled: Bool = {
         let environment = ProcessInfo.processInfo.environment
-        if environment["CMUX_KEY_LATENCY_PROBE"] == "1" {
+        if environment["CMDR_KEY_LATENCY_PROBE"] == "1" {
             return true
         }
-        return UserDefaults.standard.bool(forKey: "cmuxKeyLatencyProbe")
+        return UserDefaults.standard.bool(forKey: "cmdrKeyLatencyProbe")
     }()
     private static let delayLogThresholdMs: Double = 6.0
     private static let durationLogThresholdMs: Double = 1.0
@@ -245,12 +245,12 @@ enum CmuxTypingTiming {
         guard event.timestamp > 0 else { return }
         let delayMs = max(0, (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000.0)
         guard shouldLog(delayMs: delayMs, elapsedMs: nil) else { return }
-        cmuxDebugLog("typing.delay probe=\(path) delayMs=\(format(delayMs)) \(eventFields(event))")
+        cmdrDebugLog("typing.delay probe=\(path) delayMs=\(format(delayMs)) \(eventFields(event))")
     }
 
     @inline(__always)
     static func logDuration(path: String, startedAt: TimeInterval?, event: NSEvent? = nil, extra: String? = nil) {
-        CmuxMainThreadTurnProfiler.endMeasure(path, startedAt: startedAt)
+        CmdrMainThreadTurnProfiler.endMeasure(path, startedAt: startedAt)
         guard let startedAt else { return }
         let elapsedMs = max(0, (ProcessInfo.processInfo.systemUptime - startedAt) * 1000.0)
         let delayMs: Double? = {
@@ -268,7 +268,7 @@ enum CmuxTypingTiming {
         if let extra, !extra.isEmpty {
             line += " \(extra)"
         }
-        cmuxDebugLog(line)
+        cmdrDebugLog(line)
     }
 
     @inline(__always)
@@ -302,7 +302,7 @@ enum CmuxTypingTiming {
         if let extra, !extra.isEmpty {
             line += " \(extra)"
         }
-        cmuxDebugLog(line)
+        cmdrDebugLog(line)
     }
 
     @inline(__always)
@@ -330,8 +330,8 @@ enum CmuxTypingTiming {
     }
 }
 
-final class CmuxMainRunLoopStallMonitor {
-    static let shared = CmuxMainRunLoopStallMonitor()
+final class CmdrMainRunLoopStallMonitor {
+    static let shared = CmdrMainRunLoopStallMonitor()
 
     private let thresholdMs: Double = 8.0
     private var observer: CFRunLoopObserver?
@@ -342,7 +342,7 @@ final class CmuxMainRunLoopStallMonitor {
     private init() {}
 
     func installIfNeeded() {
-        guard CmuxTypingTiming.isEnabled else { return }
+        guard CmdrTypingTiming.isEnabled else { return }
         guard !installed else { return }
 
         var context = CFRunLoopObserverContext(
@@ -360,7 +360,7 @@ final class CmuxMainRunLoopStallMonitor {
             CFIndex.max,
             { _, activity, info in
                 guard let info else { return }
-                let monitor = Unmanaged<CmuxMainRunLoopStallMonitor>.fromOpaque(info).takeUnretainedValue()
+                let monitor = Unmanaged<CmdrMainRunLoopStallMonitor>.fromOpaque(info).takeUnretainedValue()
                 monitor.handle(activity: activity)
             },
             &context
@@ -390,7 +390,7 @@ final class CmuxMainRunLoopStallMonitor {
         let currentEvent = NSApp.currentEvent.map {
             "eventType=\($0.type.rawValue) keyCode=\($0.keyCode) mods=\($0.modifierFlags.rawValue)"
         } ?? "event=nil"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "runloop.stall gapMs=\(String(format: "%.2f", elapsedMs)) prev=\(label(for: lastActivity)) " +
             "next=\(label(for: activity)) mode=\(mode) firstResponder=\(firstResponder) \(currentEvent)"
         )
@@ -416,8 +416,8 @@ final class CmuxMainRunLoopStallMonitor {
     }
 }
 
-final class CmuxMainThreadTurnProfiler {
-    static let shared = CmuxMainThreadTurnProfiler()
+final class CmdrMainThreadTurnProfiler {
+    static let shared = CmdrMainThreadTurnProfiler()
 
     private struct BucketStats {
         var count: Int = 0
@@ -436,13 +436,13 @@ final class CmuxMainThreadTurnProfiler {
 
     @inline(__always)
     static func endMeasure(_ bucket: String, startedAt: TimeInterval?) {
-        guard let startedAt, CmuxTypingTiming.isEnabled, Thread.isMainThread else { return }
+        guard let startedAt, CmdrTypingTiming.isEnabled, Thread.isMainThread else { return }
         let elapsedMs = max(0, (ProcessInfo.processInfo.systemUptime - startedAt) * 1000.0)
         shared.record(bucket: bucket, elapsedMs: elapsedMs, count: 1)
     }
 
     func installIfNeeded() {
-        guard CmuxTypingTiming.isEnabled else { return }
+        guard CmdrTypingTiming.isEnabled else { return }
         guard !installed else { return }
 
         var context = CFRunLoopObserverContext(
@@ -460,7 +460,7 @@ final class CmuxMainThreadTurnProfiler {
             CFIndex.max,
             { _, activity, info in
                 guard let info else { return }
-                let profiler = Unmanaged<CmuxMainThreadTurnProfiler>.fromOpaque(info).takeUnretainedValue()
+                let profiler = Unmanaged<CmdrMainThreadTurnProfiler>.fromOpaque(info).takeUnretainedValue()
                 profiler.handle(activity: activity)
             },
             &context
@@ -530,7 +530,7 @@ final class CmuxMainThreadTurnProfiler {
             }
             .joined(separator: " ")
 
-        cmuxDebugLog(
+        cmdrDebugLog(
             "main.turn.work turnMs=\(String(format: "%.2f", turnMs)) trackedMs=\(String(format: "%.2f", trackedMs)) totalCount=\(totalCount) " +
             "next=\(label(for: nextActivity)) mode=\(mode) firstResponder=\(firstResponder) \(eventSummary) " +
             "\(bucketSummary)"
@@ -558,15 +558,15 @@ final class CmuxMainThreadTurnProfiler {
 }
 #endif
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuItemValidation, NSMenuDelegate, CmuxConfigStoreReloadEnvironment {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuItemValidation, NSMenuDelegate, CmdrConfigStoreReloadEnvironment {
     nonisolated(unsafe) static var shared: AppDelegate?
     let cloudBannerDismissalStore: CloudBannerDismissalStore
-    /// Stateless control-socket syscall layer (CmuxControlSocket); composition-root owned.
+    /// Stateless control-socket syscall layer (CmdrControlSocket); composition-root owned.
     nonisolated let socketTransport = SocketTransport()
-    nonisolated let processSnapshotService = CmuxTopProcessSnapshot.makeProcessSnapshotService()
-    /// Owns the About Titlebar Debug subsystem (CmuxAppKitSupportUI); composition-root
+    nonisolated let processSnapshotService = CmdrTopProcessSnapshot.makeProcessSnapshotService()
+    /// Owns the About Titlebar Debug subsystem (CmdrAppKitSupportUI); composition-root
     /// owned and created lazily so the window-decoration seam can point back at `self`.
-    lazy var debugWindowsCoordinator = CmuxDebugWindowsCoordinator(decorator: self)
+    lazy var debugWindowsCoordinator = CmdrDebugWindowsCoordinator(decorator: self)
     /// About Titlebar Debug options store, applied by the About/Acknowledgments windows.
     var aboutTitlebarDebugStore: AboutTitlebarDebugStore { debugWindowsCoordinator.aboutTitlebarStore }
     /// Coordinates remote tmux (`ssh … tmux -CC`) mirroring; composition-root owned.
@@ -603,10 +603,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private let systemAppearanceObserver = SystemAppearanceObserver()
     /// Resolves `app.accentColor` once per change. Window roots, the sidebar
     /// snapshot and AppKit chrome read ``accentColor`` from here.
-    let accentColorObserver = CmuxAccentColorObserver()
-    /// The resolved cmux accent for chrome drawing.
-    var accentColor: CmuxAccentColor { accentColorObserver.current }
-    private static let reloadConfigurationMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.cmux.reloadConfiguration")
+    let accentColorObserver = CmdrAccentColorObserver()
+    /// The resolved cmdr accent for chrome drawing.
+    var accentColor: CmdrAccentColor { accentColorObserver.current }
+    private static let reloadConfigurationMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.cmdr.reloadConfiguration")
     private static let cachedIsRunningUnderXCTest = MacSentryStartupPolicy.isRunningUnderXCTest(
         environment: ProcessInfo.processInfo.environment
     )
@@ -618,7 +618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// export attached). Created after `SentrySDK.start`; delivery no-ops when
     /// the SDK is off.
     private var transportSentryReporter: TransportSentryReporter?
-    private let cmuxThemePreviewReloadScheduler = MainActorDeferredActionScheduler()
+    private let cmdrThemePreviewReloadScheduler = MainActorDeferredActionScheduler()
     private let sudoApprovalCoordinator: SudoApprovalCoordinator?
 
     @MainActor
@@ -629,7 +629,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let sidebarSelectionState: SidebarSelectionState
         var fileExplorerState: FileExplorerState?
         let keyboardFocusCoordinator: MainWindowFocusController
-        var cmuxConfigStore: CmuxConfigStore?
+        var cmdrConfigStore: CmdrConfigStore?
         var closeObserver: WindowCloseObserver?
         weak var window: NSWindow?
         /// Per-window Dock owned by this context and torn down with it.
@@ -653,7 +653,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             sidebarState: SidebarState,
             sidebarSelectionState: SidebarSelectionState,
             fileExplorerState: FileExplorerState?,
-            cmuxConfigStore: CmuxConfigStore?,
+            cmdrConfigStore: CmdrConfigStore?,
             window: NSWindow?,
             workspaceTerminalFontSizeArbiter:
                 WorkspaceTerminalFontSizeArbiter
@@ -663,7 +663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self.sidebarState = sidebarState
             self.sidebarSelectionState = sidebarSelectionState
             self.fileExplorerState = fileExplorerState
-            self.cmuxConfigStore = cmuxConfigStore
+            self.cmdrConfigStore = cmdrConfigStore
             self.window = window
             self.workspaceTerminalFontSizeArbiter =
                 workspaceTerminalFontSizeArbiter
@@ -682,9 +682,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let window: NSWindow?
     }
 
-    /// Lifted to ``CmuxWindowing/SessionDisplayGeometry``; aliased so existing
+    /// Lifted to ``CmdrWindowing/SessionDisplayGeometry``; aliased so existing
     /// `AppDelegate.SessionDisplayGeometry` references stay source-identical.
-    typealias SessionDisplayGeometry = CmuxWindowing.SessionDisplayGeometry
+    typealias SessionDisplayGeometry = CmdrWindowing.SessionDisplayGeometry
 
     struct PersistedWindowGeometry: Codable, Sendable {
         let version: Int
@@ -707,12 +707,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     weak var notificationStore: TerminalNotificationStore?
     weak var sidebarState: SidebarState?
 #if DEBUG
-    private(set) var pullRequestProbeService = PullRequestProbeService(debugLog: { cmuxDebugLog($0) })
+    private(set) var pullRequestProbeService = PullRequestProbeService(debugLog: { cmdrDebugLog($0) })
 #else
     private(set) var pullRequestProbeService = PullRequestProbeService()
 #endif
 
-    /// Notification jump/open navigation, extracted into `CmuxNotifications`. `AppDelegate` is the
+    /// Notification jump/open navigation, extracted into `CmdrNotifications`. `AppDelegate` is the
     /// composition root: it conforms to every seam (see `AppDelegate+NotificationNavSeams.swift`)
     /// and injects itself. Built lazily because the seams read late-bound state (`notificationStore`,
     /// `mainWindowContexts`) that is `nil` until startup wiring completes; the seam contracts already
@@ -748,7 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         )
     /// OS notification delivery/response coordination, extracted into
-    /// `CmuxNotifications`. The app target injects the concrete
+    /// `CmdrNotifications`. The app target injects the concrete
     /// `UNUserNotificationCenter`, terminal identifiers from
     /// `TerminalNotificationStore`, localized action titles, and the weak-owner
     /// Feed/app activation seam.
@@ -843,9 +843,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private(set) var auth: MacAuthComposition?
     /// Explicit Cloud machine pins and stable fleet order, built by the composition root.
     private(set) var cloudMachinePinStore: CloudMachinePinStore?
-    /// "Introducing cmux cloud", shown once from the first main window.
+    /// "Introducing cmdr cloud", shown once from the first main window.
     private(set) lazy var cloudWelcomeWindowController = CloudWelcomeWindowController()
-    private(set) lazy var cloudActivationCoordinator = CloudActivationCoordinator(prepare: { try await CmuxTuiSurfaceProviderRegistry.shared.prepareForActivation() }, cleanup: { await CmuxTuiSurfaceProviderRegistry.shared.cancelActivationPreparation() }, analytics: .app)
+    private(set) lazy var cloudActivationCoordinator = CloudActivationCoordinator(prepare: { try await CmdrTuiSurfaceProviderRegistry.shared.prepareForActivation() }, cleanup: { await CmdrTuiSurfaceProviderRegistry.shared.cancelActivationPreparation() }, analytics: .app)
     var cloudWorkspaceCoordinator: CloudWorkspaceCoordinator?
     var cloudWorkspaceOperationController: CloudWorkspaceOperationController?
     var newMachineSheetPresenter: (any NewMachineSheetPresenting)?
@@ -880,12 +880,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// discovery has restarted (see `applyManagedCloudPolicy`).
     var managedCloudPolicyTask: Task<Void, Never>?
     private var reloadConfigurationMenuItemRefreshScheduled = false
-    /// Orchestrates per-window cmux config-store reloads + window-title refresh.
+    /// Orchestrates per-window cmdr config-store reloads + window-title refresh.
     /// Holds `self` weakly through the environment seam to avoid a retain cycle.
-    private lazy var configStoreReloadCoordinator: CmuxConfigStoreReloadCoordinator = {
-        CmuxConfigStoreReloadCoordinator(environment: self) { source, storeCount in
+    private lazy var configStoreReloadCoordinator: CmdrConfigStoreReloadCoordinator = {
+        CmdrConfigStoreReloadCoordinator(environment: self) { source, storeCount in
 #if DEBUG
-            cmuxDebugLog("cmuxConfig.reload source=\(source) stores=\(storeCount)")
+            cmdrDebugLog("cmdrConfig.reload source=\(source) stores=\(storeCount)")
 #endif
         }
     }()
@@ -908,7 +908,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self?.isMainTerminalWindow(window) ?? false
         }
     )
-    private var cmuxConfigDiagnosticMessages: [String: [String]] = [:]
+    private var cmdrConfigDiagnosticMessages: [String: [String]] = [:]
     private var splitButtonTooltipRefreshScheduled = false
     private var didScheduleGhosttyCrashBreadcrumbCheck = false
     private var ghosttyCrashBreadcrumbTask: Task<Void, Never>?
@@ -935,12 +935,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var ghosttyGotoSplitNextShortcut: StoredShortcut?
     private var browserAddressBarFocusedPanelId: UUID?
     /// Owns the browser omnibar selection-repeat state machine, extracted into
-    /// `CmuxBrowser`. The app delegate is the composition root: it injects
+    /// `CmdrBrowser`. The app delegate is the composition root: it injects
     /// the `NotificationCenter` selection-move sink and the debug-trace sink.
     private lazy var browserOmnibarSelectionRepeat: BrowserOmnibarSelectionRepeatCoordinator = {
         let debugLog: BrowserOmnibarSelectionRepeatCoordinator.DebugLog?
 #if DEBUG
-        debugLog = { line in cmuxDebugLog(line) }
+        debugLog = { line in cmdrDebugLog(line) }
 #else
         debugLog = nil
 #endif
@@ -997,7 +997,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         let catalog = settingsRuntime?.catalog ?? SettingCatalog()
         let configStore = settingsRuntime?.jsonStore
-            ?? JSONConfigStore(fileURL: CmuxConfigLocation().userConfigFile)
+            ?? JSONConfigStore(fileURL: CmdrConfigLocation().userConfigFile)
         return ComputerUseUXCoordinator(
             liveAgentIndex: SharedLiveAgentIndex.shared,
             stateRepository: ComputerUseStateRepository(
@@ -1015,7 +1015,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             runtimeService: computerUseRuntimeService,
             userDefaults: .standard,
             workspaceTitle: { [weak self] in self?.tabTitle(for: $0) },
-            featureEnabled: { CmuxFeatureFlags.shared.isComputerUseUXEnabled },
+            featureEnabled: { CmdrFeatureFlags.shared.isComputerUseUXEnabled },
             ownsSurface: { [weak self] surfaceID, workspaceID in
                 self?.ownsLocalComputerUseSurface(surfaceID, workspaceID: workspaceID) == true
             }
@@ -1036,7 +1036,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallWindowKeyEquivalentSwizzle: Void = {
         let targetClass: AnyClass = NSWindow.self
         let originalSelector = #selector(NSWindow.performKeyEquivalent(with:))
-        let swizzledSelector = #selector(NSWindow.cmux_performKeyEquivalent(with:))
+        let swizzledSelector = #selector(NSWindow.cmdr_performKeyEquivalent(with:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1046,7 +1046,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallWindowFirstResponderSwizzle: Void = {
         let targetClass: AnyClass = NSWindow.self
         let originalSelector = #selector(NSWindow.makeFirstResponder(_:))
-        let swizzledSelector = #selector(NSWindow.cmux_makeFirstResponder(_:))
+        let swizzledSelector = #selector(NSWindow.cmdr_makeFirstResponder(_:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1056,7 +1056,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallWindowSendEventSwizzle: Void = {
         let targetClass: AnyClass = NSWindow.self
         let originalSelector = #selector(NSWindow.sendEvent(_:))
-        let swizzledSelector = #selector(NSWindow.cmux_sendEvent(_:))
+        let swizzledSelector = #selector(NSWindow.cmdr_sendEvent(_:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1066,7 +1066,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallApplicationSendEventSwizzle: Void = {
         let targetClass: AnyClass = NSApplication.self
         let originalSelector = #selector(NSApplication.sendEvent(_:))
-        let swizzledSelector = #selector(NSApplication.cmux_applicationSendEvent(_:))
+        let swizzledSelector = #selector(NSApplication.cmdr_applicationSendEvent(_:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1076,7 +1076,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallApplicationSendActionSwizzle: Void = {
         let targetClass: AnyClass = NSApplication.self
         let originalSelector = #selector(NSApplication.sendAction(_:to:from:))
-        let swizzledSelector = #selector(NSApplication.cmux_sendAction(_:to:from:))
+        let swizzledSelector = #selector(NSApplication.cmdr_sendAction(_:to:from:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1086,7 +1086,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let didInstallApplicationAccessibilitySwizzle: Void = {
         let targetClass: AnyClass = NSApplication.self
         let originalSelector = #selector(NSApplication.accessibilityAttributeValue(_:))
-        let swizzledSelector = #selector(NSApplication.cmux_accessibilityAttributeValue(_:))
+        let swizzledSelector = #selector(NSApplication.cmdr_accessibilityAttributeValue(_:))
         guard let originalMethod = class_getInstanceMethod(targetClass, originalSelector),
               let swizzledMethod = class_getInstanceMethod(targetClass, swizzledSelector) else {
             return
@@ -1094,7 +1094,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         method_exchangeImplementations(originalMethod, swizzledMethod)
     }()
 
-    /// Live `cmux diff` viewer subprocesses, keyed by pid, retained until they exit.
+    /// Live `cmdr diff` viewer subprocesses, keyed by pid, retained until they exit.
     /// Declared outside `#if DEBUG` because process retention is production behavior.
     private var diffViewerProcesses: [Int32: Process] = [:]
     /// In-flight agent-aware diff launches, keyed so repeated shortcuts do not fan out large baseline parses.
@@ -1198,7 +1198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// "Don't ask again" warnings offered and returns whether it was ticked.
     var debugCloseMainWindowDontAskAgainHandler: ((CloseWarningKinds) -> Bool)?
     /// Test seam: when set, ``openDiffViewerForFocusedWorkspace(for:)`` invokes this
-    /// instead of spawning the bundled `cmux diff` CLI, so shortcut-dispatch tests can
+    /// instead of spawning the bundled `cmdr diff` CLI, so shortcut-dispatch tests can
     /// assert routing without launching a subprocess.
     var debugOpenDiffViewerHandler: (() -> Void)?
     // Keep debug-only windows alive when tests intentionally inject key mismatches.
@@ -1206,8 +1206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func childExitKeyboardProbePath() -> String? {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_CHILD_EXIT_KEYBOARD_SETUP"] == "1",
-              let path = env["CMUX_UI_TEST_CHILD_EXIT_KEYBOARD_PATH"],
+        guard env["CMDR_UI_TEST_CHILD_EXIT_KEYBOARD_SETUP"] == "1",
+              let path = env["CMDR_UI_TEST_CHILD_EXIT_KEYBOARD_PATH"],
               !path.isEmpty else {
             return nil
         }
@@ -1290,27 +1290,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
     /// Durable navigation links that arrived before startup restore registered
     /// their target workspaces.
-    var pendingStartupNavigationURLRequests: [CmuxNavigationURLRequest] = []
+    var pendingStartupNavigationURLRequests: [CmdrNavigationURLRequest] = []
     private let sessionPersistenceQueue = DispatchQueue(
-        label: "com.cmuxterm.app.sessionPersistence",
+        label: "com.cmdrterm.app.sessionPersistence",
         qos: .utility
     )
     /// Crash-safe scrollback checkpoints; see `SessionScrollbackCheckpoint.swift`.
     var sessionScrollbackCheckpointCoordinator: SessionScrollbackCheckpointCoordinator?
     let sessionScrollbackCheckpointQueue = DispatchQueue(
-        label: "com.cmuxterm.app.sessionScrollbackCheckpoint",
+        label: "com.cmdrterm.app.sessionScrollbackCheckpoint",
         qos: .utility
     )
     /// Holds back primary snapshot writes from a launch that restored less
     /// than it started from; installed by startup snapshot preparation or the
     /// first save, whichever comes first.
     var sessionSnapshotOverwriteGuard: SessionSnapshotOverwriteGuard?
-    /// Session snapshot persistence (CmuxSession); composition-root owned.
+    /// Session snapshot persistence (CmdrSession); composition-root owned.
     /// `nonisolated` because the autosave write block runs on `sessionPersistenceQueue`.
     nonisolated let sessionSnapshotStore: any SessionSnapshotStoring<AppSessionSnapshot> = SessionSnapshotRepository(
         schemaVersion: SessionSnapshotSchema.currentVersion,
         bundleIdentifier: Bundle.main.bundleIdentifier,
-        decoderUserInfo: [.cmuxTrustedPersistedSessionSnapshot: true]
+        decoderUserInfo: [.cmdrTrustedPersistedSessionSnapshot: true]
     )
     private lazy var sessionSnapshotPersistenceWriter = SessionSnapshotPersistenceWriter(
         store: sessionSnapshotStore,
@@ -1348,19 +1348,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self?.sessionScrollbackCheckpointCoordinator?.tickIfDue()
         }
     )
-    /// Accessibility window-hierarchy cache (CmuxWindowing); composition-root
+    /// Accessibility window-hierarchy cache (CmdrWindowing); composition-root
     /// owned. The `NSApplication` AX swizzle forwards to it behind
     /// ``AccessibilityWindowCaching``.
     /// `nonisolated(unsafe)`: the existential is non-Sendable, but it is only
     /// touched from the main-actor AX swizzle path (callers hold it on main),
     /// matching the other non-Sendable composition-root members (`shared`).
     nonisolated(unsafe) let accessibilityWindowCache: any AccessibilityWindowCaching = AccessibilityWindowCache()
-    /// First-responder bypass guard (CmuxBrowserPanel); composition-root owned.
+    /// First-responder bypass guard (CmdrBrowserPanel); composition-root owned.
     /// The `NSWindow.makeFirstResponder` swizzle reads `isActive` and
     /// `BrowserPanel` wraps responder-churning devtools work in `withBypass(_:)`.
     nonisolated let browserFirstResponderBypass = BrowserFirstResponderBypass()
     private nonisolated static let launchServicesRegistrationQueue = DispatchQueue(
-        label: "com.cmuxterm.app.launchServicesRegistration",
+        label: "com.cmdrterm.app.launchServicesRegistration",
         qos: .utility
     )
     private nonisolated static func enqueueLaunchServicesRegistrationWork(_ work: @escaping @Sendable () -> Void) {
@@ -1377,13 +1377,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
     var closeMainWindowContainingTabIdObserverForTesting: ((UUID, Bool) -> Void)?
     /// Test seam: reports each main-window should-close request and whether the
-    /// user already confirmed that close through a cmux dialog.
+    /// user already confirmed that close through a cmdr dialog.
     var mainWindowShouldCloseObserverForTesting: ((NSWindow, Bool) -> Void)?
 #endif
-    /// Main windows whose close the user already accepted in a cmux dialog
+    /// Main windows whose close the user already accepted in a cmdr dialog
     /// ("Close window?", "Close workspace?", ...). While a window is in this set,
     /// the should-close path treats the close as confirmed, so closing the last
-    /// window does not stack a second "Quit cmux?" dialog on the first.
+    /// window does not stack a second "Quit cmdr?" dialog on the first.
     private var preconfirmedMainWindowCloses: Set<ObjectIdentifier> = []
     // Avoid showing the quit warning twice after confirmation.
     private var isQuitWarningConfirmed = false
@@ -1402,8 +1402,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var activeQuitConfirmationAlertPresenter: QuitConfirmationAlertPresenter?
     private var activeQuitConfirmationOwnsTerminateRequest = false
     private var didInstallLifecycleSnapshotObservers = false
-    static let screenChangeReconcileNotification = Notification.Name("com.cmuxterm.app.screenChangeReconcile")
-    static let displayReconfigurationNotification = Notification.Name("com.cmuxterm.app.displayReconfiguration")
+    static let screenChangeReconcileNotification = Notification.Name("com.cmdrterm.app.screenChangeReconcile")
+    static let displayReconfigurationNotification = Notification.Name("com.cmdrterm.app.displayReconfiguration")
     static let screenChangeReconcileRetryLimit = 3
     var windowConfigFrames: [UUID: SessionConfigFrameRing] = [:]
     var lastAppliedConfigurationSignature: String?
@@ -1488,7 +1488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                in: .userDomainMask
            ).first,
            let runnerExecutableURL = Bundle.main.resourceURL?
-               .appendingPathComponent("bin/cmux", isDirectory: false),
+               .appendingPathComponent("bin/cmdr", isDirectory: false),
            fileManager.isExecutableFile(atPath: runnerExecutableURL.path) {
             let broker = SudoBroker(
                 paths: SudoBrokerPaths(
@@ -1510,7 +1510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             in: .userDomainMask
         ).first?
             .appendingPathComponent("Logs", isDirectory: true)
-            .appendingPathComponent("cmux", isDirectory: true)
+            .appendingPathComponent("cmdr", isDirectory: true)
             .appendingPathComponent("hangs", isDirectory: true)
         let captureStore = hangDirectory.map {
             MainThreadHangCaptureStore(
@@ -1600,7 +1600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         #if DEBUG
         AuthDebugLog().log("auth.openURLs.received count=\(urls.count) summaries=\(urls.map(Self.authURLDebugSummary).joined(separator: "|"))")
         #endif
-        if handleCmuxExternalURLs(from: urls) {
+        if handleCmdrExternalURLs(from: urls) {
             #if DEBUG
             AuthDebugLog().log("auth.openURLs.handledByExternalRoutes count=\(urls.count)")
             #endif
@@ -1608,7 +1608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         // Before the auth graph is configured, fall back to a default router
-        // (built-in cmux schemes) so dropped callbacks are still detected.
+        // (built-in cmdr schemes) so dropped callbacks are still detected.
         let callbackRouter = auth?.callbackRouter ?? AuthCallbackRouter()
         let authCallbacks = urls.filter(callbackRouter.isAuthCallbackURL)
         #if DEBUG
@@ -1670,7 +1670,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // notification, so nothing else would bring it up (#10866).
         BrowserAvailabilityMonitor.shared.activate()
         // Composition root for surfaces: this Mac's panes and every cloud machine's
-        // cmux-tui session feed one catalog, and the sidebar, drag/drop, socket and CLI all
+        // cmdr-tui session feed one catalog, and the sidebar, drag/drop, socket and CLI all
         // open through `SurfaceCatalog.project`.
         // Inject the live workspace registry into the catalog-owned rename service before
         // any restore or provider callbacks can reconcile a cloud binding.
@@ -1696,7 +1696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         SurfaceCatalog.shared.focusProjection = { projection in
             SurfacePaneFactory.focus(panelID: projection.panelID, in: projection.workspaceID)
         }
-        CmuxTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
+        CmdrTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
         let env = ProcessInfo.processInfo.environment
         let telemetryEnabled = TelemetrySettings.enabledForCurrentLaunch
         let sentryStartupPolicy = MacSentryStartupPolicy(
@@ -1768,7 +1768,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(handleThemesReloadNotification(_:)),
-            name: CmuxThemeNotifications.reloadConfig,
+            name: CmdrThemeNotifications.reloadConfig,
             object: nil,
             suspensionBehavior: .deliverImmediately
         )
@@ -1815,8 +1815,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
         uiTestDiagnosticsWriter.write(stage: "didFinishLaunching")
-        CmuxMainRunLoopStallMonitor.shared.installIfNeeded()
-        CmuxMainThreadTurnProfiler.shared.installIfNeeded()
+        CmdrMainRunLoopStallMonitor.shared.installIfNeeded()
+        CmdrMainThreadTurnProfiler.shared.installIfNeeded()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             self?.uiTestDiagnosticsWriter.write(stage: "after1s")
         }
@@ -1856,7 +1856,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 // so those fields cannot be scrubbed. Disabling transactions
                 // removes that un-scrubbable egress path while keeping crash,
                 // error, and app-hang reporting (which are independent of the
-                // trace sample rate). cmux does not consume these performance
+                // trace sample rate). cmdr does not consume these performance
                 // traces today.
                 options.tracesSampleRate = 0.0
                 // Keep app-hang tracking enabled, but avoid reporting short main-thread stalls
@@ -1912,10 +1912,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // carries the same anonymous install id, and flags then use their
         // built-in defaults.
         if !isRunningUnderXCTest, !ManagedDevicePolicy().isEnforced(.disableTelemetry) {
-            CmuxFeatureFlags.shared.start()
+            CmdrFeatureFlags.shared.start()
         }
 
-        let forceDuplicateLaunchObserver = env["CMUX_UI_TEST_ENABLE_DUPLICATE_LAUNCH_OBSERVER"] == "1"
+        let forceDuplicateLaunchObserver = env["CMDR_UI_TEST_ENABLE_DUPLICATE_LAUNCH_OBSERVER"] == "1"
 
         // UI tests frequently time out waiting for the main window if we do heavyweight
         // LaunchServices registration / single-instance enforcement synchronously at startup.
@@ -1981,12 +1981,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         StartupBreadcrumbLog.append("appDelegate.didFinish.complete")
 #if DEBUG
         UpdateTestSupport(model: updateController.model, log: updateLog).applyIfNeeded()
-        if env["CMUX_UI_TEST_MODE"] == "1" {
-            let trigger = env["CMUX_UI_TEST_TRIGGER_UPDATE_CHECK"] ?? "<nil>"
-            let feed = env["CMUX_UI_TEST_FEED_URL"] ?? "<nil>"
+        if env["CMDR_UI_TEST_MODE"] == "1" {
+            let trigger = env["CMDR_UI_TEST_TRIGGER_UPDATE_CHECK"] ?? "<nil>"
+            let feed = env["CMDR_UI_TEST_FEED_URL"] ?? "<nil>"
             updateLog.append("ui test env: trigger=\(trigger) feed=\(feed)")
         }
-        if env["CMUX_UI_TEST_TRIGGER_UPDATE_CHECK"] == "1" {
+        if env["CMDR_UI_TEST_TRIGGER_UPDATE_CHECK"] == "1" {
             updateLog.append("ui test trigger update check detected")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self else { return }
@@ -2002,19 +2002,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // In UI tests, `WindowGroup` occasionally fails to materialize a window quickly on the VM.
         // If there are no windows shortly after launch, force-create one so XCUITest can proceed.
         if isRunningUnderXCTest {
-            if let rawVariant = env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_VARIANT"] {
+            if let rawVariant = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_VARIANT"] {
                 UserDefaults.standard.set(
                     BrowserImportHintSettings.variant(for: rawVariant).rawValue,
                     forKey: BrowserImportHintSettings.variantKey
                 )
             }
-            if let rawShow = env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_SHOW"] {
+            if let rawShow = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_SHOW"] {
                 UserDefaults.standard.set(
                     rawShow == "1",
                     forKey: BrowserImportHintSettings.showOnBlankTabsKey
                 )
             }
-            if let rawDismissed = env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_DISMISSED"] {
+            if let rawDismissed = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_DISMISSED"] {
                 UserDefaults.standard.set(
                     rawDismissed == "1",
                     forKey: BrowserImportHintSettings.dismissedKey
@@ -2023,7 +2023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self else { return }
                 // The SwiftUI WindowGroup's hidden bootstrap window may still
-                // be present while the registered cmux.main window is being
+                // be present while the registered cmdr.main window is being
                 // created. Never treat that transient window as the UI-test
                 // target: doing so can move/close the bootstrap window and
                 // leave the real terminal window absent.
@@ -2039,13 +2039,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
                 self.uiTestDiagnosticsWriter.write(stage: "afterForceWindow")
             }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_OPEN_BLANK_BROWSER"] == "1" {
+            if env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_OPEN_BLANK_BROWSER"] == "1" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
                     guard let self else { return }
                     _ = self.openBrowserAndFocusAddressBar(insertAtEnd: true)
                 }
             }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_OPEN_SETTINGS"] == "1" {
+            if env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_OPEN_SETTINGS"] == "1" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
                     self?.openPreferencesWindow(
                         debugSource: "uiTest.browserImportHint",
@@ -2053,7 +2053,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     )
                 }
             }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_AUTO_OPEN"] == "1" {
+            if env["CMDR_UI_TEST_BROWSER_IMPORT_AUTO_OPEN"] == "1" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     self.browserDataImportCoordinator?.presentImportDialog()
                 }
@@ -2093,12 +2093,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func moveUITestWindowToTargetDisplayIfNeeded(attempt: Int = 0) {
         let env = ProcessInfo.processInfo.environment
-        guard let rawDisplayID = env["CMUX_UI_TEST_TARGET_DISPLAY_ID"],
+        guard let rawDisplayID = env["CMDR_UI_TEST_TARGET_DISPLAY_ID"],
               let targetDisplayID = UInt32(rawDisplayID) else {
             return
         }
 
-        guard let screen = NSScreen.screens.first(where: { $0.cmuxDisplayID == targetDisplayID }) else {
+        guard let screen = NSScreen.screens.first(where: { $0.cmdrDisplayID == targetDisplayID }) else {
             if attempt < 20 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                     self?.moveUITestWindowToTargetDisplayIfNeeded(attempt: attempt + 1)
@@ -2131,7 +2131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         window.setFrame(frame, display: true, animate: false)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        if window.screen?.cmuxDisplayID != targetDisplayID, attempt < 20 {
+        if window.screen?.cmdrDisplayID != targetDisplayID, attempt < 20 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 self?.moveUITestWindowToTargetDisplayIfNeeded(attempt: attempt + 1)
             }
@@ -2374,10 +2374,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
         alert.informativeText = String(
             localized: "dialog.simulatorCameraCleanupFailed.message",
-            defaultValue: "cmux stayed open because it could not restore a Simulator app’s camera state. Quit again to retry cleanup."
+            defaultValue: "cmdr stayed open because it could not restore a Simulator app’s camera state. Quit again to retry cleanup."
         )
         alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK"))
-        _ = alert.runCmuxModal()
+        _ = alert.runCmdrModal()
     }
 
     private func clearMarkedRemoteTmuxKills() {
@@ -2574,8 +2574,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         CloudVMActionLauncher.shared.terminateAll()
         // No Cloud session survives the app, so neither does the tunnel.
         cloudTunnelCoordinator?.appWillTerminate()
-        CmuxTuiSurfaceProviderRegistry.shared.terminateWireGuardHubForAppQuit()
-        CmuxSSHURLProcessLauncher.shared.terminateAll()
+        CmdrTuiSurfaceProviderRegistry.shared.terminateWireGuardHubForAppQuit()
+        CmdrSSHURLProcessLauncher.shared.terminateAll()
         caffeineController.setEnabled(false)
         TerminalController.shared.stopAutomationEngine()
         TerminalController.shared.stop(cleanupDiscoveryState: true)
@@ -2630,7 +2630,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         newMachineSheetPresenter: any NewMachineSheetPresenting,
         automationEngine: AutomationEngine,
         browserDataImportCoordinator: BrowserDataImportCoordinator,
-        computerUseRuntimeService: ComputerUseRuntimeService,
+        computerUseRuntimeService: ComputerUseRuntimeService
     ) {
         captureSessionLaunchStateIfNeeded()
         self.tabManager = tabManager
@@ -2664,7 +2664,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         self.cloudOperations = cloudOperations
         let cloudTunnel = makeCloudTunnelCoordinator()
         cloudTunnelCoordinator = cloudTunnel
-        CmuxTuiSurfaceProviderRegistry.shared.portAccess.coordinator = cloudTunnel
+        CmdrTuiSurfaceProviderRegistry.shared.portAccess.coordinator = cloudTunnel
         let cloudReads = VMClient.bootstrap(
             auth: auth.coordinator,
             checkpointRenames: SurfaceCatalog.shared.cloudRenameCoordinator,
@@ -2718,7 +2718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         setupPortalStatsUITestDiagnosticsIfNeeded()
 
         let env = ProcessInfo.processInfo.environment
-        if isRunningUnderXCTest(env) || env["CMUX_UI_TEST_MODE"] == "1" {
+        if isRunningUnderXCTest(env) || env["CMDR_UI_TEST_MODE"] == "1" {
             uiTestSocketSanityCoordinator.scheduleIfNeeded(environment: env)
             // Read `shared` here, on the main actor; the script runs its
             // commands off it through the nonisolated line handler.
@@ -2728,8 +2728,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
         // Best-effort one-time migration: a value previously stored in the
-        // legacy ~/.config/cmux/dev-window-display file moves into the shared
-        // cmux.json (app.devWindowDisplay) so an existing dev-display default
+        // legacy ~/.config/cmdr/dev-window-display file moves into the shared
+        // cmdr.json (app.devWindowDisplay) so an existing dev-display default
         // keeps working. No-op when already set or the legacy file is absent.
         Task { await DevWindowDisplayDefault.migrateLegacyFileIfNeeded(runtime: settingsRuntime) }
 #endif
@@ -2758,7 +2758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 "startup failed: \(String(describing: error), privacy: .private)"
             )
 #if DEBUG
-            cmuxDebugLog("sudo.approval.start failed error=\(String(describing: error))")
+            cmdrDebugLog("sudo.approval.start failed error=\(String(describing: error))")
 #endif
         }
     }
@@ -2778,7 +2778,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 surfaceId: nil,
                 title: String(
                     localized: "crashBreadcrumb.title",
-                    defaultValue: "cmux crashed during your last session"
+                    defaultValue: "cmdr crashed during your last session"
                 ),
                 subtitle: String(
                     localized: "crashBreadcrumb.subtitle",
@@ -2799,57 +2799,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !didSetupTerminalCmdClickUITest else { return }
 
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_SETUP"] == "1" else {
-            cmuxDebugLog("cmdclick.ui.setup skip reason=env_missing tag=\(env["CMUX_TAG"] ?? "nil")")
+        guard env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SETUP"] == "1" else {
+            cmdrDebugLog("cmdclick.ui.setup skip reason=env_missing tag=\(env["CMDR_TAG"] ?? "nil")")
             return
         }
-        guard let manifestPath = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_PATH"]?
+        guard let manifestPath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_PATH"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
               !manifestPath.isEmpty else {
-            cmuxDebugLog("cmdclick.ui.setup skip reason=missing_manifest_path")
+            cmdrDebugLog("cmdclick.ui.setup skip reason=missing_manifest_path")
             return
         }
         didSetupTerminalCmdClickUITest = true
-        guard let fixtureDirectory = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_FIXTURE_DIR"]?
+        guard let fixtureDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_FIXTURE_DIR"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
               !fixtureDirectory.isEmpty else {
-            cmuxDebugLog("cmdclick.ui.setup error reason=missing_fixture_dir manifest=\(manifestPath)")
+            cmdrDebugLog("cmdclick.ui.setup error reason=missing_fixture_dir manifest=\(manifestPath)")
             writeTerminalCmdClickUITestData(at: manifestPath, updates: [
                 "setupError": "Missing fixture directory"
             ])
             return
         }
-        let commandPath = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_COMMAND_PATH"]?
+        let commandPath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_COMMAND_PATH"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let screenshotDirectory = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_SCREENSHOT_DIR"]?
+        let screenshotDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SCREENSHOT_DIR"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let displayMode = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_MODE"]?
+        let displayMode = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_MODE"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let lineFormat = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_LINE_FORMAT"]?
+        let lineFormat = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_LINE_FORMAT"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let mouseReportingEnabled = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_MOUSE_REPORTING"] == "1"
-        let linePrefix = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_LINE_PREFIX"] ?? ""
-        let displaySuffix = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_SUFFIX"] ?? ""
-        let displayAsAbsolutePath = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_AS_ABSOLUTE_PATH"] == "1"
+        let mouseReportingEnabled = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_MOUSE_REPORTING"] == "1"
+        let linePrefix = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_LINE_PREFIX"] ?? ""
+        let displaySuffix = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_SUFFIX"] ?? ""
+        let displayAsAbsolutePath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_AS_ABSOLUTE_PATH"] == "1"
         // The printed path must not exist under the cwd (it may elsewhere, such as the git root).
-        let skipFixtureFile = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_SKIP_FIXTURE_FILE"] == "1"
+        let skipFixtureFile = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SKIP_FIXTURE_FILE"] == "1"
         // Moves the shell itself into the fixture: links resolve against the
         // cwd the shell reports, which outranks the panel directory set below.
-        let changeShellDirectory = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_CD_FIXTURE"] == "1"
-        if let rawOpenSupportedFiles = env["CMUX_UI_TEST_OPEN_SUPPORTED_FILES_IN_CMUX"]?
+        let changeShellDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_CD_FIXTURE"] == "1"
+        if let rawOpenSupportedFiles = env["CMDR_UI_TEST_OPEN_SUPPORTED_FILES_IN_CMDR"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !rawOpenSupportedFiles.isEmpty {
             FileRouteSettingsStore(defaults: .standard).setSupportedFileRouteEnabled(rawOpenSupportedFiles == "1")
         }
-        if let rawOpenMarkdown = env["CMUX_UI_TEST_OPEN_MARKDOWN_IN_CMUX_VIEWER"]?
+        if let rawOpenMarkdown = env["CMDR_UI_TEST_OPEN_MARKDOWN_IN_CMDR_VIEWER"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !rawOpenMarkdown.isEmpty {
             FileRouteSettingsStore(defaults: .standard).setMarkdownRouteEnabled(rawOpenMarkdown == "1")
         }
-        let extraFileNamesJSON = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_EXTRA_FILE_NAMES_JSON"]?
+        let extraFileNamesJSON = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_EXTRA_FILE_NAMES_JSON"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let fileName = env["CMUX_UI_TEST_TERMINAL_CMD_CLICK_FILE_NAME"]?
+        let fileName = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_FILE_NAME"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedFileName = (fileName?.isEmpty == false) ? fileName! : "Cmd Click Fixture.txt"
         let fixtureDirectoryURL = URL(fileURLWithPath: fixtureDirectory, isDirectory: true)
@@ -2879,7 +2879,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         default:
             resolvedLineFormat = "grid"
         }
-        cmuxDebugLog(
+        cmdrDebugLog(
             "cmdclick.ui.setup start manifest=\(manifestPath) fixture=\(fixtureDirectory) " +
                 "command=\(commandPath ?? "nil") display=\(resolvedDisplayMode) " +
                 "lineFormat=\(resolvedLineFormat) " +
@@ -3223,7 +3223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 try data.write(to: fileURL, options: .atomic)
                 return fileURL.path
             } catch {
-                cmuxDebugLog("cmdclick.ui.snapshot failed label=\(label) error=\(error.localizedDescription)")
+                cmdrDebugLog("cmdclick.ui.snapshot failed label=\(label) error=\(error.localizedDescription)")
                 return nil
             }
         }
@@ -3328,7 +3328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     break
                 }
 
-                let capturePath = ProcessInfo.processInfo.environment["CMUX_UI_TEST_CAPTURE_OPEN_URL_PATH"]
+                let capturePath = ProcessInfo.processInfo.environment["CMDR_UI_TEST_CAPTURE_OPEN_URL_PATH"]
                 let beforeURLCount = capturePath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?
                     .split(separator: "\n").count ?? 0
                 let result = terminalPanel.hostedView.debugSimulateStationaryCommandClick(at: hitPoint)
@@ -3345,13 +3345,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
 
             case "report_state":
-                // What the clicks opened once deferred routing settled: cmux
+                // What the clicks opened once deferred routing settled: cmdr
                 // viewer panels and any URL the open-url path handed out.
                 payload["lastCommandMarkdownPaths"] = workspace.panels.values
                     .compactMap { ($0 as? MarkdownPanel)?.filePath }
                 payload["lastCommandFilePreviewPaths"] = workspace.panels.values
                     .compactMap { ($0 as? FilePreviewPanel)?.filePath }
-                let capturePath = ProcessInfo.processInfo.environment["CMUX_UI_TEST_CAPTURE_OPEN_URL_PATH"]
+                let capturePath = ProcessInfo.processInfo.environment["CMDR_UI_TEST_CAPTURE_OPEN_URL_PATH"]
                 payload["lastCommandOpenedURLs"] = capturePath
                     .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?
                     .split(separator: "\n").map(String.init) ?? []
@@ -3604,7 +3604,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             Task { @MainActor in evaluate() }
         }
         terminalCmdClickUITestPoller = poller
-        cmuxDebugLog("cmdclick.ui.setup poller_started manifest=\(manifestPath)")
+        cmdrDebugLog("cmdclick.ui.setup poller_started manifest=\(manifestPath)")
         poller.resume()
     }
 
@@ -3619,7 +3619,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             payload[key] = value
         }
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
-            cmuxDebugLog("cmdclick.ui.write skip reason=json path=\(path)")
+            cmdrDebugLog("cmdclick.ui.write skip reason=json path=\(path)")
             return
         }
         do {
@@ -3629,13 +3629,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             )
             try data.write(to: url, options: .atomic)
         } catch {
-            cmuxDebugLog("cmdclick.ui.write error path=\(path) error=\(error.localizedDescription)")
+            cmdrDebugLog("cmdclick.ui.write error path=\(path) error=\(error.localizedDescription)")
         }
     }
 
     private func setupDisplayResolutionUITestDiagnosticsIfNeeded() {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_DISPLAY_RENDER_STATS"] == "1" else { return }
+        guard env["CMDR_UI_TEST_DISPLAY_RENDER_STATS"] == "1" else { return }
         guard !didSetupDisplayResolutionUITestDiagnostics else { return }
         didSetupDisplayResolutionUITestDiagnostics = true
 
@@ -3662,7 +3662,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func setupPortalStatsUITestDiagnosticsIfNeeded() {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_PORTAL_STATS"] == "1" else { return }
+        guard env["CMDR_UI_TEST_PORTAL_STATS"] == "1" else { return }
         guard !didSetupPortalStatsUITestDiagnostics else { return }
         didSetupPortalStatsUITestDiagnostics = true
 
@@ -3696,7 +3696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
         didArmSessionLaunchSentinel = true
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "session.launchState previousUnclean=\(previousSessionLaunchWasUnclean ? 1 : 0)"
         )
 #endif
@@ -3728,7 +3728,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     self.previousSessionLaunchWasUnclean = true
                 }
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "session.restore.crashProbe pending=\(pendingCrash != nil ? 1 : 0)"
                 )
 #endif
@@ -3823,7 +3823,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         switch primaryOutcome ?? sessionSnapshotStore.loadOutcome(fileURL: primaryURL) {
         case .loaded(let snapshot):
             if let prunedSnapshot = SessionPersistencePolicy
-                .pruningCmuxCrashDiagnosticWindows(from: snapshot)
+                .pruningCmdrCrashDiagnosticWindows(from: snapshot)
                 .snapshot {
                 return prunedSnapshot
             }
@@ -3843,7 +3843,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return backup
             }
             guard let recovered = sessionSnapshotStore.newestRestorableHistorySnapshot({
-                SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(from: $0).snapshot
+                SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(from: $0).snapshot
             }) else {
                 return nil
             }
@@ -3862,7 +3862,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func loadManualRestoreSessionSnapshotPruningCrashDiagnostics() -> AppSessionSnapshot? {
         sessionSnapshotStore.loadReopenSessionSnapshot(fileURL: nil).flatMap {
-            SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(from: $0).snapshot
+            SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(from: $0).snapshot
         }
     }
 
@@ -3931,16 +3931,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func currentDisplayGeometries() -> (available: [SessionDisplayGeometry], fallback: SessionDisplayGeometry?) {
         let available = NSScreen.screens.map { screen in
             SessionDisplayGeometry(
-                displayID: screen.cmuxDisplayID,
-                stableID: screen.cmuxStableDisplayKey,
+                displayID: screen.cmdrDisplayID,
+                stableID: screen.cmdrStableDisplayKey,
                 frame: screen.frame,
                 visibleFrame: screen.visibleFrame
             )
         }
         let fallback = (NSScreen.main ?? NSScreen.screens.first).map { screen in
             SessionDisplayGeometry(
-                displayID: screen.cmuxDisplayID,
-                stableID: screen.cmuxStableDisplayKey,
+                displayID: screen.cmdrDisplayID,
+                stableID: screen.cmdrStableDisplayKey,
                 frame: screen.frame,
                 visibleFrame: screen.visibleFrame
             )
@@ -4014,7 +4014,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             isApplyingSessionRestore = true
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "session.restore.start windows=\(startupSnapshot?.windows.count ?? 0) " +
                     "primaryFrame={\(sessionRectLogDescription(primaryWindowSnapshot.frame))} " +
                     "primaryDisplay={\(debugSessionDisplayDescription(primaryWindowSnapshot.display))}"
@@ -4047,7 +4047,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             .prefix(max(0, SessionPersistencePolicy.maxWindowsPerSnapshot - 1)))
 #if DEBUG
         for (index, windowSnapshot) in additionalWindows.enumerated() {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "session.restore.enqueueAdditional idx=\(index + 1) " +
                     "frame={\(sessionRectLogDescription(windowSnapshot.frame))} " +
                     "display={\(debugSessionDisplayDescription(windowSnapshot.display))}"
@@ -4135,7 +4135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         _ snapshot: AppSessionSnapshot,
         shouldActivate: Bool = true
     ) -> Bool {
-        guard let snapshot = SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(from: snapshot).snapshot else {
+        guard let snapshot = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(from: snapshot).snapshot else {
             return false
         }
         let snapshotWindows = Array(
@@ -4194,7 +4194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         window: NSWindow?
     ) {
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "session.restore.apply window=\(context.windowId.uuidString.prefix(8)) " +
                 "liveWin=\(window?.windowNumber ?? -1) " +
                 "snapshotFrame={\(sessionRectLogDescription(snapshot.frame))} " +
@@ -4229,7 +4229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let restoredFrame = resolvedWindowFrame(from: snapshot), let window {
             window.setFrame(restoredFrame, display: true)
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "session.restore.frameApplied window=\(context.windowId.uuidString.prefix(8)) " +
                     "applied={\(nsRectLogDescription(window.frame))}"
             )
@@ -4587,7 +4587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 guard let self else { return }
 #if DEBUG
                 let names = NSScreen.screens.map(\.localizedName).joined(separator: ", ")
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "monitorMemory.screenChange displays=\(NSScreen.screens.count) [\(names)]"
                 )
 #endif
@@ -4731,7 +4731,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             includeScrollback: includeScrollback
         ) {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "session.save.skipped reason=startup_restore_transition " +
                     "includeScrollback=\(includeScrollback ? 1 : 0)"
             )
@@ -4746,9 +4746,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             TextBoxInputTextView.flushPendingSessionDraftAttachmentCopies()
         }
 #if DEBUG
-        let timingStart = CmuxTypingTiming.start()
+        let timingStart = CmdrTypingTiming.start()
         defer {
-            CmuxTypingTiming.logDuration(
+            CmdrTypingTiming.logDuration(
                 path: "session.saveSnapshot",
                 startedAt: timingStart,
                 extra: "includeScrollback=\(includeScrollback ? 1 : 0) removeWhenEmpty=\(removeWhenEmpty ? 1 : 0) sync=\(writeSynchronously ? 1 : 0)"
@@ -4899,7 +4899,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// Captures the live pane-to-PTY identity before the process scan leaves
-    /// the main actor.  Plain `ssh` commonly drops the CMUX_* environment when
+    /// the main actor.  Plain `ssh` commonly drops the CMDR_* environment when
     /// it is exec'd by a user's shell, so process detection cannot safely use
     /// environment scope alone.  The terminal surface owns the controlling
     /// TTY and is the authoritative mapping for this save pass.
@@ -5133,7 +5133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 )
             }
 
-            let pruned = SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(
+            let pruned = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(
                 from: AppSessionSnapshot(
                     version: SessionSnapshotSchema.currentVersion,
                     createdAt: createdAt,
@@ -5276,14 +5276,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         _ snapshot: AppSessionSnapshot,
         includeScrollback: Bool
     ) {
-        cmuxDebugLog(
+        cmdrDebugLog(
             "session.save includeScrollback=\(includeScrollback ? 1 : 0) " +
                 "windows=\(snapshot.windows.count)"
         )
         for (index, windowSnapshot) in snapshot.windows.enumerated() {
             let workspaceCount = windowSnapshot.tabManager.workspaces.count
             let selectedWorkspace = windowSnapshot.tabManager.selectedWorkspaceIndex.map(String.init) ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "session.save.window idx=\(index) " +
                     "frame={\(sessionRectLogDescription(windowSnapshot.frame))} " +
                     "display={\(debugSessionDisplayDescription(windowSnapshot.display))} " +
@@ -5320,7 +5320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
 
     // Internal (not private): the test target's main-window testing seams
-    // (cmuxTests/AppDelegateMainWindowTestingSupport.swift, via @testable
+    // (cmdrTests/AppDelegateMainWindowTestingSupport.swift, via @testable
     // import) drive the same registration paths.
     func notifyMainWindowContextsDidChange() {
         NotificationCenter.default.post(name: .mainWindowContextsDidChange, object: self)
@@ -5340,7 +5340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sidebarState: SidebarState,
         sidebarSelectionState: SidebarSelectionState,
         fileExplorerState: FileExplorerState? = nil,
-        cmuxConfigStore: CmuxConfigStore? = nil
+        cmdrConfigStore: CmdrConfigStore? = nil
     ) {
         let key = ObjectIdentifier(window)
         let exactContextOwner = mainWindowContext(forExactWindowIdentity: window)
@@ -5350,7 +5350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let exactIdentityOwner,
            exactIdentityOwner.windowId != windowId || exactIdentityOwner.tabManager !== tabManager {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "mainWindow.register.exactOwnerMismatch supplied=\(String(windowId.uuidString.prefix(8))) " +
                     "owner=\(String(exactIdentityOwner.windowId.uuidString.prefix(8)))"
             )
@@ -5361,7 +5361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let windowIdOwner = mainWindowContexts.values.first(where: { $0.windowId == windowId }),
            windowIdOwner.tabManager !== tabManager {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "mainWindow.register.windowIdOwnerMismatch windowId=\(String(windowId.uuidString.prefix(8)))"
             )
 #endif
@@ -5387,7 +5387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let recoverableRoute,
            recoverableRoute.tabManager !== tabManager {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "mainWindow.register.recoverableOwnerMismatch windowId=\(String(windowId.uuidString.prefix(8)))"
             )
 #endif
@@ -5399,7 +5399,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let tabManagerOwnerWindowId = self.windowId(for: tabManager),
            tabManagerOwnerWindowId != windowId {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "mainWindow.register.tabManagerOwnerMismatch supplied=\(String(windowId.uuidString.prefix(8))) " +
                     "owner=\(String(tabManagerOwnerWindowId.uuidString.prefix(8)))"
             )
@@ -5425,8 +5425,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager: tabManager,
                 fileExplorerState: effectiveFileExplorer
             )
-            if let cmuxConfigStore {
-                existing.cmuxConfigStore = cmuxConfigStore
+            if let cmdrConfigStore {
+                existing.cmdrConfigStore = cmdrConfigStore
             }
             existing.closeObserver = WindowCloseObserver(window: window) { [weak self] in self?.unregisterMainWindow($0) }
         } else if let existing = mainWindowContexts.values.first(where: { $0.windowId == windowId }) {
@@ -5434,7 +5434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                existingWindow !== window,
                existingWindow.isVisible || existingWindow.isMiniaturized {
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "mainWindow.register.duplicateIgnored windowId=\(String(windowId.uuidString.prefix(8))) " +
                         "existing={\(debugWindowToken(existingWindow))} duplicate={\(debugWindowToken(window))}"
                 )
@@ -5463,8 +5463,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager: tabManager,
                 fileExplorerState: effectiveFileExplorer
             )
-            if let cmuxConfigStore {
-                existing.cmuxConfigStore = cmuxConfigStore
+            if let cmdrConfigStore {
+                existing.cmdrConfigStore = cmdrConfigStore
             }
             reindexMainWindowContextIfNeeded(existing, for: window)
             existing.closeObserver = WindowCloseObserver(window: window) { [weak self] in self?.unregisterMainWindow($0) }
@@ -5475,7 +5475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 sidebarState: sidebarState,
                 sidebarSelectionState: sidebarSelectionState,
                 fileExplorerState: fileExplorerState,
-                cmuxConfigStore: cmuxConfigStore,
+                cmdrConfigStore: cmdrConfigStore,
                 window: window,
                 workspaceTerminalFontSizeArbiter:
                     workspaceTerminalFontSizeArbiter
@@ -5485,7 +5485,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 lookupKey: key
             ) else {
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "mainWindow.register.lifecycleCollision windowId=\(String(windowId.uuidString.prefix(8))) " +
                         "window={\(debugWindowToken(window))}"
                 )
@@ -5507,8 +5507,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager: tabManager,
                 fileExplorerState: effectiveFileExplorer
             )
-            if let cmuxConfigStore {
-                context.cmuxConfigStore = cmuxConfigStore
+            if let cmdrConfigStore {
+                context.cmdrConfigStore = cmdrConfigStore
             }
             context.closeObserver = WindowCloseObserver(window: window) { [weak self] in self?.unregisterMainWindow($0) }
         }
@@ -5518,7 +5518,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         commandPaletteWindowStore.registerWindow(windowId)
 
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "mainWindow.register windowId=\(String(windowId.uuidString.prefix(8))) window={\(debugWindowToken(window))} manager=\(debugManagerToken(tabManager)) priorActiveMgr=\(priorManagerToken) \(debugShortcutRouteSnapshot())"
         )
 #endif
@@ -5541,7 +5541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return
 #else
         let env = ProcessInfo.processInfo.environment
-        guard !isRunningUnderXCTestCached, !isRunningUnderXCTest(env), env["CMUX_UI_TEST_MODE"] != "1" else { return }
+        guard !isRunningUnderXCTestCached, !isRunningUnderXCTest(env), env["CMDR_UI_TEST_MODE"] != "1" else { return }
         // Next turn of the main loop, so the window is on screen to place it over.
         DispatchQueue.main.async { [weak self, weak window] in
             self?.cloudWelcomeWindowController.presentIfNeeded(over: window)
@@ -5555,9 +5555,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 #endif
 
-    /// Lifted to ``CmuxWindowing/MainWindowSummary``; aliased so existing
+    /// Lifted to ``CmdrWindowing/MainWindowSummary``; aliased so existing
     /// `AppDelegate.MainWindowSummary` references stay source-identical.
-    typealias MainWindowSummary = CmuxWindowing.MainWindowSummary
+    typealias MainWindowSummary = CmdrWindowing.MainWindowSummary
 
     struct WindowMoveTarget: Identifiable {
         let windowId: UUID
@@ -5720,7 +5720,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
             return String(format: "%.2f", ms)
         }
-        cmuxDebugLog(
+        cmdrDebugLog(
             "surface.move.begin panel=\(panelId.uuidString.prefix(5)) targetWs=\(targetWorkspaceId.uuidString.prefix(5)) " +
             "targetPane=\(targetPane?.id.uuidString.prefix(5) ?? "auto") targetIndex=\(targetIndex.map(String.init) ?? "nil") " +
             "split=\(splitLabel) focus=\(focus ? 1 : 0) focusWindow=\(focusWindow ? 1 : 0)"
@@ -5728,30 +5728,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
         guard let source = locateSurface(surfaceId: panelId) else {
 #if DEBUG
-            cmuxDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sourcePanelNotFound elapsedMs=\(elapsedMs(since: moveStart))")
+            cmdrDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sourcePanelNotFound elapsedMs=\(elapsedMs(since: moveStart))")
 #endif
             return false
         }
         guard let sourceWorkspace = source.tabManager.tabs.first(where: { $0.id == source.workspaceId }) else {
 #if DEBUG
-            cmuxDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sourceWorkspaceMissing elapsedMs=\(elapsedMs(since: moveStart))")
+            cmdrDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sourceWorkspaceMissing elapsedMs=\(elapsedMs(since: moveStart))")
 #endif
             return false
         }
         guard let destinationManager = tabManagerFor(tabId: targetWorkspaceId) else {
 #if DEBUG
-            cmuxDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=destinationManagerMissing elapsedMs=\(elapsedMs(since: moveStart))")
+            cmdrDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=destinationManagerMissing elapsedMs=\(elapsedMs(since: moveStart))")
 #endif
             return false
         }
         guard let destinationWorkspace = destinationManager.tabs.first(where: { $0.id == targetWorkspaceId }) else {
 #if DEBUG
-            cmuxDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=destinationWorkspaceMissing elapsedMs=\(elapsedMs(since: moveStart))")
+            cmdrDebugLog("surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=destinationWorkspaceMissing elapsedMs=\(elapsedMs(since: moveStart))")
 #endif
             return false
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "surface.move.route panel=\(panelId.uuidString.prefix(5)) sourceWs=\(sourceWorkspace.id.uuidString.prefix(5)) " +
             "sourceWin=\(source.windowId.uuidString.prefix(5)) destinationWs=\(destinationWorkspace.id.uuidString.prefix(5)) " +
             "sameWorkspace=\(destinationWorkspace.id == sourceWorkspace.id ? 1 : 0)"
@@ -5767,7 +5767,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         guard let resolvedTargetPane else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=targetPaneMissing " +
                 "destinationWs=\(destinationWorkspace.id.uuidString.prefix(5)) elapsedMs=\(elapsedMs(since: moveStart))"
             )
@@ -5786,7 +5786,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                         focusIntent: focus ? .activateMovedTab : .preserveCurrent
                       ) != nil else {
 #if DEBUG
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sameWorkspaceSplitFailed " +
                         "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) split=\(splitLabel) " +
                         "elapsedMs=\(elapsedMs(since: moveStart))"
@@ -5798,7 +5798,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     source.tabManager.focusTab(sourceWorkspace.id, surfaceId: panelId, suppressFlash: true)
                 }
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "surface.move.end panel=\(panelId.uuidString.prefix(5)) path=sameWorkspaceSplit moved=1 " +
                     "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) elapsedMs=\(elapsedMs(since: moveStart))"
                 )
@@ -5813,7 +5813,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 focus: focus
             )
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "surface.move.end panel=\(panelId.uuidString.prefix(5)) path=sameWorkspaceMove moved=\(moved ? 1 : 0) " +
                 "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) targetIndex=\(targetIndex.map(String.init) ?? "nil") " +
                 "elapsedMs=\(elapsedMs(since: moveStart))"
@@ -5830,7 +5830,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         guard let detached = sourceWorkspace.detachSurface(panelId: panelId) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=detachFailed " +
                 "elapsedMs=\(elapsedMs(since: moveStart))"
             )
@@ -5855,7 +5855,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 focus: focus
             )
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=attachFailed " +
                 "detachMs=\(detachMs) elapsedMs=\(elapsedMs(since: moveStart))"
             )
@@ -5889,7 +5889,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     )
                 }
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=postAttachSplitFailed " +
                     "detachMs=\(detachMs) attachMs=\(attachMs) elapsedMs=\(elapsedMs(since: moveStart))"
                 )
@@ -5932,7 +5932,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 #if DEBUG
         let focusMs = elapsedMs(since: focusStart)
-        cmuxDebugLog(
+        cmdrDebugLog(
             "surface.move.end panel=\(panelId.uuidString.prefix(5)) path=crossWorkspace moved=1 " +
             "sourceWs=\(sourceWorkspace.id.uuidString.prefix(5)) destinationWs=\(destinationWorkspace.id.uuidString.prefix(5)) " +
             "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) targetIndex=\(targetIndex.map(String.init) ?? "nil") " +
@@ -6039,7 +6039,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             userInfo: userInfo
         )
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.palette.request source=\(source) " +
             "target={\(debugWindowToken(targetWindow))} " +
             "pendingMarked=\(markPending ? 1 : 0)"
@@ -6064,7 +6064,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func requestAgentInbox(preferredWindow: NSWindow? = nil, source: String = "api.agentInbox") {
-        guard CmuxFeatureFlags.shared.isAgentInboxQuickViewEnabled else { return }
+        guard CmdrFeatureFlags.shared.isAgentInboxQuickViewEnabled else { return }
         postCommandPaletteRequest(
             kind: .agentInbox,
             preferredWindow: preferredWindow,
@@ -6132,9 +6132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         for outcome in pruned {
             switch outcome {
             case .missingTimestamp(let windowId):
-                cmuxDebugLog("shortcut.palette.pendingPrune windowId=\(windowId.uuidString.prefix(8)) reason=missingTimestamp")
+                cmdrDebugLog("shortcut.palette.pendingPrune windowId=\(windowId.uuidString.prefix(8)) reason=missingTimestamp")
             case .stale(let windowId, let age):
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.palette.pendingPrune windowId=\(windowId.uuidString.prefix(8)) " +
                     "reason=stale ageMs=\(Int(age * 1000))"
                 )
@@ -6197,7 +6197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let window = suppressionWindow {
             endCommandPaletteEscapeSuppression(for: window)
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.escape suppressionClear target={\(debugWindowToken(window))} " +
                 "keyUpConsumed=\(didConsume ? 1 : 0)"
             )
@@ -6206,7 +6206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         commandPaletteWindowStore.clearAllEscapeSuppression()
 #if DEBUG
-        cmuxDebugLog("shortcut.escape suppressionClear target={nil} clearedAll=1 keyUpConsumed=\(didConsume ? 1 : 0)")
+        cmdrDebugLog("shortcut.escape suppressionClear target={nil} clearedAll=1 keyUpConsumed=\(didConsume ? 1 : 0)")
 #endif
         return didConsume
     }
@@ -6223,7 +6223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         postCommandPaletteVisibilityDidChangeIfNeeded(wasVisible: update.wasVisible, visible: visible, window: window, windowId: windowId)
 #if DEBUG
         if update.retainedPending {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "palette.visibility.retainPending " +
                 "window={\(debugWindowToken(window))} visible=0 wasVisible=0 pending=1"
             )
@@ -6307,7 +6307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard let responder else { return nil }
         if let editor = responder as? NSTextView,
            editor.isFieldEditor {
-            return cmuxFieldEditorOwnerView(editor) ?? editor
+            return cmdrFieldEditorOwnerView(editor) ?? editor
         }
         return responder as? NSView
     }
@@ -6316,7 +6316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         _ responder: NSResponder,
         in window: NSWindow
     ) -> Bool {
-        if let ghosttyView = responder.cmuxStrictOwningGhosttyView() {
+        if let ghosttyView = responder.cmdrStrictOwningGhosttyView() {
             if ghosttyView.window !== window {
                 return false
             }
@@ -6424,7 +6424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }()
         let mode = normalizedFlags.contains(.command) ? "command" : "plain"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "focus.keyRepair attempt window=\(ObjectIdentifier(window)) " +
             "workspace=\(String(workspace.id.uuidString.prefix(5))) " +
             "panel=\(String(panelId.uuidString.prefix(5))) " +
@@ -6453,7 +6453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
         let after = window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "focus.keyRepair result window=\(ObjectIdentifier(window)) " +
             "panel=\(String(panelId.uuidString.prefix(5))) " +
             "isSurfaceResponder=\(terminalPanel.hostedView.isSurfaceViewFirstResponder() ? 1 : 0) " +
@@ -6548,7 +6548,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard let window = mainWindowRouteSnapshot(windowId: windowId)?.window else { return false }
         let didFocus = mainWindowVisibilityController.focus(window, reason: .focusMainWindow)
         if didFocus {
-            publishCmuxWindowLifecycle(name: "window.focused", windowId: windowId, origin: "focus_request")
+            publishCmdrWindowLifecycle(name: "window.focused", windowId: windowId, origin: "focus_request")
         }
         return didFocus
     }
@@ -6850,7 +6850,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func mainWindowId(from window: NSWindow) -> UUID? {
         guard let raw = window.identifier?.rawValue else { return nil }
-        let prefix = "cmux.main."
+        let prefix = "cmdr.main."
         guard raw.hasPrefix(prefix) else { return nil }
         let suffix = String(raw.dropFirst(prefix.count))
         return UUID(uuidString: suffix)
@@ -7006,8 +7006,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return context.windowId
         }
         guard let rawIdentifier = window.identifier?.rawValue,
-              rawIdentifier.hasPrefix("cmux.main.") else { return nil }
-        let idPart = String(rawIdentifier.dropFirst("cmux.main.".count))
+              rawIdentifier.hasPrefix("cmdr.main.") else { return nil }
+        let idPart = String(rawIdentifier.dropFirst("cmdr.main.".count))
         return UUID(uuidString: idPart)
     }
 
@@ -7106,7 +7106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// Opens the diff viewer for the focused workspace of `tabManager` by spawning the
-    /// bundled `cmux diff` CLI. This is the single shared diff-open path: both the
+    /// bundled `cmdr diff` CLI. This is the single shared diff-open path: both the
     /// command-palette entries and the Open Diff Viewer keyboard shortcut funnel through
     /// here so neither duplicates diff-open logic. Returns `false` (caller beeps) when
     /// there is no focused workspace or the bundled CLI is missing.
@@ -7132,7 +7132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 #endif
         guard let workspace = tabManager?.selectedWorkspace,
-              let cliURL = Bundle.main.resourceURL?.appendingPathComponent("bin/cmux"),
+              let cliURL = Bundle.main.resourceURL?.appendingPathComponent("bin/cmdr"),
               FileManager.default.isExecutableFile(atPath: cliURL.path) else {
             return false
         }
@@ -7231,13 +7231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
-        environment["CMUX_SOCKET_PATH"] = socketPath
-        environment["CMUX_BUNDLED_CLI_PATH"] = cliURL.path
-        environment["CMUX_WORKSPACE_ID"] = workspaceId.uuidString
+        environment["CMDR_SOCKET_PATH"] = socketPath
+        environment["CMDR_BUNDLED_CLI_PATH"] = cliURL.path
+        environment["CMDR_WORKSPACE_ID"] = workspaceId.uuidString
         if let surfaceId {
-            environment["CMUX_SURFACE_ID"] = surfaceId.uuidString
+            environment["CMDR_SURFACE_ID"] = surfaceId.uuidString
         }
-        environment.removeValue(forKey: "CMUX_SOCKET")
+        environment.removeValue(forKey: "CMDR_SOCKET")
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
 
@@ -7257,7 +7257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
                 // Log only non-sensitive metadata: the child's stdout/stderr can echo
                 // repo paths and file contents, so report a byte count, not the text.
-                cmuxDebugLog("openDiffViewer exited status=\(terminationStatus) outputBytes=\(output.utf8.count)")
+                cmdrDebugLog("openDiffViewer exited status=\(terminationStatus) outputBytes=\(output.utf8.count)")
 #endif
                 NSSound.beep()
             }
@@ -7271,13 +7271,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 diffViewerProcesses.removeValue(forKey: processIdentifier)
             }
 #if DEBUG
-            cmuxDebugLog("openDiffViewer pid=\(process.processIdentifier)")
+            cmdrDebugLog("openDiffViewer pid=\(process.processIdentifier)")
 #endif
             return true
         } catch {
             outputCollector.cancel()
 #if DEBUG
-            cmuxDebugLog("openDiffViewer failed errorType=\(type(of: error))")
+            cmdrDebugLog("openDiffViewer failed errorType=\(type(of: error))")
 #endif
             return false
         }
@@ -7395,7 +7395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             resolvedShortcutEventWindow(event),
         ]
         .compactMap { $0 }
-        .first { cmuxWindowShouldOwnCloseShortcut($0) }
+        .first { cmdrWindowShouldOwnCloseShortcut($0) }
     }
 
     /// Re-sync app-level active window pointers from the currently focused main terminal window.
@@ -7422,7 +7422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
         let beforeManagerToken = debugManagerToken(tabManager)
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.sync.pre source=\(source) preferred={\(debugWindowToken(preferredWindow))} chosen={\(debugContextToken(context))} \(debugShortcutRouteSnapshot())"
         )
 #endif
@@ -7433,7 +7433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             && sidebarSelectionState === context.sidebarSelectionState
         if alreadyActive {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.sync.post source=\(source) beforeMgr=\(beforeManagerToken) afterMgr=\(debugManagerToken(tabManager)) chosen={\(debugContextToken(context))} nochange=1 \(debugShortcutRouteSnapshot())"
             )
 #endif
@@ -7449,7 +7449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             TerminalController.shared.setActiveTabManager(context.tabManager)
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.sync.post source=\(source) beforeMgr=\(beforeManagerToken) afterMgr=\(debugManagerToken(tabManager)) chosen={\(debugContextToken(context))} \(debugShortcutRouteSnapshot())"
         )
 #endif
@@ -7507,7 +7507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func focusedTerminalShortcutContext(preferredWindow: NSWindow? = nil) -> FocusedTerminalShortcutContext? {
         let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
         let responder = shortcutRoutingFirstResponder(preferredWindow: targetWindow)
-        guard let ghosttyView = responder.cmuxStrictOwningGhosttyView(),
+        guard let ghosttyView = responder.cmdrStrictOwningGhosttyView(),
               let workspaceId = ghosttyView.tabId,
               let panelId = ghosttyView.terminalSurface?.id,
               let manager = resolveShortcutTabManager(for: workspaceId, preferredWindow: targetWindow) else {
@@ -7537,7 +7537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return mainWindowContexts.values.first
     }
 
-    /// Establishes the AppKit and cmux focus owners for an action originating
+    /// Establishes the AppKit and cmdr focus owners for an action originating
     /// inside a particular main window. Custom titlebar controls consume their
     /// mouse-down before AppKit's normal dispatch, so they explicitly assume
     /// responsibility for the key-window transfer that dispatch would have
@@ -7575,13 +7575,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func activateMainWindowContextForShortcutEvent(_ event: NSEvent) {
         let preferredWindow = mainWindowForShortcutEvent(event)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.activate.pre event=\(NSWindow.keyDescription(event)) preferred={\(debugWindowToken(preferredWindow))} \(debugShortcutRouteSnapshot(event: event))"
         )
 #endif
         _ = synchronizeActiveMainWindowContext(preferredWindow: preferredWindow)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.activate.post event=\(NSWindow.keyDescription(event)) preferred={\(debugWindowToken(preferredWindow))} \(debugShortcutRouteSnapshot(event: event))"
         )
 #endif
@@ -7753,17 +7753,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return .ok
 
         case .setCustomSidebar(let name, let focus):
-            guard CmuxExtensionSidebarSelection.customSidebarsEnabled else {
+            guard CmdrExtensionSidebarSelection.customSidebarsEnabled else {
                 return .failure(String(localized: "rightSidebar.remote.error.customSidebarsDisabled", defaultValue: "ERROR: Custom sidebars are disabled (enable them in Settings → Beta Features)"))
             }
             if let name {
-                guard CmuxExtensionSidebarSelection.customSidebarFileURL(forName: name) != nil else {
-                    return .failure(String(localized: "rightSidebar.remote.error.customSidebarNotFound", defaultValue: "ERROR: No custom sidebar named '\(name)' in ~/.config/cmux/sidebars"))
+                guard CmdrExtensionSidebarSelection.customSidebarFileURL(forName: name) != nil else {
+                    return .failure(String(localized: "rightSidebar.remote.error.customSidebarNotFound", defaultValue: "ERROR: No custom sidebar named '\(name)' in ~/.config/cmdr/sidebars"))
                 }
                 state.selectCustomSidebar(name: name)
             }
             guard let selected = state.customSidebarName,
-                  CmuxExtensionSidebarSelection.customSidebarFileURL(forName: selected) != nil else {
+                  CmdrExtensionSidebarSelection.customSidebarFileURL(forName: selected) != nil else {
                 return .failure(String(localized: "rightSidebar.remote.error.customSidebarUnset", defaultValue: "ERROR: No custom sidebar selected; run right_sidebar set custom <name>"))
             }
             if focus {
@@ -7875,7 +7875,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if isRightSidebarFocusResponder(responder, in: window) { return true }
         if sidebarIntentActive, responder is NSWindow { return true }
         if terminalKeyboardFocusRequest(for: responder) != nil { return false }
-        guard let ghosttyView = responder.cmuxStrictOwningGhosttyView(),
+        guard let ghosttyView = responder.cmdrStrictOwningGhosttyView(),
               let panelId = ghosttyView.terminalSurface?.id else { return false }
         return GhosttyApp.terminalSurfaceRegistry.isRightSidebarDockSurface(id: panelId)
     }
@@ -7918,7 +7918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     fileprivate func terminalKeyboardFocusRequest(for responder: NSResponder?) -> TerminalKeyboardFocusRequest? {
-        guard let ghosttyView = responder.cmuxTerminalFocusOwningGhosttyView(),
+        guard let ghosttyView = responder.cmdrTerminalFocusOwningGhosttyView(),
               let workspaceId = ghosttyView.tabId,
               let panelId = ghosttyView.terminalSurface?.id else {
             return nil
@@ -8109,7 +8109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             workspace.isManagedCloudVMWorkspace || workspace.cloudVMID != nil
         )
         let cloudCapabilities = workspace.cloudVMID.flatMap { vmID in
-            (SurfaceCatalog.shared.provider(for: .cloud(vmID)) as? CmuxTuiSurfaceProvider)?.capabilities
+            (SurfaceCatalog.shared.provider(for: .cloud(vmID)) as? CmdrTuiSurfaceProvider)?.capabilities
         }
         snapshot.setBool(CommandPaletteContextKeys.cloudVMCapabilitiesKnown, cloudCapabilities != nil)
         snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsFork, cloudCapabilities?.canFork ?? true)
@@ -8357,7 +8357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         suppressWelcome: Bool = false
     ) -> UUID {
         reserveInitialSocketPathIfNeeded()
-        // Restored terminals can execute their short `cmux restore` input as
+        // Restored terminals can execute their short `cmdr restore` input as
         // soon as their PTY comes up. Bind the transport before constructing
         // those surfaces; main-actor command routing naturally waits until the
         // restore pass has registered their windows and bindings.
@@ -8378,7 +8378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !didBootstrapInitialMainWindow else { return windowId }
 
         didBootstrapInitialMainWindow = true
-        if ProcessInfo.processInfo.environment["CMUX_UI_TEST_SHOW_SETTINGS"] == "1" {
+        if ProcessInfo.processInfo.environment["CMDR_UI_TEST_SHOW_SETTINGS"] == "1" {
             openPreferencesWindow(debugSource: "uiTestShowSettings.\(debugSource)")
         }
         return windowId
@@ -8544,7 +8544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// Whether the window owning `tabManager` has a `ui.newWorkspace.action`.
     private func sidebarEmptyAreaHasConfiguredNewWorkspaceAction(tabManager: TabManager) -> Bool {
-        mainWindowContext(for: tabManager)?.cmuxConfigStore?.resolvedNewWorkspaceAction() != nil
+        mainWindowContext(for: tabManager)?.cmdrConfigStore?.resolvedNewWorkspaceAction() != nil
     }
 
     /// Creates a new workspace whose initial surface is a browser pane in its
@@ -8558,7 +8558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) -> Bool {
         guard BrowserAvailabilitySettings.isEnabled() else {
 #if DEBUG
-            cmuxDebugLog("newBrowserWorkspace.blocked_browser_disabled source=\(debugSource)")
+            cmdrDebugLog("newBrowserWorkspace.blocked_browser_disabled source=\(debugSource)")
 #endif
             NSSound.beep()
             return false
@@ -8581,7 +8581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) -> Workspace? {
         guard BrowserAvailabilitySettings.isEnabled() else {
 #if DEBUG
-            cmuxDebugLog("proUpgradeWorkspace.blocked_browser_disabled source=\(debugSource)")
+            cmdrDebugLog("proUpgradeWorkspace.blocked_browser_disabled source=\(debugSource)")
 #endif
             return nil
         }
@@ -8660,7 +8660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let runsConfiguredAction: (MainWindowContext?) -> Bool = { context in
             guard skipConfiguredAction else { return true }
             guard runsCustomConfiguredAction,
-                  let action = context?.cmuxConfigStore?.resolvedNewWorkspaceAction() else { return false }
+                  let action = context?.cmdrConfigStore?.resolvedNewWorkspaceAction() else { return false }
             if case .builtIn(.newWorkspace) = action.action { return false }
             return true
         }
@@ -8739,7 +8739,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // The built-in `.newWorkspace` action is the default and deliberately
         // continues through the remote route below.
         let configuredNewWorkspaceAction = initialSurface == .terminal && runsConfiguredAction(context)
-            ? context?.cmuxConfigStore?.resolvedNewWorkspaceAction()
+            ? context?.cmdrConfigStore?.resolvedNewWorkspaceAction()
             : nil
         let hasCustomConfiguredNewWorkspaceAction: Bool = {
             guard let action = configuredNewWorkspaceAction else { return false }
@@ -8913,14 +8913,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         onCompletion: ((CloudVMActionLauncher.Completion) -> Void)? = nil
     ) -> Bool {
         // `DisableCloud` (MDM): the shared chokepoint for every Cloud entry —
-        // the surface tab bar button, `cmux.json` actions, the plus and
+        // the surface tab bar button, `cmdr.json` actions, the plus and
         // workspace-group menus, the Base pane's Retry, and
         // `workspace.cloud_vm_open` — mirroring the mobile-connect twin.
         // Refusing here leaves no pinned loading workspace and no failure
         // dialog behind.
         guard ManagedCloudPolicy.isEnabled, CloudMachinesFeature.isEnabled else {
 #if DEBUG
-            cmuxDebugLog("cloudVM.blocked_managed_policy source=\(debugSource)")
+            cmdrDebugLog("cloudVM.blocked_managed_policy source=\(debugSource)")
 #endif
             NSSound.beep()
             return false
@@ -9050,7 +9050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return try? await client.listPage()
     }
 
-    /// Runs `cmux vm base open …` against `workspace`'s loading panel: the one
+    /// Runs `cmdr vm base open …` against `workspace`'s loading panel: the one
     /// place the Base open CLI is launched, whether the sheet or a plain open
     /// triggered it. Failures land in the loading panel and in `onCompletion`.
     @discardableResult
@@ -9072,8 +9072,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             arguments: arguments,
             presentsFailureAlert: false,
             environmentOverrides: [
-                "CMUX_CLOUD_ATTACH_RETRY_LIMIT": "12",
-                "CMUX_CLOUD_ATTACH_RETRY_DELAY_SECONDS": "2",
+                "CMDR_CLOUD_ATTACH_RETRY_LIMIT": "12",
+                "CMDR_CLOUD_ATTACH_RETRY_DELAY_SECONDS": "2",
             ],
             onCancellationReady: onCancellationReady,
             onOutput: onProgress,
@@ -9100,13 +9100,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if workspace.panels.values.contains(where: { $0.panelType == .cloudVMLoading }) {
                 return true
             }
-            // Base opened through the cmux-tui daemon: the pane owns the session, so the
+            // Base opened through the cmdr-tui daemon: the pane owns the session, so the
             // workspace carries a binding instead of a remote configuration.
             if workspace.cloudVMBinding?.isBase == true {
                 return true
             }
             guard let remote = workspace.remoteConfiguration else { return false }
-            return remote.persistentDaemonSlot == "cmux-default-freestyle-sshd-v1" &&
+            return remote.persistentDaemonSlot == "cmdr-default-freestyle-sshd-v1" &&
                 remote.managedCloudVMID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         }
     }
@@ -9316,11 +9316,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !target.isEmpty else { return }
         closeLocalWorkspaces(forCloudVMID: target)
         // The sidebar's headless link to that machine has nothing left to talk to.
-        CmuxTuiSurfaceProviderRegistry.shared.machineWasDeleted(target)
+        CmdrTuiSurfaceProviderRegistry.shared.machineWasDeleted(target)
     }
 
     /// The local workspace attached to a cloud machine, through either transport: the
-    /// legacy remote configuration or the cmux-tui binding. Base wins over other
+    /// legacy remote configuration or the cmdr-tui binding. Base wins over other
     /// workspaces of the same machine.
     func workspace(forCloudVMID vmID: String) -> Workspace? {
         let target = vmID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -9368,12 +9368,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case .signOut:
             disconnectedDetail = String(
                 localized: "machines.signOut.disconnectedDetail",
-                defaultValue: "Cloud VM access ended because cmux signed out."
+                defaultValue: "Cloud VM access ended because cmdr signed out."
             )
         case .managedPolicy:
             disconnectedDetail = String(
                 localized: "machines.managedPolicy.disconnectedDetail",
-                defaultValue: "Cloud VM access ended because your organization disabled cmux Cloud."
+                defaultValue: "Cloud VM access ended because your organization disabled cmdr Cloud."
             )
         }
 
@@ -9406,7 +9406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         ClosedItemHistoryStore.shared.removeManagedCloudVMRecords()
         cloudWorkspaceOperationController?.cancelAll()
         cloudTunnelAccessDidEnd()
-        NotificationCenter.default.post(name: .cmuxCloudVMAccessDidEnd, object: self)
+        NotificationCenter.default.post(name: .cmdrCloudVMAccessDidEnd, object: self)
         _ = saveSessionSnapshotUsingCachedProcessDetectedIndexes(
             includeScrollback: false,
             removeWhenEmpty: false
@@ -9461,8 +9461,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         workspaceGroupTarget: WorkspaceGroupNewWorkspaceTarget? = nil,
         appendsToEnd: Bool = false
     ) -> Bool {
-        guard let cmuxConfigStore = context.cmuxConfigStore,
-              let action = cmuxConfigStore.resolvedNewWorkspaceAction() else {
+        guard let cmdrConfigStore = context.cmdrConfigStore,
+              let action = cmdrConfigStore.resolvedNewWorkspaceAction() else {
             return false
         }
         guard let window = resolvedWindow(for: context) else {
@@ -9470,7 +9470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return false
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "newWorkspace.configCommand source=\(debugSource) " +
             "action=\(action.id) windowId=\(String(context.windowId.uuidString.prefix(8)))"
         )
@@ -9546,7 +9546,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 workspaceId: completion.succeeded ? completion.workspaceId : nil
             )
         }
-        return executeConfiguredCmuxAction(
+        return executeConfiguredCmdrAction(
             action,
             context: context,
             preferredWindow: window,
@@ -9574,7 +9574,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             .flatMap { anchorId in
                 tabManager.tabs.first(where: { $0.id == anchorId })?.currentDirectory
             }
-        let configured = context.cmuxConfigStore?.resolveWorkspaceGroupConfig(forCwd: anchorCwd)?.newWorkspacePlacement
+        let configured = context.cmdrConfigStore?.resolveWorkspaceGroupConfig(forCwd: anchorCwd)?.newWorkspacePlacement
         return WorkspaceGroupNewWorkspaceTarget(
             groupId: groupId,
             referenceWorkspaceId: selectedWorkspaceId,
@@ -9833,7 +9833,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             from: urls.filter { $0.isFileURL },
             excludingDescendantsOf: [Bundle.main.bundleURL]
         ).filter {
-            !SessionPersistencePolicy.isCmuxCrashStoragePath($0)
+            !SessionPersistencePolicy.isCmdrCrashStoragePath($0)
         }
     }
 
@@ -9843,7 +9843,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         for url in urls where url.isFileURL && !externalOpenURLIsDirectory(url) {
             let standardized = url.standardizedFileURL.resolvingSymlinksInPath()
             guard !externalOpenURLIsDescendantOfCurrentBundle(standardized) else { continue }
-            guard !SessionPersistencePolicy.isCmuxCrashStorageURL(standardized) else { continue }
+            guard !SessionPersistencePolicy.isCmdrCrashStorageURL(standardized) else { continue }
             let path = standardized.path(percentEncoded: false)
             guard seen.insert(path).inserted else { continue }
             fileURLs.append(url.standardizedFileURL)
@@ -9935,7 +9935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard let terminalPanel else { return false }
 
 #if DEBUG
-        cmuxDebugLog("textURL.paste source=\(debugSource) workspace=\(workspace.id.uuidString.prefix(8)) surface=\(terminalPanel.id.uuidString.prefix(8)) chars=\(text.count)")
+        cmdrDebugLog("textURL.paste source=\(debugSource) workspace=\(workspace.id.uuidString.prefix(8)) surface=\(terminalPanel.id.uuidString.prefix(8)) chars=\(text.count)")
 #endif
         if shouldBringToFront {
             workspace.focusPanel(terminalPanel.id)
@@ -9981,7 +9981,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
 #if DEBUG
-        cmuxDebugLog("file.externalOpen source=\(debugSource) path=\(filePath)")
+        cmdrDebugLog("file.externalOpen source=\(debugSource) path=\(filePath)")
 #endif
         return !workspace.openFileSurfaces(
             inPane: paneId,
@@ -10307,8 +10307,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if shortcutEventHasAddressableWindow(event) {
             if let eventWindow = resolvedShortcutEventWindow(event),
-               cmuxWindowShouldOwnCloseShortcut(eventWindow) {
-                // Auxiliary cmux windows do not own a terminal tab manager. Let them fall back
+               cmdrWindowShouldOwnCloseShortcut(eventWindow) {
+                // Auxiliary cmdr windows do not own a terminal tab manager. Let them fall back
                 // to the active main terminal window so app shortcuts like Close Tab still route.
             } else {
 #if DEBUG
@@ -10407,7 +10407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         let cascadeOffset: CGFloat = 24
-        let minimumWindowSize = NSSize(width: 460, height: CmuxMainWindow.minimumContentSize.height)
+        let minimumWindowSize = NSSize(width: 460, height: CmdrMainWindow.minimumContentSize.height)
         var frame = window.frame
         frame.origin = NSPoint(
             x: sourceFrame.minX + cascadeOffset,
@@ -10498,7 +10498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
 #if DEBUG
         let shouldStartWithHiddenSidebarForTerminalViewportUITest =
-            ProcessInfo.processInfo.environment["CMUX_UI_TEST_TERMINAL_VIEWPORT_HIDE_SIDEBAR"] == "1"
+            ProcessInfo.processInfo.environment["CMDR_UI_TEST_TERMINAL_VIEWPORT_HIDE_SIDEBAR"] == "1"
 #else
         let shouldStartWithHiddenSidebarForTerminalViewportUITest = false
 #endif
@@ -10529,13 +10529,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tabManager.syncWorkspaceTabBarLeadingInset(initialTabBarLeadingInset)
         let notificationStore = TerminalNotificationStore.shared
 
-        let cmuxConfigStore = CmuxConfigStore()
-        cmuxConfigStore.wireDirectoryTracking(tabManager: tabManager)
-        cmuxConfigStore.loadAll()
+        let cmdrConfigStore = CmdrConfigStore()
+        cmdrConfigStore.wireDirectoryTracking(tabManager: tabManager)
+        cmdrConfigStore.loadAll()
 
         let fileExplorerState = FileExplorerState()
 #if DEBUG
-        if ProcessInfo.processInfo.environment["CMUX_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1" {
+        if ProcessInfo.processInfo.environment["CMDR_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1" {
             fileExplorerState.mode = .files
             fileExplorerState.isVisible = true
         }
@@ -10544,14 +10544,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let root = ContentView(
             updateViewModel: updateViewModel,
             windowId: windowId,
-            titlebarControlsLayoutModel: titlebarControlsLayoutModel,
+            titlebarControlsLayoutModel: titlebarControlsLayoutModel
         )
             .environmentObject(tabManager)
             .environmentObject(notificationStore)
             .environmentObject(sidebarState)
             .environmentObject(sidebarSelectionState)
             .environmentObject(fileExplorerState)
-            .environmentObject(cmuxConfigStore)
+            .environmentObject(cmdrConfigStore)
             .environment(\.sessionDragRegistry, sessionDragRegistry)
             .environment(\.tabDragTransferRegistry, tabDragTransferRegistry)
             // AppKit hosts this ContentView in its own NSHostingView, which does
@@ -10562,7 +10562,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // catalog default.
             .environment(\.settingsRuntime, settingsRuntime)
             .environment(browserDataImportCoordinator)
-            .cmuxFontMagnificationEnvironment()
+            .cmdrFontMagnificationEnvironment()
 
         // Use the current key window's size for new windows so Cmd+Shift+N
         // creates a window matching the previous one's dimensions.
@@ -10590,26 +10590,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         } else if let explicitInitialFrame = restoredFrame ?? persistedGeometryFrame {
             initialRect = NSWindow.contentRect(forFrameRect: explicitInitialFrame, styleMask: styleMask)
         } else {
-            initialRect = CmuxMainWindow.defaultContentRect(styleMask: styleMask)
+            initialRect = CmdrMainWindow.defaultContentRect(styleMask: styleMask)
         }
 
-        let window = CmuxMainWindow(
+        let window = CmdrMainWindow(
             contentRect: initialRect,
             styleMask: styleMask,
             backing: .buffered,
             defer: false
         )
-        let minimumWindowSize = CmuxMainWindow.minimumContentSize
+        let minimumWindowSize = CmdrMainWindow.minimumContentSize
         window.minSize = minimumWindowSize
         window.contentMinSize = minimumWindowSize
         window.animationBehavior = .none
         window.title = ""
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        // cmux persists and restores main windows itself. Disable AppKit window
+        // cmdr persists and restores main windows itself. Disable AppKit window
         // restoration so the OS cannot resurrect stale duplicate main windows.
         window.isRestorable = false
-        configureCmuxMainWindowDragBehavior(window)
+        configureCmdrMainWindowDragBehavior(window)
         let explicitInitialFrame = restoredFrame ?? persistedGeometryFrame
         if let explicitInitialFrame {
             window.setFrame(explicitInitialFrame, display: false)
@@ -10626,7 +10626,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 lastCascadePoint = window.cascadeTopLeft(from: NSPoint(x: window.frame.minX, y: window.frame.maxY))
             }
         }
-        // cmux owns pane focus/selection; AppKit's automatic key-view walk is
+        // cmdr owns pane focus/selection; AppKit's automatic key-view walk is
         // recursively traversed while a restored Bonsplit topology is mounted.
         // Suppress that walk only for the restore transaction; ordinary windows
         // retain AppKit's default key-view behavior.
@@ -10706,9 +10706,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             sidebarState: sidebarState,
             sidebarSelectionState: sidebarSelectionState,
             fileExplorerState: fileExplorerState,
-            cmuxConfigStore: cmuxConfigStore
+            cmdrConfigStore: cmdrConfigStore
         )
-        refreshCmuxConfigDiagnostics()
+        refreshCmdrConfigDiagnostics()
         restoreWindowDockSessionSnapshot(
             forWindowId: windowId,
             from: sessionWindowSnapshot,
@@ -10722,7 +10722,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // The initial workspace predates its NSWindow attachment. Set the
         // native title before discovery so window-manager rules see its name.
         tabManager.refreshWindowTitle()
-        publishCmuxWindowLifecycle(name: "window.created", windowId: windowId, origin: "create")
+        publishCmdrWindowLifecycle(name: "window.created", windowId: windowId, origin: "create")
         installFileDropOverlay(on: window, tabManager: tabManager)
         if !shouldActivate || TerminalController.shouldSuppressSocketCommandActivation() {
             window.orderFront(nil)
@@ -10740,14 +10740,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let explicitInitialFrame {
             window.setFrame(explicitInitialFrame, display: true)
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "mainWindow.initialFrameApplied source=\(restoredFrame == nil ? "persistedGeometry" : "sessionSnapshot") window=\(windowId.uuidString.prefix(8)) " +
                     "applied={\(nsRectLogDescription(window.frame))}"
             )
 #endif
         }
 #if DEBUG
-        // Honor the shared dev-only default display (set via `cmux window
+        // Honor the shared dev-only default display (set via `cmdr window
         // default-display` or the Debug menu) so every dev build, any tag and
         // any launch path, opens on the chosen monitor. Focus-safe and a no-op
         // when unset. See DevWindowDisplayDefault.
@@ -10807,12 +10807,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         updateController.attemptUpdate()
     }
 
-    func isCmuxCLIInstalledInPATH() -> Bool {
-        CmuxCLIPathInstaller().isInstalled()
+    func isCmdrCLIInstalledInPATH() -> Bool {
+        CmdrCLIPathInstaller().isInstalled()
     }
 
-    @objc func installCmuxCLIInPath(_ sender: Any?) {
-        let installer = CmuxCLIPathInstaller()
+    @objc func installCmdrCLIInPath(_ sender: Any?) {
+        let installer = CmdrCLIPathInstaller()
         do {
             let outcome = try installer.install()
             var informativeText = String(localized: "cli.install.symlinkCreated", defaultValue: "Created symlink:\n\n\(outcome.destinationURL.path) -> \(outcome.sourceURL.path)")
@@ -10820,38 +10820,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 informativeText += "\n\n" + String(localized: "cli.install.adminRequired", defaultValue: "Administrator privileges were required to write to /usr/local/bin.")
             }
             presentCLIPathAlert(
-                title: String(localized: "cli.installed", defaultValue: "cmux CLI Installed"),
+                title: String(localized: "cli.installed", defaultValue: "cmdr CLI Installed"),
                 informativeText: informativeText,
                 style: .informational
             )
         } catch {
             presentCLIPathAlert(
-                title: String(localized: "cli.installFailed", defaultValue: "Couldn't Install cmux CLI"),
+                title: String(localized: "cli.installFailed", defaultValue: "Couldn't Install cmdr CLI"),
                 informativeText: error.localizedDescription,
                 style: .warning
             )
         }
     }
 
-    @objc func uninstallCmuxCLIInPath(_ sender: Any?) {
-        let installer = CmuxCLIPathInstaller()
+    @objc func uninstallCmdrCLIInPath(_ sender: Any?) {
+        let installer = CmdrCLIPathInstaller()
         do {
             let outcome = try installer.uninstall()
             let prefix = outcome.removedExistingEntry
                 ? String(localized: "cli.uninstall.removed", defaultValue: "Removed \(outcome.destinationURL.path).")
-                : String(localized: "cli.uninstall.notFound", defaultValue: "No cmux CLI symlink was found at \(outcome.destinationURL.path).")
+                : String(localized: "cli.uninstall.notFound", defaultValue: "No cmdr CLI symlink was found at \(outcome.destinationURL.path).")
             var informativeText = prefix
             if outcome.usedAdministratorPrivileges {
                 informativeText += "\n\n" + String(localized: "cli.uninstall.adminRequired", defaultValue: "Administrator privileges were required to modify /usr/local/bin.")
             }
             presentCLIPathAlert(
-                title: String(localized: "cli.uninstalled", defaultValue: "cmux CLI Uninstalled"),
+                title: String(localized: "cli.uninstalled", defaultValue: "cmdr CLI Uninstalled"),
                 informativeText: informativeText,
                 style: .informational
             )
         } catch {
             presentCLIPathAlert(
-                title: String(localized: "cli.uninstallFailed", defaultValue: "Couldn't Uninstall cmux CLI"),
+                title: String(localized: "cli.uninstallFailed", defaultValue: "Couldn't Uninstall cmdr CLI"),
                 informativeText: error.localizedDescription,
                 style: .warning
             )
@@ -11183,7 +11183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
         // AppKit's SwiftUI WindowGroup briefly exposes an unregistered
-        // bootstrap window with the bare `cmux.main` identifier. It is
+        // bootstrap window with the bare `cmdr.main` identifier. It is
         // intentionally absent from this context-owned list so UI-test
         // recovery can create the real terminal window.
         return windows
@@ -11330,7 +11330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               let returnPanelId = notification.userInfo?[ReactGrabPastebackNotificationKey.returnPanelId] as? UUID,
               let content = notification.userInfo?[ReactGrabPastebackNotificationKey.content] as? String else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "reactGrab.pasteback h3.didCopy.drop " +
                 "reason=missingNotificationFields " +
                 "workspace=\(Self.debugShortId(notification.userInfo?[ReactGrabPastebackNotificationKey.workspaceId] as? UUID)) " +
@@ -11345,7 +11345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard let manager = tabManagerFor(tabId: workspaceId),
               let workspace = manager.tabs.first(where: { $0.id == workspaceId }) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "reactGrab.pasteback h3.didCopy.drop " +
                 "reason=missingWorkspace workspace=\(Self.debugShortId(workspaceId)) " +
                 "browser=\(Self.debugShortId(browserPanelId)) return=\(Self.debugShortId(returnPanelId))"
@@ -11356,7 +11356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         guard workspace.terminalPanel(for: returnPanelId) != nil else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "reactGrab.pasteback h3.didCopy.drop " +
                 "reason=missingReturnTerminal workspace=\(Self.debugShortId(workspaceId)) " +
                 "browser=\(Self.debugShortId(browserPanelId)) return=\(Self.debugShortId(returnPanelId)) " +
@@ -11367,7 +11367,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "reactGrab.pasteback h3.didCopy " +
             "workspace=\(Self.debugShortId(workspaceId)) " +
             "browser=\(Self.debugShortId(browserPanelId)) " +
@@ -11377,7 +11377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
         manager.focusTab(workspaceId, surfaceId: returnPanelId, suppressFlash: true)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "reactGrab.pasteback h1.focusRequested " +
             "workspace=\(Self.debugShortId(workspaceId)) " +
             "return=\(Self.debugShortId(returnPanelId)) " +
@@ -11412,7 +11412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             preferredPanelId: preferredPanelId
         )
         if isReactGrabPasteback {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "reactGrab.pasteback h2.send.start " +
                 "workspace=\(Self.debugShortId(tab.id)) " +
                 "preferred=\(Self.debugShortId(preferredPanelId)) " +
@@ -11442,7 +11442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
            terminalPanel.surface.surface != nil {
 #if DEBUG
             if isReactGrabPasteback {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h2.send.immediate " +
                     "workspace=\(Self.debugShortId(tab.id)) " +
                     "target=\(Self.debugShortId(terminalPanel.id)) len=\(text.count)"
@@ -11453,7 +11453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let didSend = terminalPanel.sendText(text)
 #if DEBUG
             if isReactGrabPasteback, didSend {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h2.send.sent " +
                     "workspace=\(Self.debugShortId(tab.id)) " +
                     "target=\(Self.debugShortId(terminalPanel.id)) mode=immediate len=\(text.count)"
@@ -11493,7 +11493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             )
 #if DEBUG
             if isReactGrabPasteback {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h2.finishIfReady " +
                     "workspace=\(Self.debugShortId(tab.id)) " +
                     "preferred=\(Self.debugShortId(preferredPanelId)) " +
@@ -11512,7 +11512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let didSend = terminalPanel.sendText(text)
 #if DEBUG
             if isReactGrabPasteback, didSend {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h2.send.sent " +
                     "workspace=\(Self.debugShortId(tab.id)) " +
                     "target=\(Self.debugShortId(terminalPanel.id)) mode=delayed len=\(text.count)"
@@ -11529,7 +11529,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             .sink { _ in
 #if DEBUG
                 if isReactGrabPasteback {
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "reactGrab.pasteback h2.panelsChanged " +
                         "workspace=\(Self.debugShortId(tab.id)) " +
                         "focused=\(Self.debugShortId(tab.focusedPanelId))"
@@ -11550,7 +11550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     return
                 }
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h1.focusEvent " +
                     "workspace=\(Self.debugShortId(candidateTabId)) " +
                     "surface=\(Self.debugShortId(candidateSurfaceId)) " +
@@ -11570,7 +11570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     return
                 }
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h1.firstResponderEvent " +
                     "workspace=\(Self.debugShortId(candidateTabId)) " +
                     "surface=\(Self.debugShortId(candidateSurfaceId)) " +
@@ -11590,7 +11590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let surfaceId = note.userInfo?["surfaceId"] as? UUID
 #if DEBUG
             if isReactGrabPasteback {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "reactGrab.pasteback h2.surfaceReadyEvent " +
                     "workspace=\(Self.debugShortId(workspaceId)) " +
                     "surface=\(Self.debugShortId(surfaceId)) " +
@@ -11611,7 +11611,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 resolved = true
 #if DEBUG
                 if isReactGrabPasteback {
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "reactGrab.pasteback h2.send.timeout " +
                         "workspace=\(Self.debugShortId(tab.id)) " +
                         "preferred=\(Self.debugShortId(preferredPanelId)) " +
@@ -11641,7 +11641,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     @objc func openDebugScrollbackTab(_ sender: Any?) {
         guard let tabManager else { return }
         guard let tab = tabManager.addWorkspaceIfActive() else { return }
-        let config = GhosttyConfig.loadForCmux()
+        let config = GhosttyConfig.loadForCmdr()
         let minimumTargetBytes = 2_000_000
         let maximumTargetBytes = 200_000_000
         let minimumLineCount = 2000
@@ -11741,7 +11741,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             var slowWorkspaceCount = 0
             var worstWorkspaceMs: Double = 0
 
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "stress.setup.start workspaces=\(self.debugStressWorkspaceCount) panes=\(self.debugStressPaneCount) " +
                 "tabsPerPane=\(self.debugStressTabsPerPane) lagProbe=1"
             )
@@ -11776,7 +11776,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
                 if workspaceMs >= 35 || ((index + 1) % 5 == 0) {
                     let pending = self.pendingDebugTerminalSurfaceCount(in: created)
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "stress.setup.workspace idx=\(index + 1)/\(self.debugStressWorkspaceCount) " +
                         "ms=\(String(format: "%.2f", workspaceMs)) failures=\(layoutFailures) pending=\(pending)"
                     )
@@ -11802,7 +11802,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager.selectedTabId = originalSelectedWorkspaceId
             }
 
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "stress.setup.done createMs=\(String(format: "%.2f", creationElapsedMs)) " +
                 "loadMs=\(String(format: "%.2f", loadStats.elapsedMs)) loadedPanels=\(loadStats.loadedPanels) " +
                 "loadFailures=\(loadStats.failedPanels) totalMs=\(String(format: "%.2f", totalElapsedMs)) " +
@@ -11996,7 +11996,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 }
             }
 
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "stress.setup.queue workspace=\(workspaceIndex + 1)/\(workspaces.count) " +
                 "mounted=\(mountedWorkspaceCount)/\(workspaces.count) queued=\(queuedTargets.count)"
             )
@@ -12008,7 +12008,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let failedPanels = waitResult.pendingTargets.count
         let loadedPanels = max(0, queuedTargets.count - failedPanels)
         for target in waitResult.pendingTargets {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "stress.setup.surfaceTimeout workspace=\(target.workspace.id.uuidString.prefix(5)) " +
                 "panel=\(target.panelId.uuidString.prefix(5)) pane=\(target.paneId.id.uuidString.prefix(5))"
             )
@@ -12079,7 +12079,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         )
 
-        cmuxDebugLog("stress.setup.mount mounted=\(mountedWorkspaceCount)/\(workspaces.count)")
+        cmdrDebugLog("stress.setup.mount mounted=\(mountedWorkspaceCount)/\(workspaces.count)")
         return mountedWorkspaceCount
     }
 
@@ -12128,7 +12128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
             eventCount += 1
             if nextPending.count != pendingTargets.count || startedThisPass > 0 || eventCount == 1 {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "stress.setup.await event=\(eventCount) pending=\(nextPending.count) " +
                     "started=\(startedThisPass)"
                 )
@@ -12249,7 +12249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard elapsedMs >= thresholdMs else { return }
 
         let snapshot = debugStressLagSnapshot()
-        cmuxDebugLog(
+        cmdrDebugLog(
             "stress.inputLag path=appMonitor ms=\(String(format: "%.2f", elapsedMs)) " +
             "threshold=\(String(format: "%.2f", thresholdMs)) handled=\(handledByShortcut ? 1 : 0) " +
             "plain=\(isPlainTyping ? 1 : 0) repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) " +
@@ -12270,7 +12270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !didSetupJumpUnreadUITest else { return }
         didSetupJumpUnreadUITest = true
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_JUMP_UNREAD_SETUP"] == "1" else { return }
+        guard env["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" else { return }
         guard let notificationStore else { return }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
@@ -12340,7 +12340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func armJumpUnreadFocusRecord(tabId: UUID, surfaceId: UUID) {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
+        guard let path = env["CMDR_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
         jumpUnreadFocusExpectation = (tabId: tabId, surfaceId: surfaceId)
         installJumpUnreadFocusObserverIfNeeded()
     }
@@ -12372,7 +12372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func writeJumpUnreadTestData(_ updates: [String: String]) {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
+        guard let path = env["CMDR_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
         var payload = loadJumpUnreadTestData(at: path)
         for (key, value) in updates {
             payload[key] = value
@@ -12393,15 +12393,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !didSetupGotoSplitUITest else { return }
         didSetupGotoSplitUITest = true
         let env = ProcessInfo.processInfo.environment
-        if env["CMUX_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1" {
+        if env["CMDR_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1" {
             installGotoSplitUITestFocusObserversIfNeeded()
             startGotoSplitRecordOnlyRecorder()
             return
         }
-        guard env["CMUX_UI_TEST_GOTO_SPLIT_SETUP"] == "1" else { return }
+        guard env["CMDR_UI_TEST_GOTO_SPLIT_SETUP"] == "1" else { return }
         guard tabManager != nil else { return }
 
-        let useGhosttyConfig = env["CMUX_UI_TEST_GOTO_SPLIT_USE_GHOSTTY_CONFIG"] == "1"
+        let useGhosttyConfig = env["CMDR_UI_TEST_GOTO_SPLIT_USE_GHOSTTY_CONFIG"] == "1"
 
         if useGhosttyConfig {
             // Keep the test hermetic: ensure the app does not accidentally pass using a persisted
@@ -12439,7 +12439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         func hasMainTerminalWindow() -> Bool {
             NSApp.windows.contains { window in
                 guard let raw = window.identifier?.rawValue else { return false }
-                return raw == "cmux.main" || raw.hasPrefix("cmux.main.")
+                return raw == "cmdr.main" || raw.hasPrefix("cmdr.main.")
             }
         }
 
@@ -12456,7 +12456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             guard let tabManager = self.tabManager else { return }
 
-            let layout = env["CMUX_UI_TEST_GOTO_SPLIT_LAYOUT"]?
+            let layout = env["CMDR_UI_TEST_GOTO_SPLIT_LAYOUT"]?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
             if layout == "three_pane_terminal" {
@@ -12474,7 +12474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return
             }
 
-            let requestedBrowserURL = env["CMUX_UI_TEST_GOTO_SPLIT_BROWSER_URL"]?
+            let requestedBrowserURL = env["CMDR_UI_TEST_GOTO_SPLIT_BROWSER_URL"]?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let url = requestedBrowserURL.flatMap { rawURL in
                 guard !rawURL.isEmpty else { return nil }
@@ -12507,17 +12507,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard !didSetupBonsplitTabDragUITest else { return }
         didSetupBonsplitTabDragUITest = true
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1" else { return }
+        guard env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1" else { return }
         guard tabManager != nil else { return }
-        let startWithHiddenSidebar = env["CMUX_UI_TEST_BONSPLIT_START_WITH_HIDDEN_SIDEBAR"] == "1"
-        let showRightSidebar = env["CMUX_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1"
-        let fourTabSetup = env["CMUX_UI_TEST_BONSPLIT_FOUR_TAB_SETUP"] == "1"
+        let startWithHiddenSidebar = env["CMDR_UI_TEST_BONSPLIT_START_WITH_HIDDEN_SIDEBAR"] == "1"
+        let showRightSidebar = env["CMDR_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1"
+        let fourTabSetup = env["CMDR_UI_TEST_BONSPLIT_FOUR_TAB_SETUP"] == "1"
 
         let deadline = Date().addingTimeInterval(20.0)
         func mainWindowContextForUITest() -> (window: NSWindow, context: MainWindowContext)? {
             for window in NSApp.windows {
                 guard let raw = window.identifier?.rawValue else { continue }
-                guard raw == "cmux.main" || raw.hasPrefix("cmux.main.") else { continue }
+                guard raw == "cmdr.main" || raw.hasPrefix("cmdr.main.") else { continue }
                 guard let context = self.contextForMainTerminalWindow(window),
                       context.fileExplorerState != nil else {
                     continue
@@ -12542,7 +12542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let screenFrame = mainWindow.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
             if let screenFrame {
                 let targetSize: NSSize
-                if let rawSize = env["CMUX_UI_TEST_BONSPLIT_WINDOW_SIZE"] {
+                if let rawSize = env["CMDR_UI_TEST_BONSPLIT_WINDOW_SIZE"] {
                     let parts = rawSize
                         .split(separator: "x", maxSplits: 1)
                         .compactMap { Double(String($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
@@ -12612,11 +12612,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 deltaPanelId = createdDeltaPanelId
                 workspace.setPanelCustomTitle(panelId: createdDeltaPanelId, title: deltaTitle)
             }
-            if let rawActionButtonCount = env["CMUX_UI_TEST_BONSPLIT_ACTION_BUTTON_COUNT"],
+            if let rawActionButtonCount = env["CMDR_UI_TEST_BONSPLIT_ACTION_BUTTON_COUNT"],
                let requestedActionButtonCount = Int(rawActionButtonCount),
                requestedActionButtonCount > 0 {
-                guard let cmuxConfigStore = context.cmuxConfigStore else {
-                    self.writeBonsplitTabDragUITestData(["setupError": "Missing cmux config store"])
+                guard let cmdrConfigStore = context.cmdrConfigStore else {
+                    self.writeBonsplitTabDragUITestData(["setupError": "Missing cmdr config store"])
                     return
                 }
                 let actionButtonCount = min(requestedActionButtonCount, 32)
@@ -12628,8 +12628,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                         ),
                         Int64(index)
                     )
-                    return CmuxSurfaceTabBarButton.actionReference(
-                        "cmux-ui-test-action-\(index)",
+                    return CmdrSurfaceTabBarButton.actionReference(
+                        "cmdr-ui-test-action-\(index)",
                         title: actionTitle,
                         icon: .symbol("circle.fill"),
                         tooltip: actionTitle
@@ -12638,7 +12638,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 workspace.applySurfaceTabBarButtons(
                     buttons,
                     sourcePath: nil,
-                    globalConfigPath: cmuxConfigStore.globalConfigPath,
+                    globalConfigPath: cmdrConfigStore.globalConfigPath,
                     terminalCommandSourcePaths: [:],
                     workspaceCommands: [:]
                 )
@@ -12646,7 +12646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if startWithHiddenSidebar {
                 context.sidebarState.setVisible(false)
             }
-            if env["CMUX_UI_TEST_BONSPLIT_CLOUD_WORKSPACE"] == "1" {
+            if env["CMDR_UI_TEST_BONSPLIT_CLOUD_WORKSPACE"] == "1" {
                 // Binds the workspace to a Cloud machine without a transport, so the
                 // Cloud pane destinations (CloudSurfaceDropGate) cover its tab strips.
                 workspace.cloudVMBinding = WorkspaceCloudVMBinding(vmID: "ui-test-cloud-vm", isBase: false)
@@ -12656,7 +12656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     self.writeBonsplitTabDragUITestData(["setupError": "Missing right sidebar state"])
                     return
                 }
-                fileExplorerState.mode = env["CMUX_UI_TEST_BONSPLIT_RIGHT_SIDEBAR_MODE"]
+                fileExplorerState.mode = env["CMDR_UI_TEST_BONSPLIT_RIGHT_SIDEBAR_MODE"]
                     .flatMap(RightSidebarMode.init(rawValue:)) ?? .files
                 fileExplorerState.setVisible(true)
             }
@@ -12705,8 +12705,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func bonsplitTabDragUITestDataPath() -> String? {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1",
-              let path = env["CMUX_UI_TEST_BONSPLIT_TAB_DRAG_PATH"],
+        guard env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1",
+              let path = env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_PATH"],
               !path.isEmpty else {
             return nil
         }
@@ -12785,13 +12785,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
     private func isGotoSplitUITestRecordingEnabled() -> Bool {
         let env = ProcessInfo.processInfo.environment
-        return env["CMUX_UI_TEST_GOTO_SPLIT_SETUP"] == "1" || env["CMUX_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1"
+        return env["CMDR_UI_TEST_GOTO_SPLIT_SETUP"] == "1" || env["CMDR_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1"
     }
 
     private func gotoSplitUITestDataPath() -> String? {
         guard isGotoSplitUITestRecordingEnabled() else { return nil }
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
+        guard let path = env["CMDR_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
         return path
     }
 
@@ -12843,10 +12843,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let currentResponder = (NSApp.keyWindow ?? NSApp.mainWindow)?.firstResponder
         updates["firstResponderTerminalPanelId"] =
             currentResponder
-                .cmuxStrictOwningGhosttyView()?
+                .cmdrStrictOwningGhosttyView()?
                 .terminalSurface?.id.uuidString ?? ""
 
-        updates.merge(cmuxFindResponderSnapshot()) { _, new in new }
+        updates.merge(cmdrFindResponderSnapshot()) { _, new in new }
         return updates
     }
 
@@ -12908,7 +12908,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 "ghosttyGotoSplitNextShortcut": ghosttyGotoSplitNextShortcut?.displayString ?? "",
                 "webViewFocused": "true"
             ])
-            if ProcessInfo.processInfo.environment["CMUX_UI_TEST_GOTO_SPLIT_INPUT_SETUP"] == "1" {
+            if ProcessInfo.processInfo.environment["CMDR_UI_TEST_GOTO_SPLIT_INPUT_SETUP"] == "1" {
                 setupFocusedInputForGotoSplitUITest(panel: panel)
             }
         }
@@ -13140,11 +13140,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               secondaryCenterY: -1,
               activeId: active && typeof active.id === "string" ? active.id : "",
               activeTag: active && active.tagName ? active.tagName.toLowerCase() : "",
-              trackerInstalled: window.__cmuxAddressBarFocusTrackerInstalled === true,
+              trackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true,
               trackedStateId:
-                window.__cmuxAddressBarFocusState &&
-                typeof window.__cmuxAddressBarFocusState.id === "string"
-                  ? window.__cmuxAddressBarFocusState.id
+                window.__cmdrAddressBarFocusState &&
+                typeof window.__cmdrAddressBarFocusState.id === "string"
+                  ? window.__cmdrAddressBarFocusState.id
                   : "",
               readyState: String(document.readyState || "")
             };
@@ -13178,10 +13178,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               return input;
             };
 
-            let container = document.getElementById("cmux-ui-test-focus-container");
+            let container = document.getElementById("cmdr-ui-test-focus-container");
             if (!container || !container.tagName || container.tagName.toLowerCase() !== "div") {
               container = document.createElement("div");
-              container.id = "cmux-ui-test-focus-container";
+              container.id = "cmdr-ui-test-focus-container";
               document.body.appendChild(container);
             }
             container.style.position = "fixed";
@@ -13197,8 +13197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             container.style.boxShadow = "0 2px 10px rgba(0,0,0,0.2)";
             container.style.zIndex = "2147483647";
 
-            const input = ensureInput("cmux-ui-test-focus-input", "cmux-ui-focus-primary");
-            const secondaryInput = ensureInput("cmux-ui-test-focus-input-secondary", "cmux-ui-focus-secondary");
+            const input = ensureInput("cmdr-ui-test-focus-input", "cmdr-ui-focus-primary");
+            const secondaryInput = ensureInput("cmdr-ui-test-focus-input-secondary", "cmdr-ui-focus-secondary");
             if (input.parentElement !== container) {
               container.appendChild(input);
             }
@@ -13212,19 +13212,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               input.setSelectionRange(end, end);
             }
 
-            let trackedFocusId = input.getAttribute("data-cmux-addressbar-focus-id");
+            let trackedFocusId = input.getAttribute("data-cmdr-addressbar-focus-id");
             if (!trackedFocusId) {
-              trackedFocusId = "cmux-ui-test-focus-input-tracked";
-              input.setAttribute("data-cmux-addressbar-focus-id", trackedFocusId);
+              trackedFocusId = "cmdr-ui-test-focus-input-tracked";
+              input.setAttribute("data-cmdr-addressbar-focus-id", trackedFocusId);
             }
             const selectionStart = typeof input.selectionStart === "number" ? input.selectionStart : null;
             const selectionEnd = typeof input.selectionEnd === "number" ? input.selectionEnd : null;
             if (
-              !window.__cmuxAddressBarFocusState ||
-              typeof window.__cmuxAddressBarFocusState.id !== "string" ||
-              window.__cmuxAddressBarFocusState.id !== trackedFocusId
+              !window.__cmdrAddressBarFocusState ||
+              typeof window.__cmdrAddressBarFocusState.id !== "string" ||
+              window.__cmdrAddressBarFocusState.id !== trackedFocusId
             ) {
-              window.__cmuxAddressBarFocusState = { id: trackedFocusId, selectionStart, selectionEnd };
+              window.__cmdrAddressBarFocusState = { id: trackedFocusId, selectionStart, selectionEnd };
             }
 
             const secondaryRect = secondaryInput.getBoundingClientRect();
@@ -13247,17 +13247,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               secondaryCenterY,
               activeId: active && typeof active.id === "string" ? active.id : "",
               activeTag: active && active.tagName ? active.tagName.toLowerCase() : "",
-              trackerInstalled: window.__cmuxAddressBarFocusTrackerInstalled === true,
+              trackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true,
               trackedStateId:
-                window.__cmuxAddressBarFocusState &&
-                typeof window.__cmuxAddressBarFocusState.id === "string"
-                  ? window.__cmuxAddressBarFocusState.id
+                window.__cmdrAddressBarFocusState &&
+                typeof window.__cmdrAddressBarFocusState.id === "string"
+                  ? window.__cmdrAddressBarFocusState.id
                   : "",
               readyState: String(document.readyState || "")
             };
           };
           const ready = () =>
-            window.__cmuxAddressBarFocusTrackerInstalled === true &&
+            window.__cmdrAddressBarFocusTrackerInstalled === true &&
             String(document.readyState || "") === "complete";
 
           if (ready()) {
@@ -13434,7 +13434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                   type: "",
                   editable: "false",
                   trackedFocusStateId: "",
-                  focusTrackerInstalled: window.__cmuxAddressBarFocusTrackerInstalled === true ? "true" : "false"
+                  focusTrackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true ? "true" : "false"
                 };
               }
               const tag = (active.tagName || "").toLowerCase();
@@ -13449,12 +13449,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 type,
                 editable: editable ? "true" : "false",
                 trackedFocusStateId:
-                  window.__cmuxAddressBarFocusState &&
-                  typeof window.__cmuxAddressBarFocusState.id === "string"
-                    ? window.__cmuxAddressBarFocusState.id
+                  window.__cmdrAddressBarFocusState &&
+                  typeof window.__cmdrAddressBarFocusState.id === "string"
+                    ? window.__cmdrAddressBarFocusState.id
                     : "",
                 focusTrackerInstalled:
-                  window.__cmuxAddressBarFocusTrackerInstalled === true ? "true" : "false"
+                  window.__cmdrAddressBarFocusTrackerInstalled === true ? "true" : "false"
               };
             } catch (_) {
               return {
@@ -13536,7 +13536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func gotoSplitUITestExpectedInputId() -> String? {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
+        guard let path = env["CMDR_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
         return loadGotoSplitTestData(at: path)["webInputFocusElementId"]
     }
 
@@ -13727,8 +13727,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         didSetupMultiWindowNotificationsUITest = true
 
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_MULTI_WINDOW_NOTIF_SETUP"] == "1" else { return }
-        guard let path = env["CMUX_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
+        guard env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_SETUP"] == "1" else { return }
+        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
 
         try? FileManager.default.removeItem(atPath: path)
 
@@ -13938,7 +13938,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         surfaceId: UUID
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_NOTIFY_SOURCE_TERMINAL_READY"] == "1" else { return }
+        guard env["CMDR_UI_TEST_NOTIFY_SOURCE_TERMINAL_READY"] == "1" else { return }
 
         writeMultiWindowNotificationTestData([
             "sourceTerminalReady": "pending",
@@ -14071,18 +14071,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         socketPath: String
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_WINDOW_ROUTE_CLI"] == "1" else { return }
+        guard env["CMDR_UI_TEST_WINDOW_ROUTE_CLI"] == "1" else { return }
         let currentStatus = loadMultiWindowNotificationTestData(at: path)["windowRouteStatus"] ?? ""
         guard currentStatus.isEmpty else { return }
 
-        let title = env["CMUX_UI_TEST_WINDOW_ROUTE_CLI_TITLE"] ?? "window-route-\(UUID().uuidString.prefix(8))"
+        let title = env["CMDR_UI_TEST_WINDOW_ROUTE_CLI_TITLE"] ?? "window-route-\(UUID().uuidString.prefix(8))"
         writeMultiWindowNotificationTestData([
             "windowRouteTitle": title,
             "windowRouteStatus": "pending",
             "windowRouteFailure": "",
         ], at: path)
 
-        guard let cliURL = Bundle.main.resourceURL?.appendingPathComponent("bin/cmux"),
+        guard let cliURL = Bundle.main.resourceURL?.appendingPathComponent("bin/cmdr"),
               FileManager.default.isExecutableFile(atPath: cliURL.path) else {
             writeMultiWindowNotificationTestData([
                 "windowRouteStatus": "0",
@@ -14092,7 +14092,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         let processEnv = env.merging([
-            "CMUXTERM_CLI_RESPONSE_TIMEOUT_SEC": "6",
+            "CMDRTERM_CLI_RESPONSE_TIMEOUT_SEC": "6",
         ]) { _, new in new }
 
         let health = TerminalController.shared.socketListenerHealth(expectedSocketPath: socketPath)
@@ -14165,11 +14165,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         window2Id: UUID? = nil
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_SOCKET_SANITY"] == "1" else { return }
+        guard env["CMDR_UI_TEST_SOCKET_SANITY"] == "1" else { return }
 
         guard let config = socketListenerConfigurationIfEnabled() else {
             writeMultiWindowNotificationTestData([
-                "socketExpectedPath": env["CMUX_SOCKET_PATH"] ?? "",
+                "socketExpectedPath": env["CMDR_SOCKET_PATH"] ?? "",
                 "socketMode": "off",
                 "socketReady": "0",
                 "socketPingResponse": "",
@@ -14287,7 +14287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         sidebarSelection: SidebarSelection
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
+        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
         let sidebarSelectionString: String = {
             switch sidebarSelection {
             case .tabs: return "tabs"
@@ -14309,7 +14309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         titlebarAccessoryController.attach(to: window)
     }
 
-    // Satisfies CmuxAppKitSupportUI's WindowDecorating seam (see extension below).
+    // Satisfies CmdrAppKitSupportUI's WindowDecorating seam (see extension below).
     func applyWindowDecorations(to window: NSWindow) {
         windowDecorationsController.apply(to: window)
     }
@@ -14341,7 +14341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) -> TerminalNotification? {
         guard let notificationStore else { return nil }
 #if DEBUG
-        if ProcessInfo.processInfo.environment["CMUX_UI_TEST_JUMP_UNREAD_SETUP"] == "1" {
+        if ProcessInfo.processInfo.environment["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" {
             writeJumpUnreadTestData([
                 "jumpUnreadInvoked": "1",
                 "jumpUnreadNotificationCount": String(notificationStore.notifications.count),
@@ -14361,7 +14361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Forwards to `notificationNavigation` (the extracted
     /// `NotificationNavigationCoordinator` and its `FocusedNotificationMarker`).
     /// The state machine and its workspace/store predicates now live in
-    /// `CmuxNotifications`, reached through the `FocusedNotificationResolving`
+    /// `CmdrNotifications`, reached through the `FocusedNotificationResolving`
     /// seam (see `AppDelegate+NotificationNavSeams.swift`). `preferredWindow` is
     /// passed through as the opaque resolver token.
     @discardableResult
@@ -14402,13 +14402,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
     static func setWindowFirstResponderGuardTesting(currentEvent: NSEvent?, hitView: NSView?) {
-        cmuxFirstResponderGuardCurrentEventOverride = currentEvent
-        cmuxFirstResponderGuardHitViewOverride = hitView
+        cmdrFirstResponderGuardCurrentEventOverride = currentEvent
+        cmdrFirstResponderGuardHitViewOverride = hitView
     }
 
     static func clearWindowFirstResponderGuardTesting() {
-        cmuxFirstResponderGuardCurrentEventOverride = nil
-        cmuxFirstResponderGuardHitViewOverride = nil
+        cmdrFirstResponderGuardCurrentEventOverride = nil
+        cmdrFirstResponderGuardHitViewOverride = nil
     }
 #endif
 
@@ -14445,13 +14445,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 let preludeStart = ProcessInfo.processInfo.systemUptime
                 var preludeMs: Double = 0
                 var shortcutMs: Double = 0
-                CmuxTypingTiming.logEventDelay(path: "appMonitor", event: event)
+                CmdrTypingTiming.logEventDelay(path: "appMonitor", event: event)
                 let shortcutMonitorTraceEnabled =
                     Self.shortcutMonitorTraceEnvironmentEnabled
-                    || UserDefaults.standard.bool(forKey: "cmuxShortcutMonitorTrace")
+                    || UserDefaults.standard.bool(forKey: "cmdrShortcutMonitorTrace")
                 if shortcutMonitorTraceEnabled {
                     let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "monitor.keyDown: \(NSWindow.keyDescription(event)) fr=\(frType) addrBarId=\(self.browserAddressBarFocusedPanelId?.uuidString.prefix(8) ?? "nil") \(self.debugShortcutRouteSnapshot(event: event))"
                     )
                 }
@@ -14459,14 +14459,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     self.logDeveloperToolsShortcutSnapshot(phase: "monitor.pre.\(probeKind)", event: event)
                 }
                 preludeMs = (ProcessInfo.processInfo.systemUptime - preludeStart) * 1000.0
-                let shortcutTimingStart = CmuxTypingTiming.start()
+                let shortcutTimingStart = CmdrTypingTiming.start()
 #endif
                 let shortcutStart = ProcessInfo.processInfo.systemUptime
-                let handledByShortcut = cmuxCloseFocusedTerminalFindForEscape(event: event, appDelegate: self)
+                let handledByShortcut = cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: self)
                     || self.handleCustomShortcut(event: event)
 #if DEBUG
                 shortcutMs = (ProcessInfo.processInfo.systemUptime - shortcutStart) * 1000.0
-                CmuxTypingTiming.logDuration(
+                CmdrTypingTiming.logDuration(
                     path: "appMonitor.handleCustomShortcut",
                     startedAt: shortcutTimingStart,
                     event: event,
@@ -14479,7 +14479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     elapsedMs: shortcutElapsedMs
                 )
                 let totalMs = (ProcessInfo.processInfo.systemUptime - phaseTotalStart) * 1000.0
-                CmuxTypingTiming.logBreakdown(
+                CmdrTypingTiming.logBreakdown(
                     path: "appMonitor.phase",
                     totalMs: totalMs,
                     event: event,
@@ -14493,7 +14493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
                 if handledByShortcut {
 #if DEBUG
-                    cmuxDebugLog("  → consumed by handleCustomShortcut")
+                    cmdrDebugLog("  → consumed by handleCustomShortcut")
 #endif
                     return nil // Consume the event
                 }
@@ -14602,16 +14602,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     @MainActor
-    func cmuxConfigDiagnosticsDidReload(source: String, messages: [String]) {
-        cmuxConfigDiagnosticMessages[source] = messages
+    func cmdrConfigDiagnosticsDidReload(source: String, messages: [String]) {
+        cmdrConfigDiagnosticMessages[source] = messages
         updateConfigurationDiagnosticsNotice()
     }
 
     @MainActor
-    private func refreshCmuxConfigDiagnostics() {
+    private func refreshCmdrConfigDiagnostics() {
         var messagesByStore: [String: [String]] = [:]
         for context in mainWindowContexts.values {
-            guard let store = context.cmuxConfigStore else { continue }
+            guard let store = context.cmdrConfigStore else { continue }
             let messages = store.configurationIssues.compactMap { issue -> String? in
                 guard let path = issue.sourcePath else { return nil }
                 let location = issue.line.map { "\(path):\($0)" } ?? path
@@ -14619,9 +14619,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             messagesByStore[String(ObjectIdentifier(store).hashValue)] = messages
         }
-        messagesByStore[CmuxSettingsFileStore.defaultPrimaryPath] =
+        messagesByStore[CmdrSettingsFileStore.defaultPrimaryPath] =
             KeyboardShortcutSettings.settingsFileStore.configurationIssues
-        cmuxConfigDiagnosticMessages = messagesByStore
+        cmdrConfigDiagnosticMessages = messagesByStore
         updateConfigurationDiagnosticsNotice()
     }
 
@@ -14630,7 +14630,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         var seen = Set<String>()
         let diagnosticMessages = (
             GhosttyApp.shared.lastLoadedConfigDiagnosticMessages
-                + cmuxConfigDiagnosticMessages.values.flatMap { $0 }
+                + cmdrConfigDiagnosticMessages.values.flatMap { $0 }
         ).filter { seen.insert($0).inserted }
         ghosttyConfigDiagnosticsNoticePresenter.update(
             diagnosticMessages: diagnosticMessages
@@ -14720,7 +14720,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             GhosttyApp.ConfigurationReloadCommitCompletion? = nil
     ) -> Bool {
 #if DEBUG
-        cmuxDebugLog("reload.config.request source=\(source) soft=\(soft)")
+        cmdrDebugLog("reload.config.request source=\(source) soft=\(soft)")
 #endif
         return GhosttyApp.shared.reloadConfiguration(
             soft: soft,
@@ -14733,14 +14733,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     @MainActor
-    func reloadCmuxConfigStores(source: String) {
+    func reloadCmdrConfigStores(source: String) {
         configStoreReloadCoordinator.reload(source: source)
         reconcileSocketListenerConfiguration(source: source)
-        refreshCmuxConfigDiagnostics()
+        refreshCmdrConfigDiagnostics()
     }
 
-    var reloadableConfigStores: [any CmuxConfigStoreReloading] {
-        mainWindowContexts.values.compactMap { $0.cmuxConfigStore }
+    var reloadableConfigStores: [any CmdrConfigStoreReloading] {
+        mainWindowContexts.values.compactMap { $0.cmdrConfigStore }
     }
 
     func refreshWindowTitlesAfterConfigReload() {
@@ -14834,7 +14834,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // A recorder being armed must suppress every app-level shortcut so the
         // keystroke reaches it to be rebound. The legacy in-app recorder signals
         // this via `KeyboardShortcutRecorderActivity`; the live Settings UI uses
-        // the `CmuxSettingsUI` package recorder, which publishes its own armed
+        // the `CmdrSettingsUI` package recorder, which publishes its own armed
         // flag (it cannot reach the app-target activity type). Honor both — or
         // the numbered ⌃/⌘1–9 handler below silently eats keystrokes mid-record
         // and the recorder never captures (issue #5189).
@@ -14951,7 +14951,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if browserFocusModePanelForShortcutEvent(event) != nil {
 #if DEBUG
-            cmuxDebugLog("browser.focusMode.shortcutMonitor.bypass \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("browser.focusMode.shortcutMonitor.bypass \(debugShortcutRouteSnapshot(event: event))")
 #endif
             return false
         }
@@ -14989,7 +14989,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
         if event.keyCode == 36 || event.keyCode == 76 {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.return.raw " +
                 "interactive=\(commandPaletteInteractiveInTargetWindow ? 1 : 0) " +
                 "effective=\(commandPaletteEffectiveInTargetWindow ? 1 : 0) " +
@@ -15015,7 +15015,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return activePaletteWindow
             }()
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.escape route target={\(debugWindowToken(commandPaletteTargetWindow))} " +
                 "active={\(debugWindowToken(activePaletteWindow))} " +
                 "visibleTarget=\(commandPaletteVisibleInTargetWindow ? 1 : 0) " +
@@ -15029,7 +15029,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                !commandPaletteVisibleInTargetWindow,
                !commandPalettePendingOpenInTargetWindow,
                (commandPaletteOverlayVisibleInTargetWindow || commandPaletteResponderActiveInTargetWindow) {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.escape stateMismatch target={\(debugWindowToken(commandPaletteTargetWindow))} " +
                     "overlayTarget=\(commandPaletteOverlayVisibleInTargetWindow ? 1 : 0) " +
                     "responderTarget=\(commandPaletteResponderActiveInTargetWindow ? 1 : 0)"
@@ -15040,7 +15040,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                isCommandPaletteEffectivelyVisible(in: paletteWindow) {
                 if commandPaletteMarkedTextInput(in: paletteWindow) != nil {
 #if DEBUG
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "shortcut.escape imeMarkedTextBypass consumed=0 target={\(debugWindowToken(paletteWindow))}"
                     )
 #endif
@@ -15050,7 +15050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 beginCommandPaletteEscapeSuppression(for: paletteWindow)
                 NotificationCenter.default.post(name: .commandPaletteDismissRequested, object: paletteWindow)
 #if DEBUG
-                cmuxDebugLog("shortcut.escape paletteDismiss consumed=1 target={\(debugWindowToken(paletteWindow))}")
+                cmdrDebugLog("shortcut.escape paletteDismiss consumed=1 target={\(debugWindowToken(paletteWindow))}")
 #endif
                 return true
             }
@@ -15059,7 +15059,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ?? shortcutRoutingActiveWindow
             if shouldConsumeSuppressedEscape(event: event, window: suppressionWindow) {
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.escape suppressionConsume consumed=1 target={\(debugWindowToken(suppressionWindow))} " +
                     "repeat=\(event.isARepeat ? 1 : 0)"
                 )
@@ -15069,7 +15069,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let requestAge = recentCommandPaletteRequestAge(for: suppressionWindow) {
                 beginCommandPaletteEscapeSuppression(for: suppressionWindow)
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.escape requestGraceConsume consumed=1 target={\(debugWindowToken(suppressionWindow))} " +
                     "ageMs=\(Int(requestAge * 1000)) repeat=\(event.isARepeat ? 1 : 0)"
                 )
@@ -15077,7 +15077,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.escape paletteDismiss consumed=0 target={\(debugWindowToken(commandPaletteTargetWindow))} " +
                 "active={\(debugWindowToken(activePaletteWindow))}"
             )
@@ -15138,7 +15138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             )
 #if DEBUG
             if event.keyCode == 36 || event.keyCode == 76 {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.palette.return target={\(debugWindowToken(paletteWindow))} " +
                     "mode=\(paletteSnapshot.mode) " +
                     "inline=\(paletteUsesInlineReturnHandling ? 1 : 0) " +
@@ -15165,11 +15165,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // (e.g., split that doesn't properly blur the address bar). If the first responder
         // is a terminal surface, the address bar can't be focused.
         if browserAddressBarFocusedPanelId != nil,
-           (shortcutRoutingKeyWindow?.firstResponder).cmuxStrictOwningGhosttyView() != nil {
+           (shortcutRoutingKeyWindow?.firstResponder).cmdrStrictOwningGhosttyView() != nil {
 #if DEBUG
             let stalePanelToken = browserAddressBarFocusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
             let firstResponderType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.staleClear panel=\(stalePanelToken) " +
                 "reason=terminal_first_responder fr=\(firstResponderType)"
             )
@@ -15185,7 +15185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if CmuxFeatureFlags.shared.isAgentInboxQuickViewEnabled,
+        if CmdrFeatureFlags.shared.isAgentInboxQuickViewEnabled,
            matchConfiguredShortcut(event: event, action: .agentInbox) {
             let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
             requestAgentInbox(preferredWindow: targetWindow, source: "shortcut.agentInbox")
@@ -15227,7 +15227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             ?? shortcutRoutingKeyWindow
         let shortcutResponderForMarkedText = shortcutWindowForMarkedText?.firstResponder
         if !normalizedFlags.contains(.command) {
-            if let ghosttyView = shortcutResponderForMarkedText.cmuxStrictOwningGhosttyView(),
+            if let ghosttyView = shortcutResponderForMarkedText.cmdrStrictOwningGhosttyView(),
                ghosttyView.hasMarkedText() {
                 return false
             }
@@ -15318,7 +15318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         let hasEventWindowContext = shortcutEventHasAddressableWindow(event)
         let didSynchronizeShortcutContext = synchronizeShortcutRoutingContext(event: event)
-        let eventWindowMayRouteAuxiliaryShortcut = cmuxWindowShouldOwnCloseShortcut(
+        let eventWindowMayRouteAuxiliaryShortcut = cmdrWindowShouldOwnCloseShortcut(
             resolvedShortcutEventWindow(event)
         )
         if hasEventWindowContext && !didSynchronizeShortcutContext && !eventWindowMayRouteAuxiliaryShortcut {
@@ -15326,7 +15326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
 #if DEBUG
-            cmuxDebugLog("handleCustomShortcut: unresolved event window context; bypassing app shortcut handling")
+            cmdrDebugLog("handleCustomShortcut: unresolved event window context; bypassing app shortcut handling")
 #endif
             return false
         }
@@ -15336,7 +15336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         ) {
             return true
         }
-        if cmuxCloseFocusedTerminalFindForEscape(event: event, appDelegate: self) { return true }
+        if cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: self) { return true }
         if handleSimulatorShortcutRouting(event) { return true }
         if matchConfiguredShortcut(event: event, action: .find) {
             if performFocusedDockShortcut(
@@ -15347,7 +15347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
             let shortcutWindow = resolvedShortcutEventWindow(event)
-            cmuxRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
+            cmdrRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
         }
 
         // Keep keyboard routing deterministic after split close/reparent transitions:
@@ -15357,12 +15357,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let selected = tabManager?.selectedTabId?.uuidString.prefix(5) ?? "nil"
             let focused = tabManager?.selectedWorkspace?.focusedPanelId?.uuidString.prefix(5) ?? "nil"
             let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmuxDebugLog("shortcut.ctrlD stage=preReconcile selected=\(selected) focused=\(focused) fr=\(frType)")
+            cmdrDebugLog("shortcut.ctrlD stage=preReconcile selected=\(selected) focused=\(focused) fr=\(frType)")
 #endif
             tabManager?.reconcileFocusedPanelFromFirstResponderForKeyboard()
             #if DEBUG
             let frAfterType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmuxDebugLog("shortcut.ctrlD stage=postReconcile fr=\(frAfterType)")
+            cmdrDebugLog("shortcut.ctrlD stage=postReconcile fr=\(frAfterType)")
             writeChildExitKeyboardProbe([:], increments: ["probeAppShortcutCtrlDPassedCount": 1])
             #endif
             // Ctrl+D belongs to the focused terminal surface; never treat it as an app shortcut.
@@ -15414,14 +15414,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
 
-        let configuredCmuxShortcutContext = preferredMainWindowContextForShortcutRouting(event: event)
-        let configuredCmuxShortcutActions = configuredCmuxShortcutActions(for: configuredCmuxShortcutContext)
+        let configuredCmdrShortcutContext = preferredMainWindowContextForShortcutRouting(event: event)
+        let configuredCmdrShortcutActions = configuredCmdrShortcutActions(for: configuredCmdrShortcutContext)
 
         if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
            armConfiguredShortcutChordIfNeeded(
                event: event,
                actions: [],
-               shortcuts: configuredCmuxShortcutActions.compactMap(\.shortcut)
+               shortcuts: configuredCmdrShortcutActions.compactMap(\.shortcut)
            ) {
             return true
         }
@@ -15504,10 +15504,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if handleConfiguredCmuxShortcut(
+        if handleConfiguredCmdrShortcut(
             event: event,
-            actions: configuredCmuxShortcutActions,
-            context: configuredCmuxShortcutContext
+            actions: configuredCmdrShortcutActions,
+            context: configuredCmdrShortcutContext
         ) {
             return true
         }
@@ -15523,7 +15523,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if CmuxFeatureFlags.shared.isWindowHintsEnabled,
+        if CmdrFeatureFlags.shared.isWindowHintsEnabled,
            matchConfiguredShortcut(event: event, action: .showWindowHints),
            let window = mainWindowForShortcutEvent(event) {
             _ = WindowHintController.shared.toggle(in: window)
@@ -15532,7 +15532,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .newTab) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=newWorkspace \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=newWorkspace \(debugShortcutRouteSnapshot(event: event))")
 #endif
             performNewWorkspaceAction(
                 event: event,
@@ -15544,7 +15544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .newBrowserWorkspace) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=newBrowserWorkspace \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=newBrowserWorkspace \(debugShortcutRouteSnapshot(event: event))")
 #endif
             performNewBrowserWorkspaceAction(event: event, debugSource: "shortcut.optCmdN")
             return true
@@ -15552,7 +15552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .newLocalWorkspace) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=newLocalWorkspace \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=newLocalWorkspace \(debugShortcutRouteSnapshot(event: event))")
 #endif
             performNewLocalWorkspaceAction(event: event, debugSource: "shortcut.ctrlOptCmdN")
             return true
@@ -15560,7 +15560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .newCloudWorkspace) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=newCloudWorkspace \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=newCloudWorkspace \(debugShortcutRouteSnapshot(event: event))")
 #endif
             return performNewCloudWorkspaceOnResolvedMachineAction(
                 preferredWindow: mainWindowForShortcutEvent(event),
@@ -15570,7 +15570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .newCloudMachine) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=newCloudMachine \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=newCloudMachine \(debugShortcutRouteSnapshot(event: event))")
 #endif
             return performNewCloudMachineAction(event: event, debugSource: "shortcut.cmdShiftY")
         }
@@ -15655,7 +15655,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Check Jump to Unread shortcut
         if matchConfiguredShortcut(event: event, action: .jumpToUnread) {
 #if DEBUG
-            if ProcessInfo.processInfo.environment["CMUX_UI_TEST_JUMP_UNREAD_SETUP"] == "1" {
+            if ProcessInfo.processInfo.environment["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" {
                 writeJumpUnreadTestData(["jumpUnreadShortcutHandled": "1"])
             }
 #endif
@@ -15718,7 +15718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let handled = tabManager?.toggleFocusedTerminalCopyMode() ?? false
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.action name=toggleTerminalCopyMode handled=\(handled ? 1 : 0) " +
                 "\(debugShortcutRouteSnapshot(event: event))"
             )
@@ -15765,7 +15765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             let handled = routedManager?.sendCtrlFToFocusedTerminal() ?? false
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.action name=sendCtrlFToTerminal handled=\(handled ? 1 : 0) " +
                 "\(debugShortcutRouteSnapshot(event: event))"
             )
@@ -15808,7 +15808,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             let handled = routedManager?.clearFocusedTerminalKeepingScrollback() ?? false
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.action name=clearScreenKeepScrollback handled=\(handled ? 1 : 0) " +
                 "\(debugShortcutRouteSnapshot(event: event))"
             )
@@ -15822,7 +15822,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
 #if DEBUG
             let selected = routedManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "ws.shortcut dir=next repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) selected=\(selected)"
             )
 #endif
@@ -15834,7 +15834,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
 #if DEBUG
             let selected = routedManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "ws.shortcut dir=prev repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) selected=\(selected)"
             )
 #endif
@@ -15846,7 +15846,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
 #if DEBUG
             let selected = routedManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "ws.shortcut dir=next scope=group repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) selected=\(selected)"
             )
 #endif
@@ -15858,7 +15858,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
 #if DEBUG
             let selected = routedManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "ws.shortcut dir=prev scope=group repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) selected=\(selected)"
             )
 #endif
@@ -15903,7 +15903,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .editWorkspaceDescription) {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "shortcut.editWorkspaceDescription matched target={\(debugWindowToken(commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow))} " +
                 "\(debugShortcutRouteSnapshot(event: event))"
             )
@@ -15923,7 +15923,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .closeOtherTabsInPane) {
             if let targetWindow = event.window ?? shortcutRoutingActiveWindow,
-               targetWindow.identifier?.rawValue == "cmux.settings" {
+               targetWindow.identifier?.rawValue == "cmdr.settings" {
                 targetWindow.performClose(nil)
             } else if performFocusedDockShortcut(
                 .closeOtherTabsInPane,
@@ -15955,8 +15955,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // AppKit routes the event through the global shortcut handler first.
             if let targetWindow = auxiliaryWindowForFocusedCloseShortcut(event: event) {
 #if DEBUG
-                let route = targetWindow.identifier?.rawValue == "cmux.browser-popup" ? "browserPopup" : "auxWindow"
-                cmuxDebugLog("shortcut.closeTab route=\(route)")
+                let route = targetWindow.identifier?.rawValue == "cmdr.browser-popup" ? "browserPopup" : "auxWindow"
+                cmdrDebugLog("shortcut.closeTab route=\(route)")
 #endif
                 targetWindow.performClose(nil)
                 return true
@@ -15965,7 +15965,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if let routedManager {
 #if DEBUG
                     let selectedWorkspace = routedManager.selectedWorkspace
-                    cmuxDebugLog(
+                    cmdrDebugLog(
                         "shortcut.closeTab route=workspaceModel workspace=\(selectedWorkspace?.id.uuidString.prefix(5) ?? "nil") " +
                         "panel=\(selectedWorkspace?.focusedPanelId?.uuidString.prefix(5) ?? "nil") " +
                         "selected=\(routedManager.selectedTabId?.uuidString.prefix(5) ?? "nil")"
@@ -15974,7 +15974,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     routedManager.closeCurrentPanelWithConfirmation()
                 } else {
 #if DEBUG
-                    cmuxDebugLog("shortcut.closeTab route=noManager")
+                    cmdrDebugLog("shortcut.closeTab route=noManager")
 #endif
                     return false
                 }
@@ -16020,7 +16020,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let manager = tabManagerForNumberedShortcut(event: event),
                let targetIndex = manager.selectWorkspaceByNumber(digit) {
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "shortcut.action name=workspaceDigit digit=\(digit) targetIndex=\(targetIndex) manager=\(debugManagerToken(manager)) \(debugShortcutRouteSnapshot(event: event))"
                 )
 #endif
@@ -16131,7 +16131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         // Pane focus cycling. `focusPreviousPane` / `focusNextPane` are the
-        // cmux-owned rebindable entries (default unbound). Ghostty's imported
+        // cmdr-owned rebindable entries (default unbound). Ghostty's imported
         // goto_split:previous/next triggers (⌘[ / ⌘] in Ghostty's macOS
         // defaults) remain compatibility fallbacks that yield to any live
         // configured shortcut (matchesGhosttyGotoSplitFallback), so a bound
@@ -16237,7 +16237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let selectedWorkspace = routedTabs?.selectedWorkspace {
                 let originatingSurface = resolvedShortcutEventWindow(event)?
                     .firstResponder
-                    .cmuxStrictOwningGhosttyView()?
+                    .cmdrStrictOwningGhosttyView()?
                     .terminalSurface
                 let enqueueOutcome =
                     enqueueWorkspaceTerminalFontSizeChange(
@@ -16278,7 +16278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Configured split actions.
         if matchConfiguredShortcut(event: event, action: .splitRight) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=splitRight \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=splitRight \(debugShortcutRouteSnapshot(event: event))")
 #endif
             // When the Dock owns keyboard focus, split the focused Dock pane
             // instead of the main area (checked before the transient-focus
@@ -16303,7 +16303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .splitDown) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=splitDown \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=splitDown \(debugShortcutRouteSnapshot(event: event))")
 #endif
             if routeSplitToFocusedDock(
                 kind: .terminal,
@@ -16325,7 +16325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .splitBrowserRight) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=splitBrowserRight \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=splitBrowserRight \(debugShortcutRouteSnapshot(event: event))")
 #endif
             if routeSplitToFocusedDock(
                 kind: .browser,
@@ -16341,7 +16341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .splitBrowserDown) {
 #if DEBUG
-            cmuxDebugLog("shortcut.action name=splitBrowserDown \(debugShortcutRouteSnapshot(event: event))")
+            cmdrDebugLog("shortcut.action name=splitBrowserDown \(debugShortcutRouteSnapshot(event: event))")
 #endif
             if routeSplitToFocusedDock(
                 kind: .browser,
@@ -16780,7 +16780,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
         let directionLabel = direction.map { String(describing: $0) } ?? "splitGeometry"
         let firstResponderType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "split.shortcut suppressed dir=\(directionLabel) reason=transient_focus_state " +
             "fr=\(firstResponderType) hidden=\(hostedHiddenInHierarchy ? 1 : 0) " +
             "attached=\(hostedAttachedToWindow ? 1 : 0) " +
@@ -16822,7 +16822,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let handled {
             line += " handled=\(handled ? 1 : 0)"
         }
-        cmuxDebugLog(line)
+        cmdrDebugLog(line)
     }
 
     private func browserFocusStateSnapshot() -> String {
@@ -16853,7 +16853,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               let workspace = tabManager.selectedWorkspace,
               let panel = workspace.browserPanel(for: panelId) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.route panel=\(panelId.uuidString.prefix(5)) " +
                 "result=miss \(browserFocusStateSnapshot())"
             )
@@ -16861,7 +16861,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return false
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.route panel=\(panel.id.uuidString.prefix(5)) " +
             "workspace=\(workspace.id.uuidString.prefix(5)) result=hit \(browserFocusStateSnapshot())"
         )
@@ -16869,7 +16869,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         workspace.focusPanel(panel.id)
 #if DEBUG
         let focusedAfter = workspace.focusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.route panel=\(panel.id.uuidString.prefix(5)) " +
             "workspace=\(workspace.id.uuidString.prefix(5)) focusedAfter=\(focusedAfter)"
         )
@@ -16881,7 +16881,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func openBrowserAndFocusAddressBar(url: URL? = nil, insertAtEnd: Bool = false) -> UUID? {
         guard BrowserAvailabilitySettings.isEnabled() else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.openAndFocus result=blocked_browser_disabled " +
                 "insertAtEnd=\(insertAtEnd ? 1 : 0) url=\(redactedDebugURL(url))"
             )
@@ -16898,7 +16898,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             insertAtEnd: insertAtEnd
         ) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.openAndFocus result=open_failed insertAtEnd=\(insertAtEnd ? 1 : 0) " +
                 "url=\(redactedDebugURL(url)) \(browserFocusStateSnapshot())"
             )
@@ -16906,14 +16906,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return nil
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.openAndFocus result=open_ok panel=\(panelId.uuidString.prefix(5)) " +
             "insertAtEnd=\(insertAtEnd ? 1 : 0) url=\(redactedDebugURL(url))"
         )
 #endif
 #if DEBUG
         let didFocus = focusBrowserAddressBar(panelId: panelId)
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.openAndFocus result=focus_request panel=\(panelId.uuidString.prefix(5)) " +
             "focused=\(didFocus ? 1 : 0) \(browserFocusStateSnapshot())"
         )
@@ -16928,7 +16928,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Defensive gate: the extensions browser is part of the experimental
         // Extensions feature. Its entry points are hidden while disabled, but
         // guard here too so no other path can open it.
-        guard CmuxExtensionSidebarSelection.isEnabled else { return nil }
+        guard CmdrExtensionSidebarSelection.isEnabled else { return nil }
         let preferredWindow = anchorView?.window ?? shortcutRoutingActiveWindow
         let targetTabManager = synchronizeActiveMainWindowContext(preferredWindow: preferredWindow)
         guard let workspace = targetTabManager?.selectedWorkspace,
@@ -16952,7 +16952,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 browserAddressBarFocusedPanelId = nil
             }
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.request panel=\(panel.id.uuidString.prefix(5)) " +
                 "result=chromeless \(browserFocusStateSnapshot())"
             )
@@ -16960,21 +16960,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return false
         }
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.request panel=\(panel.id.uuidString.prefix(5)) " +
             "request=\(requestId.uuidString.prefix(8)) \(browserFocusStateSnapshot())"
         )
 #endif
         browserAddressBarFocusedPanelId = panel.id
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.sticky panel=\(panel.id.uuidString.prefix(5)) " +
             "request=\(requestId.uuidString.prefix(8)) \(browserFocusStateSnapshot())"
         )
 #endif
         NotificationCenter.default.post(name: .browserFocusAddressBar, object: panel.id)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.notify panel=\(panel.id.uuidString.prefix(5)) " +
             "request=\(requestId.uuidString.prefix(8))"
         )
@@ -16996,7 +16996,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         browserAddressBarFocusedPanelId = nil
         stopBrowserOmnibarSelectionRepeat()
 #if DEBUG
-        cmuxDebugLog("addressBar CLEAR panelId=\(panelId.uuidString.prefix(8)) reason=\(reason)")
+        cmdrDebugLog("addressBar CLEAR panelId=\(panelId.uuidString.prefix(8)) reason=\(reason)")
 #endif
     }
 
@@ -17011,7 +17011,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
             let candidatePanelId = responderPanelId ?? browserAddressBarFocusedPanelId
             guard let candidatePanelId else { return nil }
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(candidatePanelId.uuidString.prefix(5)) " +
                 "accepted=0 reason=no_context event=\(NSWindow.keyDescription(event))"
             )
@@ -17027,7 +17027,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             in: context
         ) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
                 "accepted=0 reason=panel_not_in_active_host " +
                 "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
@@ -17039,7 +17039,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if let responderPanelId {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(responderPanelId.uuidString.prefix(5)) " +
                 "accepted=1 reason=omnibar_responder " +
                 "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
@@ -17051,7 +17051,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if intentPanelId == panelId, browserAddressBarFocusedPanelId == nil {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
                 "accepted=1 reason=addressbar_intent " +
                 "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
@@ -17073,7 +17073,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
         if shouldPreserveBrowserAddressBarTrackingDuringWebViewFocus(trackingContext) {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
                 "accepted=1 reason=tracked_omnibar_field " +
                 "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
@@ -17090,7 +17090,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             liveOmnibarFieldExists: liveOmnibarFieldExists
         ) {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
                 "accepted=1 reason=transient_omnibar_focus " +
                 "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
@@ -17103,7 +17103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
         let focusedPanel = browserAddressBarShortcutFocusedPanelId(in: context)
             .map { String($0.uuidString.prefix(5)) } ?? "nil"
-        cmuxDebugLog(
+        cmdrDebugLog(
             "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
             "accepted=0 reason=responder_not_omnibar responder=\(shortcutResponder.map { String(describing: type(of: $0)) } ?? "nil") " +
             "pending=\(panel.pendingAddressBarFocusRequestId != nil ? 1 : 0) focusedPanel=\(focusedPanel) " +
@@ -17138,7 +17138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if browserOmnibarPanelId(for: responder) == panel.id {
             return true
         }
-        if responder.cmuxStrictOwningGhosttyView() != nil {
+        if responder.cmdrStrictOwningGhosttyView() != nil {
             return false
         }
         if responder is NSTextView || responder is NSTextField {
@@ -17363,7 +17363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let didHandle {
                 line += " handled=\(didHandle ? 1 : 0)"
             }
-            cmuxDebugLog(line)
+            cmdrDebugLog(line)
             return
         }
         var line =
@@ -17372,7 +17372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let didHandle {
             line += " handled=\(didHandle ? 1 : 0)"
         }
-        cmuxDebugLog(line)
+        cmdrDebugLog(line)
     }
 #endif
 
@@ -17408,9 +17408,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if let browser = tabManager?.focusedBrowserPanel {
             let webWindow = browser.webView.window?.windowNumber ?? -1
             let webSuperview = browser.webView.superview.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-            cmuxDebugLog("split.shortcut dir=\(directionLabel) pre panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
+            cmdrDebugLog("split.shortcut dir=\(directionLabel) pre panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
         } else {
-            cmuxDebugLog("split.shortcut dir=\(directionLabel) pre panel=nil \(splitContext)")
+            cmdrDebugLog("split.shortcut dir=\(directionLabel) pre panel=nil \(splitContext)")
         }
         #endif
 
@@ -17459,9 +17459,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if let browser = self?.tabManager?.focusedBrowserPanel {
                 let webWindow = browser.webView.window?.windowNumber ?? -1
                 let webSuperview = browser.webView.superview.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-                cmuxDebugLog("split.shortcut dir=\(directionLabel) post panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
+                cmdrDebugLog("split.shortcut dir=\(directionLabel) post panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
             } else {
-                cmuxDebugLog("split.shortcut dir=\(directionLabel) post panel=nil \(splitContext)")
+                cmdrDebugLog("split.shortcut dir=\(directionLabel) post panel=nil \(splitContext)")
             }
         }
         recordGotoSplitSplitIfNeeded(direction: direction)
@@ -17511,7 +17511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
             let shortcutWindow = resolvedShortcutEventWindow(event)
-            cmuxRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
+            cmdrRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
         }
         if matchConfiguredShortcut(event: event, action: .findInDirectory) {
             return focusFileSearchInActiveMainWindow(preferredWindow: resolvedShortcutEventWindow(event))
@@ -17607,7 +17607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func requestEditWorkspaceDescriptionViaCommandPalette(preferredWindow: NSWindow? = nil) -> Bool {
         let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "shortcut.editWorkspaceDescription request target={\(debugWindowToken(targetWindow))} " +
             "fr=\(targetWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")"
         )
@@ -17739,7 +17739,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         if matchConfiguredShortcut(event: event, action: .closeTab) {
 #if DEBUG
-            cmuxDebugLog("popup.panel.closeShortcut close")
+            cmdrDebugLog("popup.panel.closeShortcut close")
 #endif
             popupWindow.performClose(nil)
             return true
@@ -17747,7 +17747,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
            armConfiguredShortcutChordIfNeeded(event: event, actions: [.closeTab]) {
 #if DEBUG
-            cmuxDebugLog("popup.panel.closeShortcut armChord")
+            cmdrDebugLog("popup.panel.closeShortcut armChord")
 #endif
             return true
         }
@@ -17895,15 +17895,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return false
     }
 
-    func configuredCmuxShortcutActions(
+    func configuredCmdrShortcutActions(
         for context: MainWindowContext?
-    ) -> [CmuxResolvedConfigAction] {
-        context?.cmuxConfigStore?.shortcutActions() ?? []
+    ) -> [CmdrResolvedConfigAction] {
+        context?.cmdrConfigStore?.shortcutActions() ?? []
     }
 
-    private func handleConfiguredCmuxShortcut(
+    private func handleConfiguredCmdrShortcut(
         event: NSEvent,
-        actions: [CmuxResolvedConfigAction],
+        actions: [CmdrResolvedConfigAction],
         context: MainWindowContext?
     ) -> Bool {
         for action in actions {
@@ -17911,7 +17911,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                   matchConfiguredShortcut(event: event, shortcut: shortcut) else {
                 continue
             }
-            return executeConfiguredCmuxActionShortcut(
+            return executeConfiguredCmdrActionShortcut(
                 action,
                 event: event,
                 context: context
@@ -17920,13 +17920,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return false
     }
 
-    private func executeConfiguredCmuxActionShortcut(
-        _ action: CmuxResolvedConfigAction,
+    private func executeConfiguredCmdrActionShortcut(
+        _ action: CmdrResolvedConfigAction,
         event: NSEvent,
         context: MainWindowContext?
     ) -> Bool {
         guard let context else { return false }
-        return executeConfiguredCmuxAction(
+        return executeConfiguredCmdrAction(
             action,
             context: context,
             preferredWindow: event.window ?? shortcutRoutingActiveWindow
@@ -17938,7 +17938,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// builtIns, joins the newly-created workspace to the given group.
     @discardableResult
     func runWorkspaceGroupConfiguredAction(
-        _ action: CmuxResolvedConfigAction,
+        _ action: CmdrResolvedConfigAction,
         tabManager: TabManager,
         groupId: UUID
     ) -> Bool {
@@ -17950,7 +17950,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let cwd = anchorId.flatMap { id in
                 tabManager.tabs.first(where: { $0.id == id })?.currentDirectory
             }
-            let configured = context.cmuxConfigStore?.resolveWorkspaceGroupConfig(forCwd: cwd)?.newWorkspacePlacement
+            let configured = context.cmdrConfigStore?.resolveWorkspaceGroupConfig(forCwd: cwd)?.newWorkspacePlacement
             return configured
                 ?? UserDefaultsSettingsClient(defaults: .standard).value(for: SettingCatalog().workspaceGroups.newWorkspacePlacement)
         }()
@@ -18002,7 +18002,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 newlyCreatedId = id
                 break
             }
-            // cloudVM launches a `cmux vm base open` process and returns before the
+            // cloudVM launches a `cmdr vm base open` process and returns before the
             // workspace appears in tabs[]. The synchronous diff above misses
             // it, so watch the tab list while the process is running. Process
             // completion also reports the created workspace UUID as an exact
@@ -18036,7 +18036,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 workspaceId: completion.succeeded ? completion.workspaceId : nil
             )
         }
-        let didRun = executeConfiguredCmuxAction(
+        let didRun = executeConfiguredCmdrAction(
             action,
             context: context,
             preferredWindow: resolvedWindow(for: context),
@@ -18050,7 +18050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 initialWorkspaceId: nil
             )
         )
-        // executeConfiguredCmuxAction returns false when the action couldn't
+        // executeConfiguredCmdrAction returns false when the action couldn't
         // start at all (unresolved action ref, missing target terminal, etc.).
         // In that case onExecuted will never fire, so restore the prior
         // selection here. The trust-prompt-cancelled window (action returns
@@ -18066,8 +18066,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return didRun
     }
 
-    func executeConfiguredCmuxAction(
-        _ action: CmuxResolvedConfigAction,
+    func executeConfiguredCmdrAction(
+        _ action: CmdrResolvedConfigAction,
         context: MainWindowContext,
         preferredWindow: NSWindow? = nil,
         onExecuted: (() -> Void)? = nil,
@@ -18101,7 +18101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 let didStart = performCloudVMAction(
                     tabManager: context.tabManager,
                     preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmux.cloudvm",
+                    debugSource: "configured.cmdr.cloudvm",
                     onCompletion: onCloudVMCompletion
                 )
                 if didStart { onExecuted?() }
@@ -18109,7 +18109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .newCloudWorkspace:
                 let didStart = performNewCloudWorkspaceOnResolvedMachineAction(
                     tabManager: context.tabManager, preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmux.newCloudWorkspace",
+                    debugSource: "configured.cmdr.newCloudWorkspace",
                     destination: destination
                 )
                 if didStart { onExecuted?() }
@@ -18118,7 +18118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 let didStart = performNewCloudMachineAction(
                     tabManager: context.tabManager,
                     preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmux.newCloudMachine",
+                    debugSource: "configured.cmdr.newCloudMachine",
                     destination: destination
                 )
                 if didStart { onExecuted?() }
@@ -18189,20 +18189,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
         case .command, .agent, .workspaceCommand, .workspace, .setting:
-            guard let cmuxConfigStore = context.cmuxConfigStore else {
+            guard let cmdrConfigStore = context.cmdrConfigStore else {
                 return false
             }
             let rawCwd = context.tabManager.selectedWorkspace?.currentDirectory
             let baseCwd = (rawCwd?.isEmpty == false) ? rawCwd!
                 : FileManager.default.homeDirectoryForCurrentUser.path
-            return CmuxConfigExecutor.execute(
+            return CmdrConfigExecutor.execute(
                 action: action,
-                commands: cmuxConfigStore.loadedCommands,
-                commandSourcePaths: cmuxConfigStore.commandSourcePaths,
+                commands: cmdrConfigStore.loadedCommands,
+                commandSourcePaths: cmdrConfigStore.commandSourcePaths,
                 tabManager: context.tabManager,
                 baseCwd: baseCwd,
-                globalConfigPath: cmuxConfigStore.globalConfigPath,
-                settingPresets: cmuxConfigStore.settingPresets,
+                globalConfigPath: cmdrConfigStore.globalConfigPath,
+                settingPresets: cmdrConfigStore.settingPresets,
                 presentingWindow: preferredWindow,
                 onExecuted: onExecuted
             )
@@ -18238,7 +18238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return matchShortcut(event: event, shortcut: shortcut)
     }
 
-    func shouldSuppressStaleCmuxMenuShortcut(event: NSEvent) -> Bool {
+    func shouldSuppressStaleCmdrMenuShortcut(event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return false }
         // While a Settings recorder is armed, every keystroke must reach it to be
         // captured — including a remapped-away default like the old ⌘1 the user is
@@ -18477,7 +18477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     ]
                 )
                 NSLog(
-                    "cmux: another instance with bundle id %@ is running from %@; exiting instead of replacing it (set %@=1 to replace)",
+                    "cmdr: another instance with bundle id %@ is running from %@; exiting instead of replacing it (set %@=1 to replace)",
                     bundleId,
                     app.bundleURL?.path ?? "an unknown path",
                     SingleInstanceConflictPolicy.allowReplacingEnvironmentKey
@@ -18511,9 +18511,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// The main executable of the bundle `app` was registered with, if any.
-    /// A helper that inherits cmux's bundle identifier runs some other
+    /// A helper that inherits cmdr's bundle identifier runs some other
     /// executable, so comparing against this rejects it without also
-    /// rejecting a cmux launched from a different bundle path.
+    /// rejecting a cmdr launched from a different bundle path.
     nonisolated private static func bundleExecutableURL(of app: NSRunningApplication) -> URL? {
         app.bundleURL.flatMap { Bundle(url: $0)?.executableURL }
     }
@@ -18615,7 +18615,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             keepsSoundQuiet: keepsSoundQuiet
         )
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "notification.present hasSound=\(content.sound != nil ? 1 : 0) keepsSoundQuiet=\(keepsSoundQuiet ? 1 : 0) sound=\(options.contains(.sound) ? 1 : 0)"
         )
 #endif
@@ -18629,12 +18629,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let center = NotificationCenter.default
         windowKeyObservers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
-                self?.handleCmuxWindowBecameKey(note)
+                self?.handleCmdrWindowBecameKey(note)
             }
         })
         windowKeyObservers.append(center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { [weak self] note in
             MainActor.assumeIsolated {
-                self?.handleCmuxWindowResignedKey(note)
+                self?.handleCmdrWindowResignedKey(note)
             }
         })
         return windowKeyObservers
@@ -18656,7 +18656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self.browserAddressBarFocusedPanelId = panelId
             self.stopBrowserOmnibarSelectionRepeat()
 #if DEBUG
-            cmuxDebugLog("addressBar FOCUS panelId=\(panelId.uuidString.prefix(8))")
+            cmdrDebugLog("addressBar FOCUS panelId=\(panelId.uuidString.prefix(8))")
 #endif
         }
 
@@ -18672,7 +18672,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 self.browserAddressBarFocusedPanelId = nil
                 self.stopBrowserOmnibarSelectionRepeat()
 #if DEBUG
-                cmuxDebugLog("addressBar BLUR panelId=\(panelId.uuidString.prefix(8))")
+                cmdrDebugLog("addressBar BLUR panelId=\(panelId.uuidString.prefix(8))")
 #endif
             }
         }
@@ -18690,7 +18690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @MainActor
     private func handleBrowserWebViewFirstResponderNotification(_ notification: Notification) {
-        guard let webView = notification.object as? CmuxWebView,
+        guard let webView = notification.object as? CmdrWebView,
               let panel = browserPanelOwning(webView) else { return }
         let pointerInitiatedKey = BrowserFirstResponderNotificationUserInfoKey.pointerInitiated
         let pointerInitiated = notification.userInfo?[pointerInitiatedKey] as? Bool ?? false
@@ -18708,7 +18708,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             browserAddressBarFocusedPanelId = nil
             stopBrowserOmnibarSelectionRepeat()
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "addressBar CLEAR panelId=\(trackedPanelId.uuidString.prefix(8)) " +
                 "reason=stale_other_panel_webViewFirstResponder"
             )
@@ -18722,7 +18722,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             in: webView.window
         ) else {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "addressBar CLEAR panelId=\(panel.id.uuidString.prefix(8)) " +
                 "reason=skip_preserve_omnibar_handoff pointer=\(pointerInitiated ? 1 : 0)"
             )
@@ -18734,7 +18734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             browserAddressBarFocusedPanelId = nil
             stopBrowserOmnibarSelectionRepeat()
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "addressBar CLEAR panelId=\(panel.id.uuidString.prefix(8)) " +
                 "reason=webViewFirstResponder"
             )
@@ -18742,11 +18742,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    func browserFindBarIsVisible(for webView: CmuxWebView) -> Bool {
+    func browserFindBarIsVisible(for webView: CmdrWebView) -> Bool {
         browserPanelOwning(webView)?.searchState != nil
     }
 
-    func isBrowserFocusModeActive(for webView: CmuxWebView) -> Bool {
+    func isBrowserFocusModeActive(for webView: CmdrWebView) -> Bool {
         browserPanelOwning(webView)?.isBrowserFocusModeActive == true
     }
 
@@ -18762,7 +18762,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // context-menu / web-view-focus entrypoints can focus a WKWebView without
         // updating focusedPanelId. Then confirm that web view actually holds focus,
         // so the bypass stops once focus moves to the sidebar/terminal (where the
-        // page can't run the double-Escape exit anyway and cmux shortcuts must work).
+        // page can't run the double-Escape exit anyway and cmdr shortcuts must work).
         guard let panel = shortcutEventBrowserPanel(event),
               panel.isBrowserFocusModeActive,
               isWebViewFocused(panel) else {
@@ -18773,13 +18773,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func handleBrowserFocusModeKeyEvent(
         _ event: NSEvent,
-        webView: CmuxWebView,
+        webView: CmdrWebView,
         source: String
     ) -> BrowserFocusModeKeyDecision {
         browserPanelOwning(webView)?.handleBrowserFocusModeKeyEvent(event, reason: source) ?? .inactive
     }
 
-    func browserFocusModeContextMenuState(for webView: CmuxWebView) -> (isActive: Bool, canToggle: Bool) {
+    func browserFocusModeContextMenuState(for webView: CmdrWebView) -> (isActive: Bool, canToggle: Bool) {
         guard let panel = browserPanelOwning(webView) else {
             return (isActive: false, canToggle: false)
         }
@@ -18787,7 +18787,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     @discardableResult
-    func toggleBrowserFocusModeFromContextMenu(for webView: CmuxWebView) -> Bool {
+    func toggleBrowserFocusModeFromContextMenu(for webView: CmdrWebView) -> Bool {
         guard let panel = browserPanelOwning(webView) else { return false }
         return panel.toggleBrowserFocusMode(reason: "contextMenu", focusWebView: true)
     }
@@ -18795,7 +18795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func shouldLetFocusedBrowserOwnFindShortcut(_ event: NSEvent) -> Bool {
         let shortcutWindow = resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
         let shortcutResponder = shortcutWindow?.firstResponder
-        let owningWebView = tabManager?.focusedBrowserPanel?.webView as? CmuxWebView
+        let owningWebView = tabManager?.focusedBrowserPanel?.webView as? CmdrWebView
         guard let owningWebView else { return false }
         return shouldRouteBrowserFindCommandEquivalentThroughWebContentFirst(
             event,
@@ -18804,7 +18804,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
     }
 
-    private func browserPanelOwning(_ webView: CmuxWebView) -> BrowserPanel? {
+    private func browserPanelOwning(_ webView: CmdrWebView) -> BrowserPanel? {
         browserPanel(owning: webView)
     }
 
@@ -18838,7 +18838,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
         activateMainWindowContext(context)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "mainWindow.active window={\(debugWindowToken(window))} context={\(debugContextToken(context))} beforeMgr=\(beforeManagerToken) afterMgr=\(debugManagerToken(tabManager)) \(debugShortcutRouteSnapshot())"
         )
 #endif
@@ -19061,7 +19061,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         closingTabManager.finalizeAllWorkspacesForWindowClose()
         closingTabManager.window = nil
         windowConfigFrames.removeValue(forKey: windowId)
-        publishCmuxWindowLifecycle(name: "window.closed", windowId: windowId, origin: "appkit_close")
+        publishCmdrWindowLifecycle(name: "window.closed", windowId: windowId, origin: "appkit_close")
         commandPaletteWindowStore.removeWindow(windowId)
         if let store = notificationStore {
             store.clearNotifications(forTabId: windowId)
@@ -19107,7 +19107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             includeScrollback: includeScrollback,
             restorableAgentIndex: restorableAgentIndex
         )
-        let pruned = SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(
+        let pruned = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(
             from: AppSessionSnapshot(
                 version: SessionSnapshotSchema.currentVersion,
                 createdAt: Date().timeIntervalSince1970,
@@ -19151,7 +19151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             includeScrollback: includeScrollback,
             restorableAgentIndex: restorableAgentIndex
         )
-        let pruned = SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(
+        let pruned = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(
             from: AppSessionSnapshot(
                 version: SessionSnapshotSchema.currentVersion,
                 createdAt: Date().timeIntervalSince1970,
@@ -19251,7 +19251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
         guard let raw = window.identifier?.rawValue else { return false }
-        return raw == "cmux.main" || raw.hasPrefix("cmux.main.")
+        return raw == "cmdr.main" || raw.hasPrefix("cmdr.main.")
     }
 
     private func workspaceForMainActor(tabId: UUID) -> Workspace? {
@@ -19363,7 +19363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         expectedSurfaceId: UUID?
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard env["CMUX_UI_TEST_JUMP_UNREAD_SETUP"] == "1" else { return }
+        guard env["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" else { return }
         guard let expectedSurfaceId else { return }
 
         // Ensure the expectation is armed even if the view doesn't become first responder.
@@ -19398,7 +19398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         reason: String
     ) {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMUX_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
+        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
 
         let contextSummaries: [String] = mainWindowContexts.values.map { ctx in
             let tabIds = ctx.tabManager.tabs.map { $0.id.uuidString }.joined(separator: ",")
@@ -19420,24 +19420,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 }
 
 #if DEBUG
-private var cmuxFirstResponderGuardCurrentEventOverride: NSEvent?
-private var cmuxFirstResponderGuardHitViewOverride: NSView?
+private var cmdrFirstResponderGuardCurrentEventOverride: NSEvent?
+private var cmdrFirstResponderGuardHitViewOverride: NSView?
 #endif
-private var cmuxFirstResponderGuardCurrentEventContext: NSEvent?
-private var cmuxFirstResponderGuardHitViewContext: NSView?
-private var cmuxFirstResponderGuardContextWindowNumber: Int?
-private var cmuxFieldEditorOwningWebViewAssociationKey: UInt8 = 0
+private var cmdrFirstResponderGuardCurrentEventContext: NSEvent?
+private var cmdrFirstResponderGuardHitViewContext: NSView?
+private var cmdrFirstResponderGuardContextWindowNumber: Int?
+private var cmdrFieldEditorOwningWebViewAssociationKey: UInt8 = 0
 
-private final class CmuxFieldEditorOwningWebViewBox: NSObject {
-    weak var webView: CmuxWebView?
+private final class CmdrFieldEditorOwningWebViewBox: NSObject {
+    weak var webView: CmdrWebView?
 
-    init(webView: CmuxWebView?) {
+    init(webView: CmdrWebView?) {
         self.webView = webView
     }
 }
 
 private extension NSApplication {
-    @objc func cmux_accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+    @objc func cmdr_accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         if Thread.isMainThread, let cache = AppDelegate.shared?.accessibilityWindowCache {
             switch cache.resolve(
                 attribute: attribute,
@@ -19450,32 +19450,32 @@ private extension NSApplication {
             }
         }
 
-        return cmux_accessibilityAttributeValue(attribute)
+        return cmdr_accessibilityAttributeValue(attribute)
     }
 
-    @objc func cmux_applicationSendEvent(_ event: NSEvent) {
+    @objc func cmdr_applicationSendEvent(_ event: NSEvent) {
         // WebKit sends a key no page handled back through here, to the key
         // window. For a key browser automation typed into a tab that is the
         // user's window: its terminal would get the text and its menus the
         // Command shortcuts. The page already received the key.
         if event.isResentBrowserAutomationKeyEvent { return }
 #if DEBUG
-        let typingTimingStart = event.type == .keyDown ? CmuxTypingTiming.start() : nil
+        let typingTimingStart = event.type == .keyDown ? CmdrTypingTiming.start() : nil
         let phaseTotalStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
         if event.type == .keyDown {
-            CmuxTypingTiming.logEventDelay(path: "app.sendEvent", event: event)
+            CmdrTypingTiming.logEventDelay(path: "app.sendEvent", event: event)
         }
         defer {
             if event.type == .keyDown {
                 let totalMs = (ProcessInfo.processInfo.systemUptime - phaseTotalStart) * 1000.0
-                CmuxTypingTiming.logBreakdown(
+                CmdrTypingTiming.logBreakdown(
                     path: "app.sendEvent.phase",
                     totalMs: totalMs,
                     event: event,
                     thresholdMs: 1.0,
                     parts: [("dispatchMs", totalMs)]
                 )
-                CmuxTypingTiming.logDuration(
+                CmdrTypingTiming.logDuration(
                     path: "app.sendEvent",
                     startedAt: typingTimingStart,
                     event: event
@@ -19490,44 +19490,44 @@ private extension NSApplication {
         if ShortcutRecorderEventRouter.dispatchActiveRecordingEvent(
             event,
             preferredWindow: event.window ?? AppDelegate.shared?.shortcutRoutingActiveWindow ?? keyWindow ?? mainWindow
-        ) || cmuxRouteApplicationUndoRedoCommandEquivalent(event) {
+        ) || cmdrRouteApplicationUndoRedoCommandEquivalent(event) {
             return
         }
-        if AppDelegate.shared?.shouldSuppressStaleCmuxMenuShortcut(event: event) == true {
+        if AppDelegate.shared?.shouldSuppressStaleCmdrMenuShortcut(event: event) == true {
             if AppDelegate.shared?.handleFocusedFileExplorerOpenSelectionShortcut(
                 event,
                 preferredWindow: event.window ?? keyWindow ?? mainWindow
             ) == true {
 #if DEBUG
-                cmuxDebugLog("app.sendEvent routed file explorer shortcut before stale cmux menu shortcut")
+                cmdrDebugLog("app.sendEvent routed file explorer shortcut before stale cmdr menu shortcut")
 #endif
                 return
             }
             if AppDelegate.shared?.handleConfiguredShortcutKeyEquivalent(event) == true {
 #if DEBUG
-                cmuxDebugLog("app.sendEvent routed configured shortcut before stale cmux menu shortcut")
+                cmdrDebugLog("app.sendEvent routed configured shortcut before stale cmdr menu shortcut")
 #endif
                 return
             }
             let responder = event.window?.firstResponder
                 ?? AppDelegate.shared?.shortcutRoutingKeyWindow?.firstResponder
                 ?? mainWindow?.firstResponder
-            if let ghosttyView = responder.cmuxTerminalKeyEquivalentOwningGhosttyView() {
+            if let ghosttyView = responder.cmdrTerminalKeyEquivalentOwningGhosttyView() {
                 ghosttyView.keyDown(with: event)
 #if DEBUG
-                cmuxDebugLog("app.sendEvent suppressed stale cmux menu shortcut and forwarded to terminal")
+                cmdrDebugLog("app.sendEvent suppressed stale cmdr menu shortcut and forwarded to terminal")
 #endif
             } else {
 #if DEBUG
-                cmuxDebugLog("app.sendEvent suppressed stale cmux menu shortcut")
+                cmdrDebugLog("app.sendEvent suppressed stale cmdr menu shortcut")
 #endif
             }
             return
         }
-        cmux_applicationSendEvent(event)
+        cmdr_applicationSendEvent(event)
     }
 
-    @objc func cmux_sendAction(_ action: Selector, to target: Any?, from sender: Any?) -> Bool {
+    @objc func cmdr_sendAction(_ action: Selector, to target: Any?, from sender: Any?) -> Bool {
         if AppDelegate.shared?.handleDetachedInspectorWindowCloseAction(
             action: action,
             target: target,
@@ -19536,7 +19536,7 @@ private extension NSApplication {
             return true
         }
 
-        return cmux_sendAction(action, to: target, from: sender)
+        return cmdr_sendAction(action, to: target, from: sender)
     }
 }
 
@@ -19562,21 +19562,21 @@ private extension AppDelegate {
             return
         }
 
-        let source = GhosttySurfaceConfigurationRefresh.cmuxThemeReloadSource(
+        let source = GhosttySurfaceConfigurationRefresh.cmdrThemeReloadSource(
             phase: notification.userInfo?["phase"] as? String
         )
         DispatchQueue.main.async {
-            self.reloadGhosttyConfigurationForCmuxThemeSource(source)
+            self.reloadGhosttyConfigurationForCmdrThemeSource(source)
         }
     }
 }
 
 extension AppDelegate {
-    func reloadGhosttyConfigurationForCmuxThemeSource(_ source: String) {
-        if GhosttySurfaceConfigurationRefresh.shouldDebounceCmuxThemeReload(source: source) {
-            cmuxThemePreviewReloadScheduler.schedule(
+    func reloadGhosttyConfigurationForCmdrThemeSource(_ source: String) {
+        if GhosttySurfaceConfigurationRefresh.shouldDebounceCmdrThemeReload(source: source) {
+            cmdrThemePreviewReloadScheduler.schedule(
                 after: .milliseconds(
-                    GhosttySurfaceConfigurationRefresh.cmuxThemePreviewReloadDebounceMilliseconds
+                    GhosttySurfaceConfigurationRefresh.cmdrThemePreviewReloadDebounceMilliseconds
                 )
             ) { [weak self] in
                 self?.reloadConfiguration(source: source)
@@ -19584,34 +19584,34 @@ extension AppDelegate {
             return
         }
 
-        cmuxThemePreviewReloadScheduler.cancel()
+        cmdrThemePreviewReloadScheduler.cancel()
         reloadConfiguration(source: source)
     }
 }
 
 private extension NSWindow {
-    static func cmuxCommandPaletteOwnsFieldEditor(_ textView: NSTextView?, in window: NSWindow) -> Bool {
+    static func cmdrCommandPaletteOwnsFieldEditor(_ textView: NSTextView?, in window: NSWindow) -> Bool {
         guard let textView,
               textView.isFieldEditor,
               textView.window === window else {
             return false
         }
 
-        if let ownerView = cmuxFieldEditorOwnerView(textView) {
-            guard let container = cmuxCommandPaletteOverlayAncestor(of: ownerView) else {
+        if let ownerView = cmdrFieldEditorOwnerView(textView) {
+            guard let container = cmdrCommandPaletteOverlayAncestor(of: ownerView) else {
                 return false
             }
-            return cmuxCommandPaletteOverlayIsPresented(container)
+            return cmdrCommandPaletteOverlayIsPresented(container)
         }
 
-        guard let container = cmuxCommandPaletteOverlayContainer(in: window) else {
+        guard let container = cmdrCommandPaletteOverlayContainer(in: window) else {
             return false
         }
 
-        return cmuxCommandPaletteOverlayIsPresented(container)
+        return cmdrCommandPaletteOverlayIsPresented(container)
     }
 
-    private static func cmuxCommandPaletteOverlayAncestor(of view: NSView) -> NSView? {
+    private static func cmdrCommandPaletteOverlayAncestor(of view: NSView) -> NSView? {
         var current: NSView? = view
         while let candidate = current {
             if candidate.identifier == commandPaletteOverlayContainerIdentifier {
@@ -19622,11 +19622,11 @@ private extension NSWindow {
         return nil
     }
 
-    private static func cmuxCommandPaletteOverlayIsPresented(_ container: NSView) -> Bool {
+    private static func cmdrCommandPaletteOverlayIsPresented(_ container: NSView) -> Bool {
         !container.isHidden && container.alphaValue > 0.001
     }
 
-    private static func cmuxCommandPaletteOverlayContainer(in window: NSWindow) -> NSView? {
+    private static func cmdrCommandPaletteOverlayContainer(in window: NSWindow) -> NSView? {
         guard let searchRoot = window.contentView?.superview ?? window.contentView else {
             return nil
         }
@@ -19640,10 +19640,10 @@ private extension NSWindow {
         return nil
     }
 
-    @objc func cmux_makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    @objc func cmdr_makeFirstResponder(_ responder: NSResponder?) -> Bool {
         if AppDelegate.shared?.browserFirstResponderBypass.isActive == true {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "focus.guard bypassFirstResponder responder=\(String(describing: responder.map { type(of: $0) })) " +
                 "window=\(ObjectIdentifier(self))"
             )
@@ -19651,9 +19651,9 @@ private extension NSWindow {
             return false
         }
 
-        let currentEvent = Self.cmuxCurrentEvent(for: self)
+        let currentEvent = Self.cmdrCurrentEvent(for: self)
         let responderWebView = responder.flatMap {
-            Self.cmuxOwningWebView(for: $0, in: self, event: currentEvent)
+            Self.cmdrOwningWebView(for: $0, in: self, event: currentEvent)
         }
         var pointerInitiatedWebFocus = false
         var pointerInitiatedTerminalFocus = false
@@ -19663,7 +19663,7 @@ private extension NSWindow {
             responder: responder
         ) == true {
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "focus.guard commandPaletteBlocked responder=\(String(describing: responder.map { type(of: $0) })) " +
                 "window=\(ObjectIdentifier(self))"
             )
@@ -19672,7 +19672,7 @@ private extension NSWindow {
         }
 
         if let request = AppDelegate.shared?.terminalKeyboardFocusRequest(for: responder),
-           Self.cmuxShouldAllowPointerInitiatedTerminalFocus(
+           Self.cmdrShouldAllowPointerInitiatedTerminalFocus(
                window: self,
                request: request,
                event: currentEvent
@@ -19684,7 +19684,7 @@ private extension NSWindow {
                 in: self
             )
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "focus.guard allowPointerTerminalFirstResponder " +
                 "window=\(ObjectIdentifier(self)) " +
                 "workspace=\(request.workspaceId.uuidString.prefix(5)) " +
@@ -19717,7 +19717,7 @@ private extension NSWindow {
         if let responder,
            let webView = responderWebView,
            !webView.allowsFirstResponderAcquisitionEffective {
-            let pointerInitiatedFocus = Self.cmuxShouldAllowPointerInitiatedWebViewFocus(
+            let pointerInitiatedFocus = Self.cmdrShouldAllowPointerInitiatedWebViewFocus(
                 window: self,
                 webView: webView,
                 event: currentEvent
@@ -19725,7 +19725,7 @@ private extension NSWindow {
             if pointerInitiatedFocus {
                 pointerInitiatedWebFocus = true
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "focus.guard allowPointerFirstResponder responder=\(String(describing: type(of: responder))) " +
                     "window=\(ObjectIdentifier(self)) " +
                     "web=\(ObjectIdentifier(webView)) " +
@@ -19735,7 +19735,7 @@ private extension NSWindow {
 #endif
             } else {
 #if DEBUG
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "focus.guard blockedFirstResponder responder=\(String(describing: type(of: responder))) " +
                     "window=\(ObjectIdentifier(self)) " +
                     "web=\(ObjectIdentifier(webView)) " +
@@ -19749,7 +19749,7 @@ private extension NSWindow {
 #if DEBUG
         if let responder,
            let webView = responderWebView {
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "focus.guard allowFirstResponder responder=\(String(describing: type(of: responder))) " +
                 "window=\(ObjectIdentifier(self)) " +
                 "web=\(ObjectIdentifier(webView)) " +
@@ -19759,20 +19759,20 @@ private extension NSWindow {
 #endif
         let result: Bool
         if pointerInitiatedWebFocus, let webView = responderWebView {
-            // `NSWindow.makeFirstResponder` may run before `CmuxWebView.mouseDown(with:)`.
+            // `NSWindow.makeFirstResponder` may run before `CmdrWebView.mouseDown(with:)`.
             // Preserve pointer intent during this synchronous responder change.
             result = webView.withPointerFocusAllowance {
-                cmux_makeFirstResponder(responder)
+                cmdr_makeFirstResponder(responder)
             }
         } else {
-            result = cmux_makeFirstResponder(responder)
+            result = cmdr_makeFirstResponder(responder)
         }
         if result {
             AppDelegate.shared?.postBrowserInspectorClickIntentIfNeeded(for: responder, in: self, event: currentEvent)
             if let fieldEditor = responder as? NSTextView, fieldEditor.isFieldEditor {
-                Self.cmuxTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
+                Self.cmdrTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
             } else if let fieldEditor = self.firstResponder as? NSTextView, fieldEditor.isFieldEditor {
-                Self.cmuxTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
+                Self.cmdrTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
             }
             AppDelegate.shared?.syncKeyboardFocusAfterFirstResponderChange(in: self)
         } else if pointerInitiatedTerminalFocus {
@@ -19781,7 +19781,7 @@ private extension NSWindow {
         return result
     }
 
-    @objc func cmux_sendEvent(_ event: NSEvent) {
+    @objc func cmdr_sendEvent(_ event: NSEvent) {
         let cloudMountKeyEventForwarded =
             AppDelegate.shared?.forwardCloudMountKeyEvent(window: self, event: event) == true
         if cloudMountKeyEventForwarded {
@@ -19791,7 +19791,7 @@ private extension NSWindow {
             return
         }
 #if DEBUG
-        let typingTimingStart = event.type == .keyDown ? CmuxTypingTiming.start() : nil
+        let typingTimingStart = event.type == .keyDown ? CmdrTypingTiming.start() : nil
         let phaseTotalStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
         var contextSetupMs: Double = 0
         var focusRepairMs: Double = 0
@@ -19800,18 +19800,18 @@ private extension NSWindow {
         let typingTimingExtra: String? = {
             guard event.type == .keyDown else { return nil }
             let responderWebView = self.firstResponder.flatMap {
-                Self.cmuxOwningWebView(for: $0, in: self, event: event)
+                Self.cmdrOwningWebView(for: $0, in: self, event: event)
             }
             let firstResponderType = self.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
             return "browser=\(responderWebView != nil ? 1 : 0) firstResponder=\(firstResponderType)"
         }()
         if event.type == .keyDown {
-            CmuxTypingTiming.logEventDelay(path: "window.sendEvent", event: event)
+            CmdrTypingTiming.logEventDelay(path: "window.sendEvent", event: event)
         }
 #endif
         // recordTypingActivity runs in all builds so the autosave coordinator
         // can honor the typing quiet period in release.
-        if event.type == .keyDown, let app = AppDelegate.shared, cmuxCloseFocusedTerminalFindForEscape(event: event, appDelegate: app) { return }
+        if event.type == .keyDown, let app = AppDelegate.shared, cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: app) { return }
         let terminalInputIsRouted: Bool = {
             guard event.type == .keyDown,
                   let app = AppDelegate.shared,
@@ -19833,7 +19833,7 @@ private extension NSWindow {
         defer {
             if event.type == .keyDown {
                 let totalMs = (ProcessInfo.processInfo.systemUptime - phaseTotalStart) * 1000.0
-                CmuxTypingTiming.logBreakdown(
+                CmdrTypingTiming.logBreakdown(
                     path: "window.sendEvent.phase",
                     totalMs: totalMs,
                     event: event,
@@ -19846,7 +19846,7 @@ private extension NSWindow {
                     ],
                     extra: typingTimingExtra
                 )
-                CmuxTypingTiming.logDuration(
+                CmdrTypingTiming.logDuration(
                     path: "window.sendEvent",
                     startedAt: typingTimingStart,
                     event: event,
@@ -19856,12 +19856,12 @@ private extension NSWindow {
         }
         let contextSetupStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
 #endif
-        let previousContextEvent = cmuxFirstResponderGuardCurrentEventContext
-        let previousContextHitView = cmuxFirstResponderGuardHitViewContext
-        let previousContextWindowNumber = cmuxFirstResponderGuardContextWindowNumber
-        cmuxFirstResponderGuardCurrentEventContext = event
-        cmuxFirstResponderGuardHitViewContext = Self.cmuxHitViewForFirstResponderGuard(in: self, event: event)
-        cmuxFirstResponderGuardContextWindowNumber = self.windowNumber
+        let previousContextEvent = cmdrFirstResponderGuardCurrentEventContext
+        let previousContextHitView = cmdrFirstResponderGuardHitViewContext
+        let previousContextWindowNumber = cmdrFirstResponderGuardContextWindowNumber
+        cmdrFirstResponderGuardCurrentEventContext = event
+        cmdrFirstResponderGuardHitViewContext = Self.cmdrHitViewForFirstResponderGuard(in: self, event: event)
+        cmdrFirstResponderGuardContextWindowNumber = self.windowNumber
 #if DEBUG
         if event.type == .keyDown {
             contextSetupMs = (ProcessInfo.processInfo.systemUptime - contextSetupStart) * 1000.0
@@ -19869,9 +19869,9 @@ private extension NSWindow {
         let focusRepairStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
 #endif
         defer {
-            cmuxFirstResponderGuardCurrentEventContext = previousContextEvent
-            cmuxFirstResponderGuardHitViewContext = previousContextHitView
-            cmuxFirstResponderGuardContextWindowNumber = previousContextWindowNumber
+            cmdrFirstResponderGuardCurrentEventContext = previousContextEvent
+            cmdrFirstResponderGuardHitViewContext = previousContextHitView
+            cmdrFirstResponderGuardContextWindowNumber = previousContextWindowNumber
         }
         if event.type == .keyDown,
            AppDelegate.shared?.repairFocusedTerminalKeyboardRoutingIfNeeded(
@@ -19892,12 +19892,12 @@ private extension NSWindow {
             if event.type == .keyDown {
                 folderGuardMs = (ProcessInfo.processInfo.systemUptime - folderGuardStart) * 1000.0
                 let originalDispatchStart = ProcessInfo.processInfo.systemUptime
-                cmux_sendEvent(event)
+                cmdr_sendEvent(event)
                 originalDispatchMs = (ProcessInfo.processInfo.systemUptime - originalDispatchStart) * 1000.0
                 return
             }
 #endif
-            cmux_sendEvent(event)
+            cmdr_sendEvent(event)
             return
         }
 #if DEBUG
@@ -19910,7 +19910,7 @@ private extension NSWindow {
 
 #if DEBUG
         let hitView = WindowInputRoutingContext(event: event).allowsPortalPointerHitTesting
-            ? Self.cmuxHitViewForEventDispatch(in: self, event: event)
+            ? Self.cmdrHitViewForEventDispatch(in: self, event: event)
             : nil
 #endif
         defer {
@@ -19923,9 +19923,9 @@ private extension NSWindow {
             #if DEBUG
             let reasonDescription = finishedReason?.rawValue ?? suppressionReason?.rawValue ?? "activeSequence"
             if shouldFinishSuppression {
-                cmuxDebugLog("window.sendEvent.\(reasonDescription) finish nowMovable=\(isMovable)")
+                cmdrDebugLog("window.sendEvent.\(reasonDescription) finish nowMovable=\(isMovable)")
             } else {
-                cmuxDebugLog("window.sendEvent.\(reasonDescription) keepSuppressed nowMovable=\(isMovable)")
+                cmdrDebugLog("window.sendEvent.\(reasonDescription) keepSuppressed nowMovable=\(isMovable)")
             }
             #endif
         }
@@ -19934,10 +19934,10 @@ private extension NSWindow {
         let hitDesc = hitView.map { String(describing: type(of: $0)) } ?? "nil"
         let depth = windowDragSuppressionDepth(window: self)
         let reasonDescription = suppressionReason?.rawValue ?? "activeSequence"
-        cmuxDebugLog("window.sendEvent.\(reasonDescription) suppress=1 hit=\(hitDesc) movable=\(isMovable) depth=\(depth)")
+        cmdrDebugLog("window.sendEvent.\(reasonDescription) suppress=1 hit=\(hitDesc) movable=\(isMovable) depth=\(depth)")
         #endif
 
-        cmux_sendEvent(event)
+        cmdr_sendEvent(event)
 #if DEBUG
         if event.type == .keyDown {
             originalDispatchMs = (ProcessInfo.processInfo.systemUptime - originalDispatchStart) * 1000.0
@@ -19945,38 +19945,38 @@ private extension NSWindow {
 #endif
     }
 
-    @objc func cmux_performKeyEquivalent(with event: NSEvent) -> Bool {
+    @objc func cmdr_performKeyEquivalent(with event: NSEvent) -> Bool {
         // First app-level point a keyDown reaches: comparing this with the
         // `keyDown` phase splits "queue wait before our code" from "our
         // key-equivalent routing was slow" (Issue #44).
         KeyLatencyProbe.record(event: event, phase: "keyEquivalent")
 #if DEBUG
-        let typingTimingStart = CmuxTypingTiming.start()
+        let typingTimingStart = CmdrTypingTiming.start()
         defer {
-            CmuxTypingTiming.logDuration(
+            CmdrTypingTiming.logDuration(
                 path: "window.performKeyEquivalent",
                 startedAt: typingTimingStart,
                 event: event
             )
         }
         let frType = self.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        cmuxDebugLog("performKeyEquiv: \(Self.keyDescription(event)) fr=\(frType)")
+        cmdrDebugLog("performKeyEquiv: \(Self.keyDescription(event)) fr=\(frType)")
 #endif
 
         // When a terminal owns first responder, bypass SwiftUI's hosting view:
         // after browser focus churn it can claim key equivalents without firing.
         // Non-Command keys go to Ghostty; Command keys go to the main menu.
         let firstResponderGhosttyView = self.firstResponder
-            .cmuxTerminalKeyEquivalentOwningGhosttyView()
+            .cmdrTerminalKeyEquivalentOwningGhosttyView()
         let firstResponderWebView = self.firstResponder.flatMap {
-            Self.cmuxOwningWebView(for: $0, in: self, event: event)
+            Self.cmdrOwningWebView(for: $0, in: self, event: event)
         }
         // Web Inspector and other web views' responders are not page content.
         let firstResponderIsPageContent = firstResponderWebView.map {
-            !$0.cmuxResponderBelongsToOtherWebContent(self.firstResponder)
+            !$0.cmdrResponderBelongsToOtherWebContent(self.firstResponder)
         } ?? false
         let firstResponderHasMarkedText = shortcutResponderHasMarkedText(self.firstResponder)
-        let firstResponderIsCommandPaletteFieldEditor = Self.cmuxCommandPaletteOwnsFieldEditor(
+        let firstResponderIsCommandPaletteFieldEditor = Self.cmdrCommandPaletteOwnsFieldEditor(
             self.firstResponder as? NSTextView,
             in: self
         )
@@ -20012,7 +20012,7 @@ private extension NSWindow {
                 ?? firstResponderWebView
                 ?? self.firstResponder
             if let textInputTarget, textInputTarget !== self {
-                if cmuxForceDispatchKeyDownOnce(event, to: textInputTarget, reason: "unmatched Option input") {
+                if cmdrForceDispatchKeyDownOnce(event, to: textInputTarget, reason: "unmatched Option input") {
                     return true
                 }
                 // Same event already in flight on this stack (WebKit replay /
@@ -20022,7 +20022,7 @@ private extension NSWindow {
             }
             return false
         }
-        if cmuxRouteUndoRedoCommandEquivalentAwayFromAppKit(event, terminalView: firstResponderGhosttyView, webView: firstResponderWebView, webKitKeyDownReentry: browserWebKitKeyDownReentry) { return true }
+        if cmdrRouteUndoRedoCommandEquivalentAwayFromAppKit(event, terminalView: firstResponderGhosttyView, webView: firstResponderWebView, webKitKeyDownReentry: browserWebKitKeyDownReentry) { return true }
         if let mode = AppDelegate.shared?.rightSidebarModeShortcut(for: event),
            AppDelegate.shared?.shouldRouteRightSidebarModeShortcut(in: self) == true {
             _ = AppDelegate.shared?.focusRightSidebarInActiveMainWindow(
@@ -20032,32 +20032,32 @@ private extension NSWindow {
             )
             return true
         }
-        if AppDelegate.shared?.shouldSuppressStaleCmuxMenuShortcut(event: event) == true {
+        if AppDelegate.shared?.shouldSuppressStaleCmdrMenuShortcut(event: event) == true {
             if AppDelegate.shared?.handleFocusedFileExplorerOpenSelectionShortcut(event, preferredWindow: self) == true {
 #if DEBUG
-                cmuxDebugLog("  → consumed by file explorer shortcut before stale cmux menu shortcut")
+                cmdrDebugLog("  → consumed by file explorer shortcut before stale cmdr menu shortcut")
 #endif
                 return true
             }
             if AppDelegate.shared?.handleConfiguredShortcutKeyEquivalent(event) == true {
 #if DEBUG
-                cmuxDebugLog("  → consumed by configured shortcut before stale cmux menu shortcut")
+                cmdrDebugLog("  → consumed by configured shortcut before stale cmdr menu shortcut")
 #endif
                 return true
             }
             if let firstResponderGhosttyView,
-               cmuxForceDispatchKeyDownOnce(
+               cmdrForceDispatchKeyDownOnce(
                    event,
                    to: firstResponderGhosttyView,
-                   reason: "stale cmux menu shortcut terminal bypass"
+                   reason: "stale cmdr menu shortcut terminal bypass"
                ) {
 #if DEBUG
-                cmuxDebugLog("  → terminal received command equivalent bypassing stale cmux menu shortcut")
+                cmdrDebugLog("  → terminal received command equivalent bypassing stale cmdr menu shortcut")
 #endif
                 return true
             }
 #if DEBUG
-            cmuxDebugLog("  → suppressed stale cmux menu shortcut")
+            cmdrDebugLog("  → suppressed stale cmdr menu shortcut")
 #endif
             return false
         }
@@ -20082,7 +20082,7 @@ private extension NSWindow {
                     firstResponderHasMarkedText: ghosttyView.hasMarkedText(),
                     flags: event.modifierFlags
                 ) {
-                    if cmuxForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal arrow") {
+                    if cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal arrow") {
                         return true
                     }
                     return false
@@ -20090,7 +20090,7 @@ private extension NSWindow {
 
                 let result = ghosttyView.performKeyEquivalent(with: event)
 #if DEBUG
-                cmuxDebugLog("  → ghostty direct: \(result)")
+                cmdrDebugLog("  → ghostty direct: \(result)")
 #endif
                 return result
             }
@@ -20105,9 +20105,9 @@ private extension NSWindow {
                 keyCode: event.keyCode,
                 literalChars: event.characters
             ) {
-                if cmuxForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal font zoom") {
+                if cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal font zoom") {
 #if DEBUG
-                    cmuxDebugLog("zoom.shortcut stage=window.ghosttyKeyDownDirect event=\(Self.keyDescription(event)) handled=1")
+                    cmdrDebugLog("zoom.shortcut stage=window.ghosttyKeyDownDirect event=\(Self.keyDescription(event)) handled=1")
 #endif
                     return true
                 }
@@ -20121,7 +20121,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder,
-                  cmuxForceDispatchKeyDownOnce(
+                  cmdrForceDispatchKeyDownOnce(
                       event,
                       to: target,
                       reason: "browser omnibar marked-text " +
@@ -20140,7 +20140,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder,
-                  cmuxForceDispatchKeyDownOnce(event, to: target, reason: "command palette arrow")
+                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "command palette arrow")
             else {
                 return false
             }
@@ -20154,7 +20154,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder else { return false }
-            if cmuxForceDispatchKeyDownOnce(
+            if cmdrForceDispatchKeyDownOnce(
                 event,
                 to: target,
                 reason: "browser omnibar arrow " +
@@ -20163,7 +20163,7 @@ private extension NSWindow {
                 return true
             }
             // Reentry of the same in-flight event: use normal dispatch.
-            return cmux_performKeyEquivalent(with: event)
+            return cmdr_performKeyEquivalent(with: event)
         }
 
         if shouldDispatchTextBoxInputArrowViaFirstResponderKeyDown(
@@ -20173,7 +20173,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder,
-                  cmuxForceDispatchKeyDownOnce(event, to: target, reason: "text-box input arrow")
+                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "text-box input arrow")
             else {
                 return false
             }
@@ -20187,7 +20187,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder,
-                  cmuxForceDispatchKeyDownOnce(event, to: target, reason: "text-box input control nav")
+                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "text-box input control nav")
             else {
                 return false
             }
@@ -20205,7 +20205,7 @@ private extension NSWindow {
             flags: event.modifierFlags
         ) {
             guard let target = self.firstResponder,
-                  cmuxForceDispatchKeyDownOnce(event, to: target, reason: "editable text view arrow")
+                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "editable text view arrow")
             else {
                 return false
             }
@@ -20222,7 +20222,7 @@ private extension NSWindow {
         ) {
             // Consume only our exact synchronous replay, preventing the alert beep
             // without swallowing a different event or redispatching into WebKit.
-            if cmuxIsForceDispatchingKeyDown(event) { return true }
+            if cmdrIsForceDispatchingKeyDown(event) { return true }
             if browserWebKitKeyDownReentry { return false }
             guard let target = firstResponderWebView else { return false }
             if event.modifierFlags.contains(.command),
@@ -20230,12 +20230,12 @@ private extension NSWindow {
                AppDelegate.shared?.handleBrowserSurfaceKeyEquivalent(event) == true {
                 return true
             }
-            if cmuxForceDispatchKeyDownOnce(event, to: target, reason: "browser Return/Enter") {
+            if cmdrForceDispatchKeyDownOnce(event, to: target, reason: "browser Return/Enter") {
                 return true
             }
             // Forwarding keyDown can re-enter performKeyEquivalent in WebKit/AppKit internals.
             // On re-entry, fall back to normal dispatch to avoid an infinite loop.
-            return cmux_performKeyEquivalent(with: event)
+            return cmdr_performKeyEquivalent(with: event)
         }
 
         // Browser content can lose plain arrows when performKeyEquivalent claims them before WebKit.
@@ -20253,7 +20253,7 @@ private extension NSWindow {
                 if currentEditorResponder == nil || self.firstResponder !== currentEditorResponder {
                     guard self.makeFirstResponder(focusedOmnibarField) else {
 #if DEBUG
-                        cmuxDebugLog("  → browser arrow omnibar restore rejected")
+                        cmdrDebugLog("  → browser arrow omnibar restore rejected")
 #endif
                         return false
                     }
@@ -20267,11 +20267,11 @@ private extension NSWindow {
                     omnibarResponder = focusedOmnibarField
                 } else {
 #if DEBUG
-                    cmuxDebugLog("  → browser arrow omnibar restore did not become first responder")
+                    cmdrDebugLog("  → browser arrow omnibar restore did not become first responder")
 #endif
                     return false
                 }
-                if cmuxForceDispatchKeyDownOnce(
+                if cmdrForceDispatchKeyDownOnce(
                     event,
                     to: omnibarResponder,
                     reason: shortcutResponderHasMarkedText(omnibarResponder)
@@ -20281,16 +20281,16 @@ private extension NSWindow {
                     return true
                 }
                 // Reentry of the same in-flight event: use normal dispatch.
-                return cmux_performKeyEquivalent(with: event)
+                return cmdr_performKeyEquivalent(with: event)
             }
 
             // Match the Return/Enter forwarding guard: AppKit/WebKit can re-enter
             // performKeyEquivalent while the synthesized keyDown is in flight.
             guard let target = self.firstResponder else { return false }
-            if cmuxForceDispatchKeyDownOnce(event, to: target, reason: "browser arrow") {
+            if cmdrForceDispatchKeyDownOnce(event, to: target, reason: "browser arrow") {
                 return true
             }
-            return cmux_performKeyEquivalent(with: event)
+            return cmdr_performKeyEquivalent(with: event)
         }
 
         if let firstResponderWebView,
@@ -20298,7 +20298,7 @@ private extension NSWindow {
            AppDelegate.shared?.isBrowserFocusModeActive(for: firstResponderWebView) == true {
             let handled = firstResponderWebView.performKeyEquivalent(with: event)
 #if DEBUG
-            cmuxDebugLog("  → browser focus mode routed before cmux/menu fallback handled=\(handled ? 1 : 0)")
+            cmdrDebugLog("  → browser focus mode routed before cmdr/menu fallback handled=\(handled ? 1 : 0)")
 #endif
             return handled
         }
@@ -20310,13 +20310,13 @@ private extension NSWindow {
            ) {
             let result = firstResponderWebView.performKeyEquivalent(with: event)
 #if DEBUG
-            cmuxDebugLog(
+            cmdrDebugLog(
                 "  → browser document editing command preflight " +
                 (result ? "resolved before window menu path" : "left unclaimed; suppressing replay")
             )
 #endif
             // The focused web view has already received this editing shortcut once.
-            // `CmuxWebView.performKeyEquivalent` also runs the main-menu fallback
+            // `CmdrWebView.performKeyEquivalent` also runs the main-menu fallback
             // before returning, so falling through here would only replay WebKit.
             return true
         }
@@ -20330,9 +20330,9 @@ private extension NSWindow {
             let result = firstResponderWebView.performKeyEquivalent(with: event)
 #if DEBUG
             if result {
-                cmuxDebugLog("  → browser find command resolved before window menu path")
+                cmdrDebugLog("  → browser find command resolved before window menu path")
             } else {
-                cmuxDebugLog("  → browser find command preflight left unclaimed; suppressing replay")
+                cmdrDebugLog("  → browser find command preflight left unclaimed; suppressing replay")
             }
 #endif
             // The focused web view has already received this Find-family shortcut once.
@@ -20344,7 +20344,7 @@ private extension NSWindow {
 
         if AppDelegate.shared?.handleBrowserSurfaceKeyEquivalent(event) == true {
 #if DEBUG
-            cmuxDebugLog("  → consumed by handleBrowserSurfaceKeyEquivalent")
+            cmdrDebugLog("  → consumed by handleBrowserSurfaceKeyEquivalent")
 #endif
             return true
         }
@@ -20352,7 +20352,7 @@ private extension NSWindow {
         if let firstResponderGhosttyView, shouldRouteCommandEquivalentDirectlyToMainMenu(event) {
             if AppDelegate.shared?.shouldForwardBrowserSurfaceShortcutToTerminal(event) == true {
                 if firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event) { return true }
-                if cmuxForceDispatchKeyDownOnce(
+                if cmdrForceDispatchKeyDownOnce(
                     event,
                     to: firstResponderGhosttyView,
                     reason: "browser surface shortcut to terminal"
@@ -20364,7 +20364,7 @@ private extension NSWindow {
             if AppDelegate.shared?.shouldRouteGhosttyGotoSplitCycleShortcutToTerminal(event) == true,
                firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event) {
 #if DEBUG
-                cmuxDebugLog("  → terminal goto_split cycle handled before mainMenu")
+                cmdrDebugLog("  → terminal goto_split cycle handled before mainMenu")
 #endif
                 return true
             }
@@ -20377,7 +20377,7 @@ private extension NSWindow {
                 keyCode: event.keyCode,
                 literalChars: event.characters
             ) {
-                cmuxDebugLog(
+                cmdrDebugLog(
                     "zoom.shortcut stage=window.mainMenuBypass event=\(Self.keyDescription(event)) " +
                     "consumed=\(consumedByMenu ? 1 : 0) fr=GhosttyNSView"
                 )
@@ -20386,7 +20386,7 @@ private extension NSWindow {
             if !consumedByMenu {
                 if firstResponderGhosttyView.consumeUnavailableCopyMenuAction(event) {
 #if DEBUG
-                    cmuxDebugLog("  → mainMenu miss; consumed unavailable terminal Copy")
+                    cmdrDebugLog("  → mainMenu miss; consumed unavailable terminal Copy")
 #endif
                     return true
                 }
@@ -20394,33 +20394,33 @@ private extension NSWindow {
                 // through its normal binding path so user key overrides still win.
                 let consumedByGhostty = firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event)
 #if DEBUG
-                cmuxDebugLog("  → mainMenu miss; ghostty command path: \(consumedByGhostty)")
+                cmdrDebugLog("  → mainMenu miss; ghostty command path: \(consumedByGhostty)")
 #endif
                 if consumedByGhostty {
                     return true
                 }
             } else {
 #if DEBUG
-                cmuxDebugLog("  → consumed by mainMenu (bypassed SwiftUI)")
+                cmdrDebugLog("  → consumed by mainMenu (bypassed SwiftUI)")
 #endif
                 return true
             }
         }
 
-        let result = cmux_performKeyEquivalent(with: event)
+        let result = cmdr_performKeyEquivalent(with: event)
 #if DEBUG
-        if result { cmuxDebugLog("  → consumed by original performKeyEquivalent") }
+        if result { cmdrDebugLog("  → consumed by original performKeyEquivalent") }
 #endif
         return result
     }
 
-    private static func cmuxOwningWebView(for responder: NSResponder) -> CmuxWebView? {
-        if let webView = responder as? CmuxWebView {
+    private static func cmdrOwningWebView(for responder: NSResponder) -> CmdrWebView? {
+        if let webView = responder as? CmdrWebView {
             return webView
         }
 
         if let view = responder as? NSView,
-           let webView = cmuxOwningWebView(for: view) {
+           let webView = cmdrOwningWebView(for: view) {
             return webView
         }
 
@@ -20428,11 +20428,11 @@ private extension NSWindow {
         // a responder chain is tearing down can trap with "unowned reference".
         var current = responder.nextResponder
         while let next = current {
-            if let webView = next as? CmuxWebView {
+            if let webView = next as? CmdrWebView {
                 return webView
             }
             if let view = next as? NSView,
-               let webView = cmuxOwningWebView(for: view) {
+               let webView = cmdrOwningWebView(for: view) {
                 return webView
             }
             current = next.nextResponder
@@ -20441,11 +20441,11 @@ private extension NSWindow {
         return nil
     }
 
-    static func cmuxOwningWebView(
+    static func cmdrOwningWebView(
         for responder: NSResponder,
         in window: NSWindow,
         event: NSEvent?
-    ) -> CmuxWebView? {
+    ) -> CmdrWebView? {
         if browserOmnibarPanelId(for: responder) != nil {
             return nil
         }
@@ -20457,7 +20457,7 @@ private extension NSWindow {
             return nil
         }
 
-        if let webView = cmuxOwningWebView(for: responder) {
+        if let webView = cmdrOwningWebView(for: responder) {
             return webView
         }
 
@@ -20466,26 +20466,26 @@ private extension NSWindow {
         }
 
         if let event,
-           let hitWebView = cmuxPointerHitWebView(in: window, event: event) {
-            cmuxTrackFieldEditor(textView, owningWebView: hitWebView)
+           let hitWebView = cmdrPointerHitWebView(in: window, event: event) {
+            cmdrTrackFieldEditor(textView, owningWebView: hitWebView)
             return hitWebView
         }
 
-        return cmuxTrackedOwningWebView(for: textView)
+        return cmdrTrackedOwningWebView(for: textView)
     }
 
-    private static func cmuxOwningWebView(for view: NSView) -> CmuxWebView? {
-        if let webView = view as? CmuxWebView {
+    private static func cmdrOwningWebView(for view: NSView) -> CmdrWebView? {
+        if let webView = view as? CmdrWebView {
             return webView
         }
 
         var current: NSView? = view.superview
         while let candidate = current {
-            if let webView = candidate as? CmuxWebView {
+            if let webView = candidate as? CmdrWebView {
                 return webView
             }
             if String(describing: type(of: candidate)).contains("WindowBrowserSlotView"),
-               let portalWebView = cmuxUniqueBrowserWebView(in: candidate) {
+               let portalWebView = cmdrUniqueBrowserWebView(in: candidate) {
                 // Portal-hosted browser chrome (for example the Cmd+F overlay) is a
                 // sibling of the hosted WKWebView inside WindowBrowserSlotView, not a
                 // descendant of it. Allow native text-entry controls in that slot to
@@ -20495,7 +20495,7 @@ private extension NSWindow {
                 if view === portalWebView || view.isDescendant(of: portalWebView) {
                     return portalWebView
                 }
-                if cmuxAllowsPortalSlotTextEntryFocus(view) {
+                if cmdrAllowsPortalSlotTextEntryFocus(view) {
                     return nil
                 }
                 return portalWebView
@@ -20506,7 +20506,7 @@ private extension NSWindow {
         return nil
     }
 
-    private static func cmuxAllowsPortalSlotTextEntryFocus(_ view: NSView) -> Bool {
+    private static func cmdrAllowsPortalSlotTextEntryFocus(_ view: NSView) -> Bool {
         var current: NSView? = view
         while let candidate = current {
             if let textField = candidate as? NSTextField {
@@ -20520,11 +20520,11 @@ private extension NSWindow {
         return false
     }
 
-    private static func cmuxUniqueBrowserWebView(in root: NSView) -> CmuxWebView? {
+    private static func cmdrUniqueBrowserWebView(in root: NSView) -> CmdrWebView? {
         var stack: [NSView] = [root]
-        var found: CmuxWebView?
+        var found: CmdrWebView?
         while let current = stack.popLast() {
-            if let webView = current as? CmuxWebView {
+            if let webView = current as? CmdrWebView {
                 if found == nil {
                     found = webView
                 } else if found !== webView {
@@ -20536,19 +20536,19 @@ private extension NSWindow {
         return found
     }
 
-    private static func cmuxCurrentEvent(for window: NSWindow) -> NSEvent? {
+    private static func cmdrCurrentEvent(for window: NSWindow) -> NSEvent? {
 #if DEBUG
-        if let override = cmuxFirstResponderGuardCurrentEventOverride {
+        if let override = cmdrFirstResponderGuardCurrentEventOverride {
             return override
         }
 #endif
-        if cmuxFirstResponderGuardContextWindowNumber == window.windowNumber {
-            return cmuxFirstResponderGuardCurrentEventContext
+        if cmdrFirstResponderGuardContextWindowNumber == window.windowNumber {
+            return cmdrFirstResponderGuardCurrentEventContext
         }
         return NSApp.currentEvent
     }
 
-    private static func cmuxHitViewInThemeFrame(in window: NSWindow, event: NSEvent) -> NSView? {
+    private static func cmdrHitViewInThemeFrame(in window: NSWindow, event: NSEvent) -> NSView? {
         guard let contentView = window.contentView,
               let themeFrame = contentView.superview else {
             return nil
@@ -20557,85 +20557,85 @@ private extension NSWindow {
         return themeFrame.hitTest(pointInTheme)
     }
 
-    private static func cmuxHitViewInContentView(in window: NSWindow, event: NSEvent) -> NSView? {
+    private static func cmdrHitViewInContentView(in window: NSWindow, event: NSEvent) -> NSView? {
         guard let contentView = window.contentView else {
             return nil
         }
-        return contentView.cmuxHitTest(windowPoint: event.locationInWindow)
+        return contentView.cmdrHitTest(windowPoint: event.locationInWindow)
     }
 
-    private static func cmuxTopHitViewForEvent(in window: NSWindow, event: NSEvent) -> NSView? {
-        if let hitInThemeFrame = cmuxHitViewInThemeFrame(in: window, event: event) {
+    private static func cmdrTopHitViewForEvent(in window: NSWindow, event: NSEvent) -> NSView? {
+        if let hitInThemeFrame = cmdrHitViewInThemeFrame(in: window, event: event) {
             return hitInThemeFrame
         }
-        return cmuxHitViewInContentView(in: window, event: event)
+        return cmdrHitViewInContentView(in: window, event: event)
     }
 
-    private static func cmuxHitViewForEventDispatch(in window: NSWindow, event: NSEvent) -> NSView? {
+    private static func cmdrHitViewForEventDispatch(in window: NSWindow, event: NSEvent) -> NSView? {
         if event.windowNumber != 0, event.windowNumber != window.windowNumber {
             return nil
         }
         if let eventWindow = event.window, eventWindow !== window {
             return nil
         }
-        return cmuxTopHitViewForEvent(in: window, event: event)
+        return cmdrTopHitViewForEvent(in: window, event: event)
     }
 
-    private static func cmuxHitViewForFirstResponderGuard(in window: NSWindow, event: NSEvent) -> NSView? {
+    private static func cmdrHitViewForFirstResponderGuard(in window: NSWindow, event: NSEvent) -> NSView? {
         guard WindowInputRoutingContext(event: event).allowsFirstResponderHitTesting else { return nil }
-        return cmuxHitViewForEventDispatch(in: window, event: event)
+        return cmdrHitViewForEventDispatch(in: window, event: event)
     }
 
-    private static func cmuxHitViewForCurrentEvent(in window: NSWindow, event: NSEvent) -> NSView? {
+    private static func cmdrHitViewForCurrentEvent(in window: NSWindow, event: NSEvent) -> NSView? {
 #if DEBUG
-        if let override = cmuxFirstResponderGuardHitViewOverride {
+        if let override = cmdrFirstResponderGuardHitViewOverride {
             return override
         }
 #endif
-        if cmuxFirstResponderGuardContextWindowNumber == window.windowNumber,
-           let contextHitView = cmuxFirstResponderGuardHitViewContext {
+        if cmdrFirstResponderGuardContextWindowNumber == window.windowNumber,
+           let contextHitView = cmdrFirstResponderGuardHitViewContext {
             return contextHitView
         }
-        return cmuxTopHitViewForEvent(in: window, event: event)
+        return cmdrTopHitViewForEvent(in: window, event: event)
     }
 
-    private static func cmuxTrackFieldEditor(_ fieldEditor: NSTextView, owningWebView webView: CmuxWebView?) {
+    private static func cmdrTrackFieldEditor(_ fieldEditor: NSTextView, owningWebView webView: CmdrWebView?) {
         if let webView {
             objc_setAssociatedObject(
                 fieldEditor,
-                &cmuxFieldEditorOwningWebViewAssociationKey,
-                CmuxFieldEditorOwningWebViewBox(webView: webView),
+                &cmdrFieldEditorOwningWebViewAssociationKey,
+                CmdrFieldEditorOwningWebViewBox(webView: webView),
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )
         } else {
             objc_setAssociatedObject(
                 fieldEditor,
-                &cmuxFieldEditorOwningWebViewAssociationKey,
+                &cmdrFieldEditorOwningWebViewAssociationKey,
                 nil,
                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC
             )
         }
     }
 
-    private static func cmuxTrackedOwningWebView(for fieldEditor: NSTextView) -> CmuxWebView? {
+    private static func cmdrTrackedOwningWebView(for fieldEditor: NSTextView) -> CmdrWebView? {
         guard let box = objc_getAssociatedObject(
             fieldEditor,
-            &cmuxFieldEditorOwningWebViewAssociationKey
-        ) as? CmuxFieldEditorOwningWebViewBox else {
+            &cmdrFieldEditorOwningWebViewAssociationKey
+        ) as? CmdrFieldEditorOwningWebViewBox else {
             return nil
         }
         guard let webView = box.webView else {
-            cmuxTrackFieldEditor(fieldEditor, owningWebView: nil)
+            cmdrTrackFieldEditor(fieldEditor, owningWebView: nil)
             return nil
         }
         return webView
     }
 
-    private static func cmuxEventAllowsFirstResponderHitTesting(_ event: NSEvent) -> Bool {
+    private static func cmdrEventAllowsFirstResponderHitTesting(_ event: NSEvent) -> Bool {
         WindowInputRoutingContext(event: event).allowsFirstResponderHitTesting
     }
 
-    private static func cmuxPointerEventTargetsWindow(_ event: NSEvent, _ window: NSWindow) -> Bool {
+    private static func cmdrPointerEventTargetsWindow(_ event: NSEvent, _ window: NSWindow) -> Bool {
         if event.windowNumber != 0, event.windowNumber != window.windowNumber {
             return false
         }
@@ -20645,49 +20645,49 @@ private extension NSWindow {
         return true
     }
 
-    private static func cmuxPointerHitWebView(in window: NSWindow, event: NSEvent) -> CmuxWebView? {
-        guard cmuxEventAllowsFirstResponderHitTesting(event) else { return nil }
-        guard cmuxPointerEventTargetsWindow(event, window) else { return nil }
+    private static func cmdrPointerHitWebView(in window: NSWindow, event: NSEvent) -> CmdrWebView? {
+        guard cmdrEventAllowsFirstResponderHitTesting(event) else { return nil }
+        guard cmdrPointerEventTargetsWindow(event, window) else { return nil }
         if let portalWebView = BrowserWindowPortalRegistry.webViewAtWindowPoint(
             event.locationInWindow,
             in: window
-        ) as? CmuxWebView {
+        ) as? CmdrWebView {
             return portalWebView
         }
-        guard let hitView = cmuxHitViewForCurrentEvent(in: window, event: event) else {
+        guard let hitView = cmdrHitViewForCurrentEvent(in: window, event: event) else {
             return nil
         }
-        return cmuxOwningWebView(for: hitView)
+        return cmdrOwningWebView(for: hitView)
     }
 
-    private static func cmuxPointerHitGhosttyView(in window: NSWindow, event: NSEvent) -> GhosttyNSView? {
-        guard cmuxEventAllowsFirstResponderHitTesting(event) else { return nil }
-        guard cmuxPointerEventTargetsWindow(event, window) else { return nil }
-        guard let hitView = cmuxHitViewForCurrentEvent(in: window, event: event) else {
+    private static func cmdrPointerHitGhosttyView(in window: NSWindow, event: NSEvent) -> GhosttyNSView? {
+        guard cmdrEventAllowsFirstResponderHitTesting(event) else { return nil }
+        guard cmdrPointerEventTargetsWindow(event, window) else { return nil }
+        guard let hitView = cmdrHitViewForCurrentEvent(in: window, event: event) else {
             return nil
         }
-        return hitView.cmuxTerminalFocusOwningGhosttyView()
+        return hitView.cmdrTerminalFocusOwningGhosttyView()
     }
 
-    private static func cmuxShouldAllowPointerInitiatedTerminalFocus(
+    private static func cmdrShouldAllowPointerInitiatedTerminalFocus(
         window: NSWindow,
         request: AppDelegate.TerminalKeyboardFocusRequest,
         event: NSEvent?
     ) -> Bool {
         guard let event,
-              let hitGhosttyView = cmuxPointerHitGhosttyView(in: window, event: event) else {
+              let hitGhosttyView = cmdrPointerHitGhosttyView(in: window, event: event) else {
             return false
         }
         return hitGhosttyView === request.ghosttyView
     }
 
-    private static func cmuxShouldAllowPointerInitiatedWebViewFocus(
+    private static func cmdrShouldAllowPointerInitiatedWebViewFocus(
         window: NSWindow,
-        webView: CmuxWebView,
+        webView: CmdrWebView,
         event: NSEvent?
     ) -> Bool {
         guard let event,
-              let hitWebView = cmuxPointerHitWebView(in: window, event: event) else {
+              let hitWebView = cmdrPointerHitWebView(in: window, event: event) else {
             return false
         }
         return hitWebView === webView
@@ -20695,7 +20695,7 @@ private extension NSWindow {
 
 }
 
-// MARK: - CmuxUpdater seams
+// MARK: - CmdrUpdater seams
 
 /// Conforms the composition root to updater host actions, retry, and relaunch seams.
 /// `checkForUpdatesInCustomUI()` is satisfied by the main `AppDelegate` declaration.
@@ -20729,7 +20729,7 @@ extension AppDelegate: UpdateActionDelegate, UpdateActionsHost {
     }
 }
 
-// MARK: - CmuxAppKitSupportUI seam conformance
+// MARK: - CmdrAppKitSupportUI seam conformance
 
 extension AppDelegate: WindowDecorating {}
 
@@ -20737,11 +20737,11 @@ extension AppDelegate: WindowDecorating {}
 /// stays private to AppDelegate.swift while the replay guard remains in its
 /// focused source file.
 extension NSWindow {
-    static func cmuxOwningWebViewForKeyRouting(
+    static func cmdrOwningWebViewForKeyRouting(
         for responder: NSResponder,
         in window: NSWindow,
         event: NSEvent?
-    ) -> CmuxWebView? {
-        cmuxOwningWebView(for: responder, in: window, event: event)
+    ) -> CmdrWebView? {
+        cmdrOwningWebView(for: responder, in: window, event: event)
     }
 }

@@ -1,4 +1,4 @@
-import CmuxWorkspaces
+import CmdrWorkspaces
 
 extension SidebarWorkspaceSnapshotBuilder.Snapshot {
     struct ContextMenuImmediateFields: Equatable {

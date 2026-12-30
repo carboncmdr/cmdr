@@ -1,4 +1,4 @@
-import CmuxPanes
+import CmdrPanes
 import Foundation
 
 extension TabManager {

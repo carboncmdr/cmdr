@@ -12,13 +12,13 @@ enum SavedLayoutCaptureError: Error, Equatable, LocalizedError {
     }
 }
 
-struct CmuxWorkspaceLayoutCapture {
-    var workspace: CmuxWorkspaceDefinition
+struct CmdrWorkspaceLayoutCapture {
+    var workspace: CmdrWorkspaceDefinition
     var unsupportedSurfaceCount: Int
 }
 
 extension Workspace {
-    func captureLayoutDefinition() throws -> CmuxWorkspaceLayoutCapture {
+    func captureLayoutDefinition() throws -> CmdrWorkspaceLayoutCapture {
         var unsupportedSurfaceCount = 0
         let baseCwd = currentDirectory
         let root = try captureLayoutNode(
@@ -26,14 +26,14 @@ extension Workspace {
             baseCwd: baseCwd,
             unsupportedSurfaceCount: &unsupportedSurfaceCount
         )
-        let workspaceDefinition = CmuxWorkspaceDefinition(
+        let workspaceDefinition = CmdrWorkspaceDefinition(
             name: nil,
             cwd: baseCwd,
             color: customColor,
             env: workspaceEnvironment.isEmpty ? nil : workspaceEnvironment,
             layout: root
         )
-        return CmuxWorkspaceLayoutCapture(
+        return CmdrWorkspaceLayoutCapture(
             workspace: workspaceDefinition,
             unsupportedSurfaceCount: unsupportedSurfaceCount
         )
@@ -43,10 +43,10 @@ extension Workspace {
         from node: ExternalTreeNode,
         baseCwd: String,
         unsupportedSurfaceCount: inout Int
-    ) throws -> CmuxLayoutNode {
+    ) throws -> CmdrLayoutNode {
         switch node {
         case .split(let split):
-            let direction: CmuxSplitDirection
+            let direction: CmdrSplitDirection
             switch split.orientation.lowercased() {
             case "horizontal":
                 direction = .horizontal
@@ -56,7 +56,7 @@ extension Workspace {
                 throw SavedLayoutCaptureError.unsupportedSplitOrientation(split.orientation)
             }
             return .split(
-                CmuxSplitDefinition(
+                CmdrSplitDefinition(
                     direction: direction,
                     split: Self.clampedSavedLayoutSplit(split.dividerPosition),
                     children: [
@@ -71,7 +71,7 @@ extension Workspace {
                 baseCwd: baseCwd,
                 unsupportedSurfaceCount: &unsupportedSurfaceCount
             )
-            return .pane(CmuxPaneDefinition(surfaces: surfaces.isEmpty ? [CmuxSurfaceDefinition(type: .terminal)] : surfaces))
+            return .pane(CmdrPaneDefinition(surfaces: surfaces.isEmpty ? [CmdrSurfaceDefinition(type: .terminal)] : surfaces))
         }
     }
 
@@ -79,18 +79,18 @@ extension Workspace {
         from pane: ExternalPaneNode,
         baseCwd: String,
         unsupportedSurfaceCount: inout Int
-    ) -> [CmuxSurfaceDefinition] {
+    ) -> [CmdrSurfaceDefinition] {
         guard let paneUUID = UUID(uuidString: pane.id) else {
             unsupportedSurfaceCount += pane.tabs.count
             return []
         }
-        var surfaces: [CmuxSurfaceDefinition] = []
+        var surfaces: [CmdrSurfaceDefinition] = []
         surfaces.reserveCapacity(max(pane.tabs.count, 1))
         for tab in bonsplitController.tabs(inPane: PaneID(id: paneUUID)) {
             guard let panelId = panelIdFromSurfaceId(tab.id),
                   let panel = panels[panelId] else {
                 unsupportedSurfaceCount += 1
-                surfaces.append(CmuxSurfaceDefinition(type: .terminal))
+                surfaces.append(CmdrSurfaceDefinition(type: .terminal))
                 continue
             }
             surfaces.append(
@@ -110,11 +110,11 @@ extension Workspace {
         panel: any Panel,
         baseCwd: String,
         unsupportedSurfaceCount: inout Int
-    ) -> CmuxSurfaceDefinition {
-        var definition: CmuxSurfaceDefinition
+    ) -> CmdrSurfaceDefinition {
+        var definition: CmdrSurfaceDefinition
         switch panel.panelType {
         case .terminal:
-            definition = CmuxSurfaceDefinition(
+            definition = CmdrSurfaceDefinition(
                 type: .terminal,
                 name: savedLayoutPanelName(panelId),
                 command: nil,
@@ -124,7 +124,7 @@ extension Workspace {
                 focus: nil
             )
         case .browser:
-            definition = CmuxSurfaceDefinition(
+            definition = CmdrSurfaceDefinition(
                 type: .browser,
                 name: savedLayoutPanelName(panelId),
                 command: nil,
@@ -140,9 +140,9 @@ extension Workspace {
             let projectPath = (panel as? ProjectPanel)?.projectURL.path ?? ""
             if projectPath.isEmpty {
                 unsupportedSurfaceCount += 1
-                definition = CmuxSurfaceDefinition(type: .terminal)
+                definition = CmdrSurfaceDefinition(type: .terminal)
             } else {
-                definition = CmuxSurfaceDefinition(
+                definition = CmdrSurfaceDefinition(
                     type: .project,
                     name: savedLayoutPanelName(panelId),
                     command: nil,
@@ -154,7 +154,7 @@ extension Workspace {
             }
         case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .simulator, .agentSession, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup:
             unsupportedSurfaceCount += 1
-            definition = CmuxSurfaceDefinition(type: .terminal)
+            definition = CmdrSurfaceDefinition(type: .terminal)
         }
         // The declarative schema models only the single focused surface
         // (`focus`); per-pane tab selection is not representable without a

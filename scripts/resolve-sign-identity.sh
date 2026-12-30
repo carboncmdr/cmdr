@@ -7,10 +7,10 @@
 #   ad-hoc 签名（`codesign --sign -`）没有证书，TCC 记下的 designated
 #   requirement 是本次构建的 cdhash；每重新构建一次 cdhash 就变一次，系统于是
 #   把屏幕录制等授权当成「另一个 App」而作废。换成固定证书后 requirement 变成
-#   `identifier "com.xhqing.cmux" and certificate leaf = H"<证书哈希>"`，证书不
+#   `identifier "com.xhqing.cmdr" and certificate leaf = H"<证书哈希>"`，证书不
 #   变 → 重建后授权继续有效。
 #
-# 约定（`CMUX_DEV_SIGN_IDENTITY`）：
+# 约定（`CMDR_DEV_SIGN_IDENTITY`）：
 #   * 未设置 / 空 / 全空白 → 输出 `-`（ad-hoc），保持所有既有环境与 CI 的行为不变；
 #   * 显式设为 `-` → 输出 `-`，明确要求 ad-hoc 时照办；
 #   * 其他值 → 必须能在本机钥匙串里找到同名（或以该 SHA-1 为前缀的）代码签名
@@ -21,10 +21,10 @@
 # 了」才发现。身份配错是配置问题，应当在构建开始前就大声失败。
 set -euo pipefail
 
-env_var="CMUX_DEV_SIGN_IDENTITY"
+env_var="CMDR_DEV_SIGN_IDENTITY"
 requested="${!env_var:-}"
 
-# 去掉首尾空白（含制表符 / 全空白输入）：`CMUX_DEV_SIGN_IDENTITY="  "` 按未设置处理。
+# 去掉首尾空白（含制表符 / 全空白输入）：`CMDR_DEV_SIGN_IDENTITY="  "` 按未设置处理。
 requested="${requested#"${requested%%[![:space:]]*}"}"
 requested="${requested%"${requested##*[![:space:]]}"}"
 

@@ -1,3 +1,3 @@
-import CmuxTerminal
+import CmdrTerminal
 
 extension TerminalSurface: RendererRealizationSurface {}

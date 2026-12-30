@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Measure end-to-end input latency through the cmux CLI.
+"""Measure end-to-end input latency through the cmdr CLI.
 
 This is a *relative* probe, not a keyboard-to-photon instrument. It sends a
-unique token with `cmux send` and polls `cmux read-screen --lines 1` until the
+unique token with `cmdr send` and polls `cmdr read-screen --lines 1` until the
 token appears, so the number includes the CLI process, the control socket, the
 PTY echo and the screen read. A baseline of read-only `read-screen` calls is
 subtracted to remove most of that fixed overhead.
@@ -12,9 +12,9 @@ official build, a quiet machine against a busy one. Do not compare its absolute
 numbers with a 240 fps screen recording of a physical keypress.
 
 Requirements:
-  - A running cmux app with the `cmux` CLI on PATH (or pass --cmux).
+  - A running cmdr app with the `cmdr` CLI on PATH (or pass --cmdr).
   - A plain shell surface (not an agent TUI in the alternate screen).
-  - --surface <id|ref|index>, or the CMUX_SURFACE_ID environment variable.
+  - --surface <id|ref|index>, or the CMDR_SURFACE_ID environment variable.
 
 Usage:
     python3 scripts/measure-input-latency.py --surface surface:1 --samples 40
@@ -63,20 +63,20 @@ def percentile(values: list[float], fraction: float) -> float:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cmux", default=os.environ.get("CMUX_CLI", "cmux"))
-    parser.add_argument("--surface", default=os.environ.get("CMUX_SURFACE_ID"))
+    parser.add_argument("--cmdr", default=os.environ.get("CMDR_CLI", "cmdr"))
+    parser.add_argument("--surface", default=os.environ.get("CMDR_SURFACE_ID"))
     parser.add_argument("--samples", type=int, default=30)
     parser.add_argument("--baseline-samples", type=int, default=10)
     parser.add_argument("--timeout", type=float, default=3.0, help="Per-sample timeout in seconds.")
-    parser.add_argument("--force", action="store_true", help="Pass --force to `cmux send`.")
+    parser.add_argument("--force", action="store_true", help="Pass --force to `cmdr send`.")
     parser.add_argument("--output", type=argparse.FileType("w"), default=sys.stdout)
     args = parser.parse_args(argv)
 
     if not args.surface:
-        print("error: --surface is required (or set CMUX_SURFACE_ID)", file=sys.stderr)
+        print("error: --surface is required (or set CMDR_SURFACE_ID)", file=sys.stderr)
         return 2
-    if not shutil.which(args.cmux) and not os.path.isfile(args.cmux):
-        print(f"error: cmux CLI not found: {args.cmux}", file=sys.stderr)
+    if not shutil.which(args.cmdr) and not os.path.isfile(args.cmdr):
+        print(f"error: cmdr CLI not found: {args.cmdr}", file=sys.stderr)
         return 2
     if args.samples < 1 or args.baseline_samples < 1:
         print("error: sample counts must be positive", file=sys.stderr)
@@ -84,10 +84,10 @@ def main(argv: list[str] | None = None) -> int:
 
     surface_args = ["--surface", args.surface]
 
-    ok, screen, _ = cli(args.cmux, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
+    ok, screen, _ = cli(args.cmdr, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
     if not ok or not screen.strip():
         print(
-            "error: cannot read the target surface. Check that cmux is running, "
+            "error: cannot read the target surface. Check that cmdr is running, "
             "the surface id is right, and the surface is a plain shell.",
             file=sys.stderr,
         )
@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
 
     baseline: list[float] = []
     for _ in range(args.baseline_samples):
-        ok, _, elapsed = cli(args.cmux, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
+        ok, _, elapsed = cli(args.cmdr, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
         if ok:
             baseline.append(elapsed * 1000.0)
     baseline_ms = statistics.median(baseline) if baseline else 0.0
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.force:
             send_args.append("--force")
         send_args.append(token)
-        ok, _, _ = cli(args.cmux, send_args, args.timeout)
+        ok, _, _ = cli(args.cmdr, send_args, args.timeout)
         if not ok:
             failures += 1
             continue
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         deadline = sent_at + args.timeout
         seen = False
         while time.perf_counter() < deadline:
-            ok, screen, _ = cli(args.cmux, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
+            ok, screen, _ = cli(args.cmdr, ["read-screen", *surface_args, "--lines", "1"], args.timeout)
             if ok and token in screen:
                 latencies.append((time.perf_counter() - sent_at) * 1000.0)
                 seen = True
@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # Drop the un-submitted token so the next sample starts from a fresh
         # prompt line. Ctrl+C is safe in a plain shell and never submits input.
-        cli(args.cmux, ["send-key", *surface_args, "ctrl+c"], args.timeout)
+        cli(args.cmdr, ["send-key", *surface_args, "ctrl+c"], args.timeout)
         time.sleep(0.02)
 
     print(f"surface: {args.surface}", file=args.output)

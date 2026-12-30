@@ -1,14 +1,14 @@
-import CmuxFoundation
+import CmdrFoundation
 import AppKit
 import SwiftUI
 
 /// Debug-menu window for the shared, cross-tag default display that new DEBUG
-/// cmux windows open on.
+/// cmdr windows open on.
 ///
 /// Reads and writes ``DevWindowDisplayDefault`` (persisted in the shared
-/// `cmux.json` via ``CmuxSettings``, not `@AppStorage`, so the value applies to
+/// `cmdr.json` via ``CmdrSettings``, not `@AppStorage`, so the value applies to
 /// every tagged dev build, not just this one). The same value is also settable
-/// from `cmux window default-display`.
+/// from `cmdr window default-display`.
 final class DevWindowDisplayDebugWindowController: ReleasingWindowController {
     static let shared = DevWindowDisplayDebugWindowController()
 
@@ -53,12 +53,12 @@ private struct DevWindowDisplayDebugView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(String(localized: "debug.devWindowDisplay.title", defaultValue: "Dev Window Display"))
-                .cmuxFont(.headline)
+                .cmdrFont(.headline)
             Text(String(
                 localized: "debug.devWindowDisplay.description",
-                defaultValue: "New DEBUG cmux windows open on the selected display. Shared across all tagged dev builds; applied at window creation."
+                defaultValue: "New DEBUG cmdr windows open on the selected display. Shared across all tagged dev builds; applied at window creation."
             ))
-            .cmuxFont(.subheadline)
+            .cmdrFont(.subheadline)
             .foregroundStyle(.secondary)
 
             GroupBox {
@@ -93,7 +93,7 @@ private struct DevWindowDisplayDebugView: View {
             }
 
             Text(currentLabel)
-                .cmuxFont(.footnote)
+                .cmdrFont(.footnote)
                 .foregroundStyle(.secondary)
             Spacer()
         }

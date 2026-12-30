@@ -1,7 +1,7 @@
 import AppKit
-import CMUXMobileCore
+import CMDRMobileCore
 import Bonsplit
-import CmuxTerminal
+import CmdrTerminal
 import Foundation
 
 /// Immutable representable input consumed when the queued portal turn runs.

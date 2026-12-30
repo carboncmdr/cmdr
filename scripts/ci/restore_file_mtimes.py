@@ -2,7 +2,7 @@
 """Restore tracked files' mtimes so a restored DerivedData is really incremental.
 
 Why this exists (Issue #156, PR #157 follow-up): the workflow now caches
-`/tmp/cmux-build`, and the cache does restore (10 GB). Two dispatched runs
+`/tmp/cmdr-build`, and the cache does restore (10 GB). Two dispatched runs
 proved it buys almost nothing -- SwiftCompile compiled 12,838 lines against
 12,313 lines on a cold run, seven minutes saved -- because `actions/checkout`
 writes every source file with the checkout time as its mtime, which is newer

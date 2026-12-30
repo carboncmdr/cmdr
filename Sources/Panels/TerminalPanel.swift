@@ -1,11 +1,11 @@
-import CmuxCloud
+import CmdrCloud
 import Foundation
-import CmuxTerminalCore
+import CmdrTerminalCore
 import Combine
 import AppKit
 import Bonsplit
-import CmuxTerminal
-import CmuxWorkspaces
+import CmdrTerminal
+import CmdrWorkspaces
 import GhosttyKit
 
 /// TerminalPanel wraps an existing TerminalSurface and conforms to the Panel protocol.
@@ -192,7 +192,7 @@ final class TerminalPanel: Panel, ObservableObject {
         id: UUID = UUID(),
         workspaceId: UUID,
         context: ghostty_surface_context_e = GHOSTTY_SURFACE_CONTEXT_SPLIT,
-        configTemplate: CmuxSurfaceConfigTemplate? = nil,
+        configTemplate: CmdrSurfaceConfigTemplate? = nil,
         workingDirectory: String? = nil,
         portOrdinal: Int = 0,
         initialCommand: String? = nil,
@@ -235,7 +235,7 @@ final class TerminalPanel: Panel, ObservableObject {
     }
 
     private static func startsAtOwnedPrompt(
-        configTemplate: CmuxSurfaceConfigTemplate?,
+        configTemplate: CmdrSurfaceConfigTemplate?,
         initialCommand: String?,
         tmuxStartCommand: String?,
         initialInput: String?
@@ -700,7 +700,7 @@ final class TerminalPanel: Panel, ObservableObject {
 #if DEBUG
         let frame = String(format: "%.1fx%.1f", hostedView.frame.width, hostedView.frame.height)
         let bounds = String(format: "%.1fx%.1f", hostedView.bounds.width, hostedView.bounds.height)
-        cmuxDebugLog(
+        cmdrDebugLog(
             "surface.panel.close.begin panel=\(id.uuidString.prefix(5)) " +
             "workspace=\(workspaceId.uuidString.prefix(5)) runtimeSurface=\(surface.surface != nil ? 1 : 0) " +
             "inWindow=\(surface.isViewInWindow ? 1 : 0) hasSuperview=\(hostedView.superview != nil ? 1 : 0) " +
@@ -711,7 +711,7 @@ final class TerminalPanel: Panel, ObservableObject {
         hostedView.setVisibleInUI(false)
         TerminalWindowPortalRegistry.detach(hostedView: hostedView)
 #if DEBUG
-        cmuxDebugLog(
+        cmdrDebugLog(
             "surface.panel.close.end panel=\(id.uuidString.prefix(5)) " +
             "inWindow=\(surface.isViewInWindow ? 1 : 0) hasSuperview=\(hostedView.superview != nil ? 1 : 0) " +
             "hidden=\(hostedView.isHidden ? 1 : 0)"

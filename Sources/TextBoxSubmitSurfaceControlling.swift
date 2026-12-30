@@ -1,5 +1,5 @@
 import AppKit
-import CmuxTerminal
+import CmdrTerminal
 
 @MainActor
 protocol TextBoxSubmitSurfaceControlling: AnyObject {

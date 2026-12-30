@@ -1,5 +1,5 @@
 import AppKit
-import CmuxTerminalCore
+import CmdrTerminalCore
 
 // MARK: - Pane geometry publication
 

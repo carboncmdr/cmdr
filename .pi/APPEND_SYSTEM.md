@@ -10,20 +10,20 @@
 
 用户可以砍掉上游大部分功能，本项目只留**少数必需能力**。
 
-- **命名**：项目名 `cmdr`、品牌名 **Cmdr**（仓库 `carboncmdr/cmdr`、README 标题、发布 App 名 `Cmdr.app`、安装路径 `/Applications/Cmdr.app`、产物 `cmdr-<version>-macos-<arch>.zip`）。**内部标识一律不改**（代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
+- **命名**：项目名 `cmdr`、品牌名 **Cmdr**（仓库 `carboncmdr/cmdr`、README 标题、发布 App 名 `Cmdr.app`、安装路径 `/Applications/Cmdr.app`、产物 `cmdr-<version>-macos-<arch>.zip`）。**内部标识一律不改**（代码与目录里的 `cmdr`、bundle id `com.xhqing.cmdr`、CLI 命令名、配置路径 `~/.config/cmdr/`）。
 - **内核边界（默认只允许这些进内核）**：基于 libghostty 的终端渲染、输入、键位与主题，pane / split，tabs（= 工作区容器）与窗口 / 标签 / 会话骨架，设置与命令行入口，**插件宿主与其 API**。
 - **Everything is Plugin（一切皆插件）**：凡能用 Plugin 表达的（侧栏、面板、命令、主题、自动化、状态采集等），一律进 Plugin 层；确实需要内核改动时，先在 Issue 里说明为什么插件层做不到，再动源码。
-- **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 Plugin 层**（如 `CmuxExtensionKit` 侧栏插件、进程内 sidebar provider、custom sidebar、`ToolSidebarPanelRegistry` 面板注册表），而不是留在内核或直接砍掉；当前实现见 `docs/plugins.md`。
+- **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 Plugin 层**（如 `CmdrExtensionKit` 侧栏插件、进程内 sidebar provider、custom sidebar、`ToolSidebarPanelRegistry` 面板注册表），而不是留在内核或直接砍掉；当前实现见 `docs/plugins.md`。
 - **术语统一用 Plugin**：指本项目插件体系时一律写 Plugin，不再用 extension。
 - **判据**：一个需求如果只是「把已有能力组合成新行为」，那就写 Plugin；只有当它需要新的内核事件、新的渲染介面或新的权限模型时，才改内核。
 
 ## 🚨 绝对不要做的事（最重要）
 
-用户**日常就在用已安装的那份 app（`/Applications/Cmux.app`，新品牌安装名为 `/Applications/Cmdr.app`；更早的旧安装名为 `/Applications/LightCMUX.app`）**，里面跑着多个 pi 会话。
+用户**日常就在用已安装的那份 app（`/Applications/Cmdr.app`，新品牌安装名为 `/Applications/Cmdr.app`；更早的旧安装名为 `/Applications/LightCMDR.app`）**，里面跑着多个 pi 会话。
 
-- **绝不在它运行时 quit / kill / 重启 / 替换它**，也不要设置 `CMUX_ALLOW_REPLACING_RUNNING_CMUX`——只有用户本人可以决定。
-- 要验证新版，一律用隔离 bundle id（`com.xhqing.cmux`）**并行安装**，不碰正在运行的那个。
-- 替换 `/Applications/Cmux.app`、`/Applications/LightCMUX.app` 或 `/Applications/Cmdr.app` 那一步**必须用户单独点头**，Worker 不得自行执行。
+- **绝不在它运行时 quit / kill / 重启 / 替换它**，也不要设置 `CMDR_ALLOW_REPLACING_RUNNING_CMDR`——只有用户本人可以决定。
+- 要验证新版，一律用隔离 bundle id（`com.xhqing.cmdr`）**并行安装**，不碰正在运行的那个。
+- 替换 `/Applications/Cmdr.app`、`/Applications/LightCMDR.app` 或 `/Applications/Cmdr.app` 那一步**必须用户单独点头**，Worker 不得自行执行。
 
 ## 构建
 
@@ -31,12 +31,12 @@
 - **本机构建只是退路**（约 20 GB 磁盘 + 两小时下载），CI 走不通时才用。
 - **Zig 必须 0.16.0**：不能用 `brew install zig` 的 latest（现在是 0.17.x，`scripts/setup.sh` 会直接报不兼容）；需要时从 ziglang.org 下载固定版本。
 - **架构只编 arm64**：`universal` 是整个 app 编两遍，实测一轮 3.5 小时还没完。
-- 版本号注入：`VERSION` 去掉 `-rN` 后缀写进 `CFBundleShortVersionString`，完整版本写进 `CMUXVersion`（About 面板显示）；构建末尾有校验 step。
-- 安装：默认 ad-hoc 签名、无公证，**必须先 `xattr -dr com.apple.quarantine`**，否则系统报「已损坏」（手工路径；用 `scripts/install-release.sh` 安装则会自动下载、校验、去隔离）。想重建不打断屏幕录制等 TCC 授权，把 `CMUX_DEV_SIGN_IDENTITY` 指向本机固定代码签名证书（`scripts/create-dev-signing-cert.sh` 生成，`reload.sh` / `reloads.sh` 都认；详见 `DEVELOPMENT.md` 第十节）。
+- 版本号注入：`VERSION` 去掉 `-rN` 后缀写进 `CFBundleShortVersionString`，完整版本写进 `CMDRVersion`（About 面板显示）；构建末尾有校验 step。
+- 安装：默认 ad-hoc 签名、无公证，**必须先 `xattr -dr com.apple.quarantine`**，否则系统报「已损坏」（手工路径；用 `scripts/install-release.sh` 安装则会自动下载、校验、去隔离）。想重建不打断屏幕录制等 TCC 授权，把 `CMDR_DEV_SIGN_IDENTITY` 指向本机固定代码签名证书（`scripts/create-dev-signing-cert.sh` 生成，`reload.sh` / `reloads.sh` 都认；详见 `DEVELOPMENT.md` 第十节）。
 
 ## PR 门禁只能说轻量（刻意的取舍，别去"优化"）
 
-`checks` job 只做五项：Swift 语法（`swiftc -parse`）、配置 schema 一致性、测试接线（`cmuxTests/` 文件必须注册进 `project.pbxproj`）、gitleaks 扫描改动文件、签名身份解析（`scripts/tests/test_resolve_sign_identity.py`，Issue #121，纯 Python + 文本扫描、实测 <2 秒）。
+`checks` job 只做五项：Swift 语法（`swiftc -parse`）、配置 schema 一致性、测试接线（`cmdrTests/` 文件必须注册进 `project.pbxproj`）、gitleaks 扫描改动文件、签名身份解析（`scripts/tests/test_resolve_sign_identity.py`，Issue #121，纯 Python + 文本扫描、实测 <2 秒）。
 
 - **不要提议把完整构建塞进 PR 门禁**：两万多个文件 + ghostty 子模块 + Metal 工具链，`build-macos` 实测 2~4 小时；当门禁的实际后果是流程废掉或被绕过。完整编译正确性由 `build-macos` 兜底。
 - **改门禁时不要改 job 名**——分支保护的必过检查认的就是 `checks` 这个名字。
@@ -67,7 +67,7 @@
 
 测试由 **Leader（dev-agent / Atlas 的会话）在实现开工前**写好，以功能分支上的本地 commit 形式存在。你（Worker）对测试文件**只能读、只能运行**：
 
-- **禁止新建 / 修改 / 删除 / 移动**任何测试文件与测试基础设施：本项目的测试位置是 `cmuxTests/`（Xcode 单元测试）、`scripts/ci/test_*.py`、`scripts/tests/`、`scripts/dev-profiles/*.test.mjs`；含 fixtures / helpers / conftest 等伴生文件（跑测试缺了也不自己补）。
+- **禁止新建 / 修改 / 删除 / 移动**任何测试文件与测试基础设施：本项目的测试位置是 `cmdrTests/`（Xcode 单元测试）、`scripts/ci/test_*.py`、`scripts/tests/`、`scripts/dev-profiles/*.test.mjs`；含 fixtures / helpers / conftest 等伴生文件（跑测试缺了也不自己补）。
 - **碰到测试跑不通、断言与 Issue 预期不符 → 终止开发、上报 Leader（`Atlas`）或用户裁决**，绝不改测试迁就实现——这是 LLM 的典型失败模式（改不动代码就放宽断言）。
 - **`# TEST_CASES_WRITE_OK` 标记的签发权在 Leader**，你不加；被 `test-cases-guard` 拦下时不要绕过。
 - 例外：测试运行自产的缓存与构建产物（`__pycache__`、`.pytest_cache`、coverage 输出、`out/` 等）可清理，走授权标记通道。

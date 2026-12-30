@@ -1,4 +1,4 @@
-import CmuxWorkspaces
+import CmdrWorkspaces
 import Foundation
 import Observation
 

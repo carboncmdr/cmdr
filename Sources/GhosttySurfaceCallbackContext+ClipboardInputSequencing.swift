@@ -1,7 +1,7 @@
 import AppKit
-import CmuxSettings
-import CmuxTerminal
-import CmuxTerminalCore
+import CmdrSettings
+import CmdrTerminal
+import CmdrTerminalCore
 import GhosttyKit
 
 extension GhosttySurfaceCallbackContext {

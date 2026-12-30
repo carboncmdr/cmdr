@@ -9,9 +9,9 @@ name: attach-release-asset
 #     而挂资产这段逻辑永远取 main 上的最新版本。
 #
 # 触发方式：
-#   1) build-macos 结束（tag 构建）→ 等**同一个 run 的合并 job（Release 构建 + cmuxTests）
+#   1) build-macos 结束（tag 构建）→ 等**同一个 run 的合并 job（Release 构建 + cmdrTests）
 #      success** 之后才挂包 / 建 Release；失败或未完成都不挂（跳过原因写进 workflow 摘要）；
-#      只挂一次（幂等检查）。2026-12-29 起 build 与 cmuxTests 合并进同一个 job
+#      只挂一次（幂等检查）。2026-12-29 起 build 与 cmdrTests 合并进同一个 job
 #      （见 build.yml），不会再出现「两条 workflow 抢一台 runner、unit-tests 被取消」。
 #   2) 手动 dispatch，填 run_id → 给历史构建补挂（归档里没有产物时会明确报错），
 #      不检查测试（只用于补挂 / 排障）。
@@ -37,7 +37,7 @@ concurrency:
 jobs:
   attach:
     name: attach
-    # 判据：tag 构建（event == push）且该 run 的合并 job（Release 构建 + cmuxTests）success
+    # 判据：tag 构建（event == push）且该 run 的合并 job（Release 构建 + cmdrTests）success
     # （2026-12-27 用户立规：先 build + unit-test 通过再建 Release，测试是 Release 的前置门禁；
     # 细节由下面的「解析」步骤判定，未满足就跳过并写摘要）。
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
@@ -101,7 +101,7 @@ jobs:
               exit 0
             fi
           else
-            # tag 构建的自动路径：同一个 run 的合并 job（Release 构建 + cmuxTests）必须 success。
+            # tag 构建的自动路径：同一个 run 的合并 job（Release 构建 + cmdrTests）必须 success。
             tag="${TRIGGER_REF}"
             if ! [[ "${tag}" =~ ^v.*-r[0-9]+$ ]]; then
               echo "::notice::ref=${tag} 不是 tag 构建，跳过。"
@@ -127,7 +127,7 @@ jobs:
               echo "### Release 门禁（tag ${tag}）"
               echo ""
               echo "- 触发：${TRIGGER_WORKFLOW} 完成"
-              echo "- 合并 job（Release 构建 + cmuxTests）：${status}/${conclusion}（run ${run_id}）"
+              echo "- 合并 job（Release 构建 + cmdrTests）：${status}/${conclusion}（run ${run_id}）"
             } >> "$GITHUB_STEP_SUMMARY"
 
             if [ "${status}" != "completed" ] || [ "${conclusion}" != "success" ]; then

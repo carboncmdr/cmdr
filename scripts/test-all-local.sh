@@ -13,9 +13,9 @@ cd "$(dirname "$0")/.."
 
 echo "本机全量测试（不跳过任何分组）。CI 跳过的分组清单见 .github/workflows/unit-tests.yml"
 xcodebuild test \
-  -project cmux.xcodeproj \
-  -scheme cmux-unit \
+  -project cmdr.xcodeproj \
+  -scheme cmdr-unit \
   -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath /tmp/cmux-build \
-  -only-testing:cmuxTests \
+  -derivedDataPath /tmp/cmdr-build \
+  -only-testing:cmdrTests \
   "$@"

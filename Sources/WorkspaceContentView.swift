@@ -1,11 +1,11 @@
 import SwiftUI
 import Foundation
 import AppKit
-import CmuxAppKitSupportUI
-import CmuxFoundation
+import CmdrAppKitSupportUI
+import CmdrFoundation
 import Bonsplit
-import CmuxWorkspaces
-import CmuxTerminal
+import CmdrWorkspaces
+import CmdrTerminal
 
 private enum WorkspaceTitlebarInteractionMetrics {
     // Keep in sync with the minimal-mode titlebar strip so the monitor only
@@ -740,7 +740,7 @@ extension WorkspaceContentView {
         if !found {
             let ts = ISO8601DateFormatter().string(from: Date())
             let line = "[\(ts)] PANEL NOT FOUND for tabId=\(tab.id) ws=\(workspace.id) panelCount=\(workspace.panels.count)\n"
-            let logPath = "/tmp/cmux-panel-debug.log"
+            let logPath = "/tmp/cmdr-panel-debug.log"
             guard let handle = OwnedLogFile(path: logPath).openForAppending() else { return }
             defer { try? handle.close() }
             try? handle.write(contentsOf: Data(line.utf8))
@@ -795,7 +795,7 @@ struct EmptyPanelView: View {
 
         var body: some View {
             Text(text)
-                .cmuxFont(size: 11, weight: .semibold, design: .rounded)
+                .cmdrFont(size: 11, weight: .semibold, design: .rounded)
                 .foregroundStyle(.white.opacity(0.9))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -809,7 +809,7 @@ struct EmptyPanelView: View {
 
     private func createTerminal() {
         #if DEBUG
-        cmuxDebugLog("emptyPane.newTerminal pane=\(paneId.id.uuidString.prefix(5))")
+        cmdrDebugLog("emptyPane.newTerminal pane=\(paneId.id.uuidString.prefix(5))")
         #endif
         focusPane()
         _ = workspace.newTerminalSurface(inPane: paneId, inheritWorkingDirectoryFallback: true)
@@ -817,7 +817,7 @@ struct EmptyPanelView: View {
 
     private func createBrowser() {
         #if DEBUG
-        cmuxDebugLog("emptyPane.newBrowser pane=\(paneId.id.uuidString.prefix(5))")
+        cmdrDebugLog("emptyPane.newBrowser pane=\(paneId.id.uuidString.prefix(5))")
         #endif
         focusPane()
         _ = workspace.newBrowserSurface(inPane: paneId)
@@ -846,7 +846,7 @@ struct EmptyPanelView: View {
                     // `.borderedProminent` paints its label in the system's
                     // on-accent text color, so bake that semantic color rather
                     // than a literal white.
-                    CmuxSystemSymbolImage(
+                    CmdrSystemSymbolImage(
                         systemName: systemImage,
                         pointSize: 13,
                         tint: Color(nsColor: .alternateSelectedControlTextColor)
@@ -867,10 +867,10 @@ struct EmptyPanelView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            CmuxSystemSymbolImage(magnified: "terminal.fill", pointSize: 48, tint: Color(nsColor: .tertiaryLabelColor))
+            CmdrSystemSymbolImage(magnified: "terminal.fill", pointSize: 48, tint: Color(nsColor: .tertiaryLabelColor))
 
             Text(String(localized: "emptyPanel.title", defaultValue: "Empty Panel"))
-                .cmuxFont(.headline)
+                .cmdrFont(.headline)
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {

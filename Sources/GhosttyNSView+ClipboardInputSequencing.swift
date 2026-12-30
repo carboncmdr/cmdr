@@ -1,5 +1,5 @@
 import AppKit
-import CmuxTerminalCore
+import CmdrTerminalCore
 
 extension GhosttyNSView {
     enum ClipboardDeferredInput {
@@ -112,7 +112,7 @@ extension GhosttyNSView {
         terminalClipboardInputSequencer.shouldDefer(
             .appKitEvent(event),
             epoch: terminalSurface?.runtimeSurfaceGeneration ?? .max,
-            discardWhenFull: event.cmuxCanDiscardDuringClipboardRead
+            discardWhenFull: event.cmdrCanDiscardDuringClipboardRead
         )
     }
 
@@ -195,7 +195,7 @@ extension GhosttyNSView {
 }
 
 private extension NSEvent {
-    var cmuxCanDiscardDuringClipboardRead: Bool {
+    var cmdrCanDiscardDuringClipboardRead: Bool {
         switch type {
         case .mouseMoved,
              .mouseEntered,

@@ -25,9 +25,9 @@
 
 It started from the upstream [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) release baseline **v0.65.2.2** with heavy trimming and rework on top (see [PATCHES.md](PATCHES.md)).
 
-## Why not cmux anymore:
+## Why not cmdr anymore:
 
-cmux stands for **coding-agent multiplexer**, while this product itself is not directly related to coding agents. Although the goal is to conveniently direct agents with a TUI, it is fundamentally unrelated to agents themselves — it is just a terminal, and AI Agents can run in any terminal.
+cmdr stands for **coding-agent multiplexer**, while this product itself is not directly related to coding agents. Although the goal is to conveniently direct agents with a TUI, it is fundamentally unrelated to agents themselves — it is just a terminal, and AI Agents can run in any terminal.
 
 ## Core and plugins
 
@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmdr/main/scripts/instal
 bash /tmp/cmdr-install.sh
 ```
 
-By default it installs the latest release as `/Applications/Cmdr.app` and asks before replacing an existing copy. Useful flags: `--tag v0.65.2.2-r49` pins a version, `--dest <dir>` changes the install location, `--no-launch` skips launching, `--yes` skips the confirmation (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in an emergency. Old `/Applications/Cmux.app` and `/Applications/LightCMUX.app` copies are never deleted automatically; the script prints a reminder so you can remove them by hand.
+By default it installs the latest release as `/Applications/Cmdr.app` and asks before replacing an existing copy. Useful flags: `--tag v0.65.2.2-r49` pins a version, `--dest <dir>` changes the install location, `--no-launch` skips launching, `--yes` skips the confirmation (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in an emergency. Old `/Applications/Cmdr.app` and `/Applications/LightCMDR.app` copies are never deleted automatically; the script prints a reminder so you can remove them by hand.
 
 ### Manual install (fallback)
 
@@ -64,7 +64,7 @@ xattr -dr com.apple.quarantine "/tmp/Cmdr-install/Cmdr.app"
 cp -R "/tmp/Cmdr-install/Cmdr.app" /Applications/
 ```
 
-The build is ad-hoc signed by default (no notarization either way). Setting `CMUX_DEV_SIGN_IDENTITY` to a local code-signing identity keeps Screen Recording and other TCC grants alive across rebuilds — see the signing / TCC section of DEVELOPMENT.md. **A zip downloaded through a browser — and everything extracted from it — carries the `com.apple.quarantine` attribute**, so Gatekeeper blocks the app on first launch ("Apple could not verify \"Cmdr\" ..."). Manual installs therefore **must** run `xattr -dr com.apple.quarantine` first; otherwise macOS reports the app as damaged or from an unidentified developer. The script above downloads with `curl` (which does not set that attribute) and strips quarantine again after installing, so it never hits this.
+The build is ad-hoc signed by default (no notarization either way). Setting `CMDR_DEV_SIGN_IDENTITY` to a local code-signing identity keeps Screen Recording and other TCC grants alive across rebuilds — see the signing / TCC section of DEVELOPMENT.md. **A zip downloaded through a browser — and everything extracted from it — carries the `com.apple.quarantine` attribute**, so Gatekeeper blocks the app on first launch ("Apple could not verify \"Cmdr\" ..."). Manual installs therefore **must** run `xattr -dr com.apple.quarantine` first; otherwise macOS reports the app as damaged or from an unidentified developer. The script above downloads with `curl` (which does not set that attribute) and strips quarantine again after installing, so it never hits this.
 
 ## Build
 
@@ -84,4 +84,4 @@ CI first: run the `build-macos` workflow (`workflow_dispatch`, `arch=arm64` by d
 
 ## Credits and license
 
-cmux is created by [Manaflow](https://github.com/manaflow-ai/cmux); the terminal engine is a fork of [Ghostty](https://github.com/ghostty-org/ghostty). All upstream copyright stays with its authors. This repository only carries the patches listed in [PATCHES.md](PATCHES.md) and a flattened history; see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the terms (GPL-3.0-or-later, plus third-party notices).
+cmdr is created by [Manaflow](https://github.com/manaflow-ai/cmux); the terminal engine is a fork of [Ghostty](https://github.com/ghostty-org/ghostty). All upstream copyright stays with its authors. This repository only carries the patches listed in [PATCHES.md](PATCHES.md) and a flattened history; see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the terms (GPL-3.0-or-later, plus third-party notices).

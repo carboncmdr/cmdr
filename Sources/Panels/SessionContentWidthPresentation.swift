@@ -1,4 +1,4 @@
-import CmuxSettings
+import CmdrSettings
 import CoreGraphics
 
 /// Resolved session-width values shared by SwiftUI and direct AppKit terminal hosts.

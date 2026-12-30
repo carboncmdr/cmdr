@@ -1,6 +1,6 @@
 import Bonsplit
 import Foundation
-import CmuxWorkspaces
+import CmdrWorkspaces
 
 extension Workspace {
     func portalPaneDropZone(

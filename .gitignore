@@ -24,8 +24,8 @@ GhosttyKit.xcframework
 GhosttyKit.xcframework.bak-*/
 
 # Release artifacts
-cmux-*.zip
-cmux-macos.dmg
+cmdr-*.zip
+cmdr-macos.dmg
 appcast.xml
 
 # Python
@@ -46,15 +46,15 @@ node_modules/
 
 # Local scratch (screenshots, recordings, etc.) — never commit
 artifacts/
-!Packages/Shared/CmuxAgentChat/Sources/CmuxAgentChat/Artifacts/
-!Packages/Shared/CmuxAgentChat/Sources/CmuxAgentChat/Artifacts/*.swift
+!Packages/Shared/CmdrAgentChat/Sources/CmdrAgentChat/Artifacts/
+!Packages/Shared/CmdrAgentChat/Sources/CmdrAgentChat/Artifacts/*.swift
 
 # Scratch (screenshots, logs)
 tmp/
 tmp-*/
 .iter-logs/
 tmux-*.log
-/.cmux-scratch/
+/.cmdr-scratch/
 
-# Locally downloaded prebuilt client for Packages/Shared/CmuxTerminalClient
-Packages/Shared/CmuxTerminalClient/CmuxTerminalClient.xcframework/
+# Locally downloaded prebuilt client for Packages/Shared/CmdrTerminalClient
+Packages/Shared/CmdrTerminalClient/CmdrTerminalClient.xcframework/

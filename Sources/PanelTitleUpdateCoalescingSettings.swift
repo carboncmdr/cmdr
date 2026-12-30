@@ -1,5 +1,5 @@
 import Foundation
-import CmuxSettings
+import CmdrSettings
 
 enum PanelTitleUpdateCoalescingSettings {
     private nonisolated static let terminalSettings = SettingCatalog().terminal

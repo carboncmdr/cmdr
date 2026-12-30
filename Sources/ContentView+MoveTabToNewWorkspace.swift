@@ -1,6 +1,6 @@
-import CmuxCommandPalette
+import CmdrCommandPalette
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 import SwiftUI
 
 extension ContentView {

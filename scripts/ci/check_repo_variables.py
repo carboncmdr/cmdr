@@ -10,9 +10,9 @@ readers use, on a schedule (.github/workflows/ci-repo-variables.yml), and turns
 a bad value into a red run with an error annotation that names the fix.
 
 Inputs, from the workflow's expression context (no token can read variables):
-  CMUX_CI_RUNNER_VARIABLES  NAME=value per line, the runner-label variables
+  CMDR_CI_RUNNER_VARIABLES  NAME=value per line, the runner-label variables
   CI_OWNED_POOL_SLOTS       the owned pool sizes pr_runner_pool.py reads
-  CMUX_CI_XCODE_APP_PR      pairs a class entry in the slots with an Xcode
+  CMDR_CI_XCODE_APP_PR      pairs a class entry in the slots with an Xcode
   CI_CLOUD_OVERFLOW_SAVED   the cloud overflow switch's record, present while
                             Blacksmith overflow is off (cloud_overflow_switch.py)
 
@@ -33,7 +33,7 @@ from pr_runner_pool import PR_XCODE_VARIABLE, SLOTS_VARIABLE, slot_problems  # n
 from runner_label_policy import PolicyUnreadable, drifted_runner_variables  # noqa: E402
 from cloud_overflow_switch import RECORD_VARIABLE, parse_record  # noqa: E402
 
-RUNNER_VARIABLES_ENV = "CMUX_CI_RUNNER_VARIABLES"
+RUNNER_VARIABLES_ENV = "CMDR_CI_RUNNER_VARIABLES"
 
 
 def parse_runner_variables(raw: str) -> dict[str, str]:
@@ -75,7 +75,7 @@ def problems(env: dict[str, str]) -> list[str]:
     for problem in slot_problems(env.get(SLOTS_VARIABLE), env.get(PR_XCODE_VARIABLE)):
         found.append(
             f"{problem}. The picker counts that as no owned machines. "
-            "Fix: build-fleet/mini-ops/set-owned-slots.sh in cmuxterm-hq"
+            "Fix: build-fleet/mini-ops/set-owned-slots.sh in cmdrterm-hq"
         )
     return found
 

@@ -1,4 +1,4 @@
-import CmuxCloud
+import CmdrCloud
 import AppKit
 import Bonsplit
 import Foundation

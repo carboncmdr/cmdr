@@ -1,4 +1,4 @@
-import CmuxCommandPalette
+import CmdrCommandPalette
 import AppKit
 import Foundation
 

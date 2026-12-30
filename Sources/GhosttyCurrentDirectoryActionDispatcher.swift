@@ -1,4 +1,4 @@
-import CmuxTerminal
+import CmdrTerminal
 import Foundation
 
 /// Nonblocking ordered handoff from Ghostty's serialized PTY callback to the

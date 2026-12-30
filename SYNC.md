@@ -94,8 +94,8 @@ git cherry-pick <补丁提交1> <补丁提交2>
 git fetch --depth 1 upstream tag <新tag>
 git diff --stat v0.65.2.2 <新tag> -- \
   Sources/Workspace.swift \
-  Packages/macOS/CmuxSettings \
-  Packages/macOS/CmuxSettingsUI \
+  Packages/macOS/CmdrSettings \
+  Packages/macOS/CmdrSettingsUI \
   Resources/Info.plist
 ```
 

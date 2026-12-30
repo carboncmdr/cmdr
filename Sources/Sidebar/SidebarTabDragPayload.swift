@@ -1,5 +1,5 @@
 import AppKit
-import CmuxSidebar
+import CmdrSidebar
 import Foundation
 import UniformTypeIdentifiers
 

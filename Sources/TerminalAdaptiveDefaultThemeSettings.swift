@@ -1,8 +1,8 @@
-import CmuxSettings
-import CmuxTerminalCore
+import CmdrSettings
+import CmdrTerminalCore
 import Foundation
 
-/// App-owned access to cmux's managed adaptive terminal palette preference.
+/// App-owned access to cmdr's managed adaptive terminal palette preference.
 ///
 /// Ghostty's own `theme = light:X,dark:Y` setting remains independent and
 /// appearance-adaptive. Since Issue #71 the managed default appearance is
@@ -13,7 +13,7 @@ struct TerminalAdaptiveDefaultThemeSettings {
     private static let key = SettingCatalog().terminal.adaptiveDefaultTheme
 
     static let didChangeNotification = Notification.Name(
-        "cmux.terminalAdaptiveDefaultThemeSettingsDidChange"
+        "cmdr.terminalAdaptiveDefaultThemeSettingsDidChange"
     )
 
     static var userDefaultsKey: String { key.userDefaultsKey }
@@ -37,10 +37,10 @@ struct TerminalAdaptiveDefaultThemeSettings {
 }
 
 extension GhosttyConfig {
-    /// Loads the resolved Ghostty config with cmux's adaptive-default
+    /// Loads the resolved Ghostty config with cmdr's adaptive-default
     /// preference. App code uses this wrapper so every config consumer shares
-    /// the same setting, while `CmuxTerminalCore` remains settings-independent.
-    static func loadForCmux(
+    /// the same setting, while `CmdrTerminalCore` remains settings-independent.
+    static func loadForCmdr(
         preferredColorScheme: ColorSchemePreference? = nil,
         useCache: Bool = true,
         globalFontMagnificationPercent: Int? = nil,
@@ -51,10 +51,10 @@ extension GhosttyConfig {
             useCache: useCache,
             globalFontMagnificationPercent: globalFontMagnificationPercent
         )
-        if let value = defaults.object(forKey: CmuxJSONFontSettings.sidebarUserDefaultsKey) as? NSNumber {
+        if let value = defaults.object(forKey: CmdrJSONFontSettings.sidebarUserDefaultsKey) as? NSNumber {
             loaded.sidebarFontSize = Self.clampedSidebarFontSize(value.doubleValue)
         }
-        if let value = defaults.object(forKey: CmuxJSONFontSettings.surfaceTabBarUserDefaultsKey) as? NSNumber {
+        if let value = defaults.object(forKey: CmdrJSONFontSettings.surfaceTabBarUserDefaultsKey) as? NSNumber {
             loaded.surfaceTabBarFontSize = Self.clampedSurfaceTabBarFontSize(value.doubleValue)
         }
         return loaded

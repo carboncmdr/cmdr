@@ -9,31 +9,31 @@ fi
 APP_PATH="$1"
 DMG_RELEASE="$2"
 DMG_IMMUTABLE="$3"
-CREATE_DMG_TOOL="${CMUX_CREATE_DMG_TOOL:-create-dmg}"
-CODESIGN_TOOL="${CMUX_CODESIGN_TOOL:-/usr/bin/codesign}"
-XCRUN_TOOL="${CMUX_XCRUN_TOOL:-xcrun}"
-HDIUTIL_TOOL="${CMUX_HDIUTIL_TOOL:-hdiutil}"
-SPCTL_TOOL="${CMUX_SPCTL_TOOL:-spctl}"
+CREATE_DMG_TOOL="${CMDR_CREATE_DMG_TOOL:-create-dmg}"
+CODESIGN_TOOL="${CMDR_CODESIGN_TOOL:-/usr/bin/codesign}"
+XCRUN_TOOL="${CMDR_XCRUN_TOOL:-xcrun}"
+HDIUTIL_TOOL="${CMDR_HDIUTIL_TOOL:-hdiutil}"
+SPCTL_TOOL="${CMDR_SPCTL_TOOL:-spctl}"
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-SMOKE_TOOL="${CMUX_SMOKE_TOOL:-$ROOT_DIR/scripts/smoke-launch-macos-app.sh}"
-VERIFY_METADATA_TOOL="${CMUX_VERIFY_METADATA_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-channel-metadata.sh}"
-VERIFY_LICENSES_TOOL="${CMUX_VERIFY_LICENSES_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-licenses.sh}"
-NOTARIZE_COMPUTER_USE_HELPER_TOOL="${CMUX_NOTARIZE_COMPUTER_USE_HELPER_TOOL:-$ROOT_DIR/scripts/ci/notarize-computer-use-helper.sh}"
-COMPUTER_USE_NOTARY_SUBMISSION_FILE="${CMUX_COMPUTER_USE_NOTARY_SUBMISSION_FILE:-}"
-SKIP_NOTARIZATION="${CMUX_SKIP_NOTARIZATION:-false}"
+SMOKE_TOOL="${CMDR_SMOKE_TOOL:-$ROOT_DIR/scripts/smoke-launch-macos-app.sh}"
+VERIFY_METADATA_TOOL="${CMDR_VERIFY_METADATA_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-channel-metadata.sh}"
+VERIFY_LICENSES_TOOL="${CMDR_VERIFY_LICENSES_TOOL:-$ROOT_DIR/scripts/verify-app-bundle-licenses.sh}"
+NOTARIZE_COMPUTER_USE_HELPER_TOOL="${CMDR_NOTARIZE_COMPUTER_USE_HELPER_TOOL:-$ROOT_DIR/scripts/ci/notarize-computer-use-helper.sh}"
+COMPUTER_USE_NOTARY_SUBMISSION_FILE="${CMDR_COMPUTER_USE_NOTARY_SUBMISSION_FILE:-}"
+SKIP_NOTARIZATION="${CMDR_SKIP_NOTARIZATION:-false}"
 # Release channel of the app being packaged: `nightly` (default), `rc` or
 # `stable`. It selects the entitlements file and the bundle-metadata check; the
 # packaging, notarization, and stapling steps are identical for every channel.
-CHANNEL="${CMUX_CHANNEL:-nightly}"
+CHANNEL="${CMDR_CHANNEL:-nightly}"
 case "$CHANNEL" in
-  nightly|rc) DEFAULT_ENTITLEMENTS="$ROOT_DIR/cmux.${CHANNEL}.entitlements" ;;
-  stable) DEFAULT_ENTITLEMENTS="$ROOT_DIR/cmux.release.entitlements" ;;
+  nightly|rc) DEFAULT_ENTITLEMENTS="$ROOT_DIR/cmdr.${CHANNEL}.entitlements" ;;
+  stable) DEFAULT_ENTITLEMENTS="$ROOT_DIR/cmdr.release.entitlements" ;;
   *)
-    echo "Unsupported CMUX_CHANNEL: $CHANNEL (expected nightly, rc or stable)" >&2
+    echo "Unsupported CMDR_CHANNEL: $CHANNEL (expected nightly, rc or stable)" >&2
     exit 2
     ;;
 esac
-APP_ENTITLEMENTS="${CMUX_APP_ENTITLEMENTS:-$DEFAULT_ENTITLEMENTS}"
+APP_ENTITLEMENTS="${CMDR_APP_ENTITLEMENTS:-$DEFAULT_ENTITLEMENTS}"
 # shellcheck source=lib/notary-auth.sh
 source "$ROOT_DIR/scripts/ci/lib/notary-auth.sh"
 
@@ -74,7 +74,7 @@ fi
 
 if [ "$SKIP_NOTARIZATION" = true ]; then
   echo "Skipping Computer Use and outer notarization for internal dogfood artifact"
-elif [ "${CMUX_COMPUTER_USE_HELPER_ALREADY_FINISHED:-false}" = true ]; then
+elif [ "${CMDR_COMPUTER_USE_HELPER_ALREADY_FINISHED:-false}" = true ]; then
   echo "Computer Use helper was finished by the recovery continuation"
 elif [ -n "$COMPUTER_USE_NOTARY_SUBMISSION_FILE" ]; then
   "$NOTARIZE_COMPUTER_USE_HELPER_TOOL" \
@@ -126,10 +126,10 @@ fi
 # A follow-up must retain this exact DMG, verify its recorded SHA-256, wait on
 # the recorded submission id, and only then run the stapling and publication
 # checks below.
-NOTARY_WAIT_TIMEOUT="${CMUX_NOTARY_WAIT_TIMEOUT:-25m}"
-SUBMIT_ONLY="${CMUX_NOTARY_SUBMIT_ONLY:-false}"
-NOTARY_SUBMISSION_FILE="${CMUX_NOTARY_SUBMISSION_FILE:-${DMG_RELEASE}.notarization.state}"
-NOTARY_OUTPUT_FILE="${CMUX_NOTARY_OUTPUT_FILE:-${DMG_RELEASE}.notarization.log}"
+NOTARY_WAIT_TIMEOUT="${CMDR_NOTARY_WAIT_TIMEOUT:-25m}"
+SUBMIT_ONLY="${CMDR_NOTARY_SUBMIT_ONLY:-false}"
+NOTARY_SUBMISSION_FILE="${CMDR_NOTARY_SUBMISSION_FILE:-${DMG_RELEASE}.notarization.state}"
+NOTARY_OUTPUT_FILE="${CMDR_NOTARY_OUTPUT_FILE:-${DMG_RELEASE}.notarization.log}"
 NOTARY_SUBMIT_OUTPUT="$NOTARY_DIR/dmg-submit-output"
 for notary_sidecar in "$NOTARY_SUBMISSION_FILE" "$NOTARY_OUTPUT_FILE"; do
   notary_sidecar_parent="$(dirname "$notary_sidecar")"
@@ -205,7 +205,7 @@ save_notary_output() {
   # evidence needed to resume the exact Apple submission in a follow-up job.
   umask 077
   /bin/cp "$NOTARY_SUBMIT_OUTPUT" "$NOTARY_OUTPUT_FILE"
-  if [ -n "$DMG_SUBMIT_ID" ] && [ "${CMUX_SKIP_NOTARY_LOG:-false}" != true ]; then
+  if [ -n "$DMG_SUBMIT_ID" ] && [ "${CMDR_SKIP_NOTARY_LOG:-false}" != true ]; then
     {
       printf '\n--- notarytool log for submission %s ---\n' "$DMG_SUBMIT_ID"
       "$XCRUN_TOOL" notarytool log "$DMG_SUBMIT_ID" "${NOTARY_AUTH_ARGS[@]}" || true
@@ -269,8 +269,8 @@ fi
 "$XCRUN_TOOL" stapler staple "$APP_PATH"
 "$XCRUN_TOOL" stapler validate "$APP_PATH"
 "$SPCTL_TOOL" -a -vv --type execute "$APP_PATH"
-CMUX_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
-CMUX_SMOKE_DIRECT_EXEC=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
+CMDR_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
+CMDR_SMOKE_DIRECT_EXEC=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
 "$VERIFY_METADATA_TOOL" "$APP_PATH" "$CHANNEL"
 "$VERIFY_LICENSES_TOOL" "$APP_PATH"
 
@@ -279,8 +279,8 @@ CMUX_SMOKE_DIRECT_EXEC=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$APP_PATH"
 
 # Validate the delivered app inside the final stapled DMG, not only the source
 # bundle that create-dmg consumed.
-if [ -n "${CMUX_NIGHTLY_MOUNT_DIR:-}" ]; then
-  MOUNT_DIR="$CMUX_NIGHTLY_MOUNT_DIR"
+if [ -n "${CMDR_NIGHTLY_MOUNT_DIR:-}" ]; then
+  MOUNT_DIR="$CMDR_NIGHTLY_MOUNT_DIR"
   mkdir -p "$MOUNT_DIR"
 else
   MOUNT_DIR="$(mktemp -d)"
@@ -292,8 +292,8 @@ if [ -z "$MOUNTED_APP" ]; then
   exit 1
 fi
 "$SPCTL_TOOL" -a -vv --type execute "$MOUNTED_APP"
-CMUX_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
-CMUX_SMOKE_DIRECT_EXEC=1 CMUX_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
+CMDR_SMOKE_ALLOW_UNSUPPORTED_GUI=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
+CMDR_SMOKE_DIRECT_EXEC=1 CMDR_SMOKE_DEBUG_LOGS=1 "$SMOKE_TOOL" "$MOUNTED_APP"
 "$VERIFY_METADATA_TOOL" "$MOUNTED_APP" "$CHANNEL"
 "$VERIFY_LICENSES_TOOL" "$MOUNTED_APP"
 detach_mounted_dmg

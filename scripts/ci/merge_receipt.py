@@ -47,7 +47,7 @@ import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-MARKER = "<!-- cmux:merge-receipt -->"
+MARKER = "<!-- cmdr:merge-receipt -->"
 LABEL = "merged-unverified"
 # Checks that are expected on every pull request even when they never reported.
 EXPECTED = ("ci-status",)

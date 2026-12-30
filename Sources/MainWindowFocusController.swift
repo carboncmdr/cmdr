@@ -1,6 +1,6 @@
 import AppKit
-import CmuxFoundation
-import CmuxTerminal
+import CmdrFoundation
+import CmdrTerminal
 
 @MainActor
 final class MainWindowFocusController {
@@ -852,7 +852,7 @@ final class MainWindowFocusController {
     }
 
     private func terminalFocusRequest(for responder: NSResponder?) -> TerminalFocusRequest? {
-        guard let ghosttyView = responder.cmuxTerminalFocusOwningGhosttyView(),
+        guard let ghosttyView = responder.cmdrTerminalFocusOwningGhosttyView(),
               let workspaceId = ghosttyView.tabId,
               let panelId = ghosttyView.terminalSurface?.id else {
             return nil

@@ -1,6 +1,6 @@
 import AppKit
 import Bonsplit
-import CmuxFoundation
+import CmdrFoundation
 import SwiftUI
 
 @MainActor

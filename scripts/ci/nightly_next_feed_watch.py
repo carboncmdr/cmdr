@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Alarm when feat-cmux-next work waits too long to reach the nightly-next feed.
+"""Alarm when feat-cmdr-next work waits too long to reach the nightly-next feed.
 
-nightly-next ships feat-cmux-next: a green push is promoted to the
+nightly-next ships feat-cmdr-next: a green push is promoted to the
 `nightly-next` branch, whose nightly.yml run publishes appcast-arm64.xml. Any
-stage can stall: a red Release compile or an unpublished cmux-tui tree stops
+stage can stall: a red Release compile or an unpublished cmdr-tui tree stops
 promotion, a red nightly stops publication. Lawrence and Leo daily-drive the
 feed, so this checks it every 30 minutes from main (schedule runs only there).
 
-Waiting is measured from the oldest feat-cmux-next push after the published
-commit's own push (cmux-next guards runs on every such push), so a quiet spell
+Waiting is measured from the oldest feat-cmdr-next push after the published
+commit's own push (cmdr-next guards runs on every such push), so a quiet spell
 never alarms however old the feed is, and a push that landed while the
 published build ran still counts. Past --max-lag-hours it keeps ONE open
 `nightly-next-feed-stale` issue, updated in place, naming the last published
@@ -31,11 +31,11 @@ import sys
 import urllib.parse
 import urllib.request
 
-FEED_URL = "https://files-next.cmux.com/nightly-next/next/appcast-arm64.xml"  # cmux NEXT (cx-x7hwx)
+FEED_URL = "https://files-next.cmdr.com/nightly-next/next/appcast-arm64.xml"  # cmdr NEXT (cx-x7hwx)
 LABEL = "nightly-next-feed-stale"
-PUSH_WORKFLOW = "cmux-next-guards.yml"  # every feat-cmux-next push, no path filter
-RELEASE_COMPILE_JOB = "cmux-next Release compile (Xcode 26)"
-PUBLISHED_MARKER = re.compile(r"<!--\s*cmux-published-sha:\s*([0-9a-f]{40})\s*-->", re.IGNORECASE)
+PUSH_WORKFLOW = "cmdr-next-guards.yml"  # every feat-cmdr-next push, no path filter
+RELEASE_COMPILE_JOB = "cmdr-next Release compile (Xcode 26)"
+PUBLISHED_MARKER = re.compile(r"<!--\s*cmdr-published-sha:\s*([0-9a-f]{40})\s*-->", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -68,11 +68,11 @@ def failed_steps(jobs: list[dict]) -> str:
 
 def assess(now: dt.datetime, newest: dt.datetime, pushes: list[dict], nightly: list[dict],
            jobs_of, artifacts: list[dict], compiles: list[dict], max_lag_hours: float) -> Stage:
-    """pushes: the waiting feat-cmux-next push runs (only the oldest matters); nightly: nightly-next push runs since
-    `newest` (newest first); artifacts / compiles: the latest feat-cmux-next cmux-tui artifacts
-    and cmux-next push runs (newest first); jobs_of(run) lists a run's jobs."""
+    """pushes: the waiting feat-cmdr-next push runs (only the oldest matters); nightly: nightly-next push runs since
+    `newest` (newest first); artifacts / compiles: the latest feat-cmdr-next cmdr-tui artifacts
+    and cmdr-next push runs (newest first); jobs_of(run) lists a run's jobs."""
     if not pushes:
-        return Stage(False, 0.0, None, "No feat-cmux-next push since the feed's newest item.")
+        return Stage(False, 0.0, None, "No feat-cmdr-next push since the feed's newest item.")
     since = min(parse_time(run["created_at"]) for run in pushes)
     waited = (now - since).total_seconds() / 3600
     # The newest nightly-next run that is building or decided: a newer build supersedes an older failure.
@@ -87,13 +87,13 @@ def assess(now: dt.datetime, newest: dt.datetime, pushes: list[dict], nightly: l
         reason = "Nothing was promoted to nightly-next since the feed's newest item."
         artifact = artifacts[0] if artifacts else None
         if artifact and artifact.get("conclusion") == "failure":
-            reason += f" The latest feat-cmux-next cmux-tui artifacts run {artifact['html_url']} failed, so its tree is unpublished: {failed_steps(jobs_of(artifact))}."
+            reason += f" The latest feat-cmdr-next cmdr-tui artifacts run {artifact['html_url']} failed, so its tree is unpublished: {failed_steps(jobs_of(artifact))}."
         # Superseded pushes cancel or skip their compile; read the newest one that finished.
         for compile_run in (run for run in compiles if run.get("status") == "completed"):
             compile_job = next((job for job in jobs_of(compile_run) if job["name"] == RELEASE_COMPILE_JOB), None)
             conclusion = compile_job.get("conclusion") if compile_job else None
             if conclusion in ("failure", "timed_out"):
-                reason += f" The latest feat-cmux-next {RELEASE_COMPILE_JOB} is {conclusion}: {compile_run['html_url']}."
+                reason += f" The latest feat-cmdr-next {RELEASE_COMPILE_JOB} is {conclusion}: {compile_run['html_url']}."
             if conclusion in ("success", "failure", "timed_out"):
                 break
     return Stage(waited > max_lag_hours, waited, since, reason)
@@ -102,7 +102,7 @@ def assess(now: dt.datetime, newest: dt.datetime, pushes: list[dict], nightly: l
 def issue_body(stage: Stage, newest: dt.datetime, now: dt.datetime, published_sha: str, max_lag_hours: float, run_url: str) -> str:
     feed_hours = (now - newest).total_seconds() / 3600
     return "\n\n".join([
-        f"feat-cmux-next pushes have waited {stage.waited_hours:.1f} hours (limit {max_lag_hours:g}h) for the nightly-next feed, "
+        f"feat-cmdr-next pushes have waited {stage.waited_hours:.1f} hours (limit {max_lag_hours:g}h) for the nightly-next feed, "
         f"since {stage.since.isoformat(timespec='minutes') if stage.since else '?'}. The feed's newest item is {feed_hours:.1f} hours old "
         f"({newest.isoformat(timespec='minutes')}). Installed nightly-next apps report \"Up to Date\".",
         f"Last published commit: {published_sha or '(unknown)'}.",
@@ -156,24 +156,24 @@ def published_commit(gh: GitHub) -> str:
 
 
 def oldest_waiting_push(gh: GitHub, published_sha: str, newest: dt.datetime) -> dict | None:
-    """The oldest feat-cmux-next push after the published commit's push (else since the
+    """The oldest feat-cmdr-next push after the published commit's push (else since the
     feed's newest item). Runs list newest first and a busy day has hundreds, so read
     the count and then the last page; a filtered listing stops at 1000 results, which
     is still far past the limit."""
     created = ">=" + stamp(newest)
     if published_sha:
-        own = gh.runs_page(PUSH_WORKFLOW, "feat-cmux-next", per_page=1, head_sha=published_sha)["workflow_runs"]
+        own = gh.runs_page(PUSH_WORKFLOW, "feat-cmdr-next", per_page=1, head_sha=published_sha)["workflow_runs"]
         if own:
             created = ">" + stamp(parse_time(own[0]["created_at"]))
-    total = gh.runs_page(PUSH_WORKFLOW, "feat-cmux-next", created, per_page=1)["total_count"]
+    total = gh.runs_page(PUSH_WORKFLOW, "feat-cmdr-next", created, per_page=1)["total_count"]
     if not total:
         return None
-    return gh.runs_page(PUSH_WORKFLOW, "feat-cmux-next", created, per_page=1, page=min(total, 1000))["workflow_runs"][0]
+    return gh.runs_page(PUSH_WORKFLOW, "feat-cmdr-next", created, per_page=1, page=min(total, 1000))["workflow_runs"][0]
 
 
 def read_feed(url: str) -> dt.datetime | None:
     # The CDN answers Python's default user agent with 403.
-    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "cmux-nightly-next-feed-watch"})
+    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "cmdr-nightly-next-feed-watch"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return newest_item(response.read().decode("utf-8", "replace"))
 
@@ -186,7 +186,7 @@ def sync_issue(gh: GitHub, stage: Stage, body: str, max_lag_hours: float, run_ur
             gh.call("POST", f"/issues/{issue['number']}/comments", {"body": f"The nightly-next feed caught up: {run_url}"})
             gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed"})
         return f"current ({stage.waited_hours:.1f}h waited); closed {len(open_issues)} issue(s)"
-    title = f"nightly-next feed: feat-cmux-next pushes waiting more than {max_lag_hours:g}h"
+    title = f"nightly-next feed: feat-cmdr-next pushes waiting more than {max_lag_hours:g}h"
     if not open_issues:
         gh.call("POST", "/issues", {"title": title, "body": body, "labels": [LABEL]})
         return "stale; opened an issue"
@@ -230,8 +230,8 @@ def main(argv: list[str]) -> int:
             pushes=[oldest] if oldest else [],
             nightly=gh.runs("nightly.yml", "nightly-next", newest),
             jobs_of=gh.jobs,
-            artifacts=gh.runs("cmux-tui-artifacts.yml", "feat-cmux-next", per_page=1),
-            compiles=gh.runs("cmux-next.yml", "feat-cmux-next", per_page=5),
+            artifacts=gh.runs("cmdr-tui-artifacts.yml", "feat-cmdr-next", per_page=1),
+            compiles=gh.runs("cmdr-next.yml", "feat-cmdr-next", per_page=5),
             max_lag_hours=args.max_lag_hours,
         )
         print(f"feed newest {newest.isoformat()}, waited {stage.waited_hours:.1f}h: {stage.reason}")

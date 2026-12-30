@@ -1,8 +1,8 @@
-import CmuxControlSocket
-import CmuxRemoteSession
+import CmdrControlSocket
+import CmdrRemoteSession
 import Foundation
-import CmuxWorkspaces
-import CmuxSidebar
+import CmdrWorkspaces
+import CmdrSidebar
 /// The live-app half of the v1 sidebar telemetry/report commands
 /// (`report_git_branch` / `report_pr` / `report_ports` / `report_pwd` /
 /// `report_shell_state` / `report_tty` / `ports_kick` / `sidebar_state` /

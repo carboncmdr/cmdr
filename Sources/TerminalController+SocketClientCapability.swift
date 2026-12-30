@@ -1,5 +1,5 @@
-import CmuxControlSocket
-import CmuxSettings
+import CmdrControlSocket
+import CmdrSettings
 import CryptoKit
 import Darwin
 import Foundation
@@ -59,18 +59,18 @@ extension TerminalController {
         bundleIdentifier: String? = Bundle.main.bundleIdentifier
     ) -> SocketClientCapabilityAuthority {
         let audience = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "com.cmuxterm.app"
+            .nonEmpty ?? "com.cmdrterm.app"
         let store = SocketClientCapabilitySecretStore(
             service: "\(audience).socket-client-capability"
         )
-        // Only upstream cmux identities may use the Keychain-backed secret. A
-        // locally built, ad-hoc-signed app (e.g. `com.xhqing.cmux`) has no
+        // Only upstream cmdr identities may use the Keychain-backed secret. A
+        // locally built, ad-hoc-signed app (e.g. `com.xhqing.cmdr`) has no
         // stable signing identity, so reading a Keychain item is blocked by
         // the system and stalls socket startup — the listener never comes up
         // and the CLI stays dead until relaunch. Use an ephemeral secret for
         // every non-upstream bundle id instead.
-        let isUpstreamIdentity = audience == "com.cmuxterm.app"
-            || audience.hasPrefix("com.cmuxterm.app.")
+        let isUpstreamIdentity = audience == "com.cmdrterm.app"
+            || audience.hasPrefix("com.cmdrterm.app.")
         let usesEphemeralSecret = !isUpstreamIdentity
             || SocketControlSettings.isDebugLikeBundleIdentifier(audience)
             || SocketControlSettings.isStagingBundleIdentifier(audience)
@@ -90,7 +90,7 @@ extension TerminalController {
     nonisolated func socketClientInitialReadLimits(
         peerProcessID: pid_t?
     ) -> ControlClientLineReadLimits? {
-        guard socketServer.accessMode == .cmuxOnly,
+        guard socketServer.accessMode == .cmdrOnly,
               !(peerProcessID.map(isDescendant) ?? false) else {
             return nil
         }
@@ -201,17 +201,17 @@ extension TerminalController {
         // Arm uses proof of possession of an inherited terminal capability.
         // No password or bearer capability is written to this socket.
         if Self.isCodeRouterHandoffArmCommand(command) {
-            let cmuxRealUserID = getuid()
-            let cmuxEffectiveUserID = geteuid()
-            guard cmuxRealUserID == cmuxEffectiveUserID,
+            let cmdrRealUserID = getuid()
+            let cmdrEffectiveUserID = geteuid()
+            guard cmdrRealUserID == cmdrEffectiveUserID,
                   peerHasSameUID,
                   command.utf8.count <= 4_096,
                   SocketClientCapabilityCommand(command) == nil,
                   let peerProcessID,
                   let peerAuditToken,
                   peerAuditToken.processID == peerProcessID,
-                  peerAuditToken.realUserID == cmuxRealUserID,
-                  peerAuditToken.effectiveUserID == cmuxEffectiveUserID,
+                  peerAuditToken.realUserID == cmdrRealUserID,
+                  peerAuditToken.effectiveUserID == cmdrEffectiveUserID,
                   let peerProcessStartTime,
                   let proofRequest = Self.codeRouterHandoffArmProofRequest(
                       command
@@ -669,7 +669,7 @@ extension TerminalController {
             return codeRouterSignedArmError(
                 requestID: request.id?.foundationObject,
                 code: "not_authenticated",
-                message: "Sign in to cmux before arming a CodeRouter handoff",
+                message: "Sign in to cmdr before arming a CodeRouter handoff",
                 proof: verifiedProof
             )
         case .teamRequired:
@@ -777,7 +777,7 @@ extension TerminalController {
               }) else {
             return nil
         }
-        let prefix = Data("cmux-coderouter-team-v1\0".utf8)
+        let prefix = Data("cmdr-coderouter-team-v1\0".utf8)
         let digest = SHA256.hash(data: prefix + Data(teamID.utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
     }

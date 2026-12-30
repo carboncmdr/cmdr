@@ -1,5 +1,5 @@
-import CMUXAgentLaunch
-import CmuxControlSocket
+import CMDRAgentLaunch
+import CmdrControlSocket
 import Foundation
 
 extension TerminalController {

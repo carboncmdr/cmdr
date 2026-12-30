@@ -2,7 +2,7 @@
 """Issue #156: unit-tests 的 Debug 构建缓存与耗时基线必须留在 workflow 里。
 
 这里断言的是 workflow 的**对外可观察配置**：
-- checkout 之后、跑测试之前恢复 `/tmp/cmux-build`，跑完之后保存；
+- checkout 之后、跑测试之前恢复 `/tmp/cmdr-build`，跑完之后保存；
 - 缓存 key 按 Xcode 版本与 `Package.resolved` 隔离（跨编译器版本复用会污染增量构建）；
 - 每轮把 DerivedData 体积与分段耗时写进 job summary，异常慢能被看见；
 - 这个 workflow 断言本身接进了 PR 门禁。
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UNIT_WORKFLOW = ROOT / ".github" / "workflows" / "unit-tests.yml"
 PR_WORKFLOW = ROOT / ".github" / "workflows" / "pr-checks.yml"
 
-TEST_STEP = "- name: 运行 cmuxTests"
+TEST_STEP = "- name: 运行 cmdrTests"
 
 
 def read(path: Path) -> str:
@@ -39,16 +39,16 @@ class UnitTestsWorkflowCacheTests(unittest.TestCase):
         self.assertIn("actions/cache/restore", self.workflow, "缺少缓存恢复 step")
         restore = self.workflow.index("actions/cache/restore")
         test_step = self.workflow.index(TEST_STEP)
-        self.assertLess(restore, test_step, "缓存必须在运行 cmuxTests 之前恢复")
+        self.assertLess(restore, test_step, "缓存必须在运行 cmdrTests 之前恢复")
 
     def test_save_step_exists_after_the_test_step(self) -> None:
         self.assertIn("actions/cache/save", self.workflow, "缺少缓存保存 step")
         save = self.workflow.index("actions/cache/save")
         test_step = self.workflow.index(TEST_STEP)
-        self.assertGreater(save, test_step, "缓存保存必须在运行 cmuxTests 之后")
+        self.assertGreater(save, test_step, "缓存保存必须在运行 cmdrTests 之后")
 
     def test_cache_covers_the_derived_data_path(self) -> None:
-        self.assertIn("/tmp/cmux-build", self.workflow, "缓存必须指向 DerivedData 路径")
+        self.assertIn("/tmp/cmdr-build", self.workflow, "缓存必须指向 DerivedData 路径")
 
     def test_cache_key_is_isolated_by_toolchain_and_resolved_packages(self) -> None:
         key_lines = [

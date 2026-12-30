@@ -1,5 +1,5 @@
-import CmuxTerminalCore
-import CmuxWorkspaces
+import CmdrTerminalCore
+import CmdrWorkspaces
 import Foundation
 
 extension Workspace {

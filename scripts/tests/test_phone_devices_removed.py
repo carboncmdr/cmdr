@@ -2,7 +2,7 @@
 """Issue #160: Phone 功能与 Devices 设备联动的移除边界。
 
 这是 #101（移除 Cloud / Mobile / Devices / Auth）第一组的静态断言：
-- `Sources/Mobile`、`Sources/Devices`、`CmuxMobileHost`、`CmuxPhonePush` 不存在；
+- `Sources/Mobile`、`Sources/Devices`、`CmdrMobileHost`、`CmdrPhonePush` 不存在；
 - Cloud 目录里的 Phone / Presence 文件不存在；
 - Sources 里不再出现这些功能独有的符号；
 - Mobile / Phone 测试文件消失；
@@ -21,14 +21,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "Sources"
 PACKAGES = ROOT / "Packages" / "macOS"
-TESTS_DIR = ROOT / "cmuxTests"
-PBXPROJ = ROOT / "cmux.xcodeproj" / "project.pbxproj"
+TESTS_DIR = ROOT / "cmdrTests"
+PBXPROJ = ROOT / "cmdr.xcodeproj" / "project.pbxproj"
 
 REMOVED_DIRS = [
     SOURCES / "Mobile",
     SOURCES / "Devices",
-    PACKAGES / "CmuxMobileHost",
-    PACKAGES / "CmuxPhonePush",
+    PACKAGES / "CmdrMobileHost",
+    PACKAGES / "CmdrPhonePush",
 ]
 
 REMOVED_FILES = [
@@ -60,8 +60,8 @@ FORBIDDEN_SYMBOLS = [
 REMOTE_KEEP = [
     SOURCES / "RemoteTmuxSessionMirror.swift",
     SOURCES / "RemoteTmuxController.swift",
-    PACKAGES / "CmuxRemoteSession",
-    PACKAGES / "CmuxRemoteWorkspace",
+    PACKAGES / "CmdrRemoteSession",
+    PACKAGES / "CmdrRemoteWorkspace",
 ]
 
 
@@ -112,7 +112,7 @@ class PhoneDevicesRemovedTests(unittest.TestCase):
 
     def test_pbxproj_no_longer_links_removed_packages(self) -> None:
         text = PBXPROJ.read_text(encoding="utf-8")
-        for package in ("CmuxMobileHost", "CmuxPhonePush"):
+        for package in ("CmdrMobileHost", "CmdrPhonePush"):
             self.assertNotIn(
                 package,
                 text,

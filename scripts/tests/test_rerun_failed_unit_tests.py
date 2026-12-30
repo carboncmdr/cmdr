@@ -45,13 +45,13 @@ parser_module = load_parser()
 # Real log lines (the gh log prefix is kept on purpose: the parser must not
 # anchor at the start of the line).
 SWIFT_TESTING_FUNCTION_LOG = """\
-Unit tests (cmuxTests)\t运行 cmuxTests\t2026-11-23T14:54:27.3397480Z ✘ Test remoteManualInputPreservesLiteralAndNamedKeyOrder() recorded an issue at RemoteTmuxMirrorPaneInputMappingTests.swift:415:9: Expectation failed: (commands → …)
-Unit tests (cmuxTests)\t运行 cmuxTests\t2026-11-23T14:54:27.8792180Z ✘ Test remoteManualInputPreservesLiteralAndNamedKeyOrder() failed after 2.680 seconds with 1 issue.
+Unit tests (cmdrTests)\t运行 cmdrTests\t2026-11-23T14:54:27.3397480Z ✘ Test remoteManualInputPreservesLiteralAndNamedKeyOrder() recorded an issue at RemoteTmuxMirrorPaneInputMappingTests.swift:415:9: Expectation failed: (commands → …)
+Unit tests (cmdrTests)\t运行 cmdrTests\t2026-11-23T14:54:27.8792180Z ✘ Test remoteManualInputPreservesLiteralAndNamedKeyOrder() failed after 2.680 seconds with 1 issue.
 """
 
 SWIFT_TESTING_DISPLAY_NAME_LOG = """\
-Unit tests (cmuxTests)\t运行 cmuxTests\t2026-11-23T12:49:53.7907440Z ✘ Test closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected() recorded an issue at SettingsWindowPresentationContractTests.swift:56:33: Issue recorded
-Unit tests (cmuxTests)\t运行 cmuxTests\t2026-11-23T12:49:53.8291360Z ✘ Test closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected() failed after 1.304 seconds with 1 issue.
+Unit tests (cmdrTests)\t运行 cmdrTests\t2026-11-23T12:49:53.7907440Z ✘ Test closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected() recorded an issue at SettingsWindowPresentationContractTests.swift:56:33: Issue recorded
+Unit tests (cmdrTests)\t运行 cmdrTests\t2026-11-23T12:49:53.8291360Z ✘ Test closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected() failed after 1.304 seconds with 1 issue.
 """
 
 SWIFT_TESTING_QUOTED_NAME_LOG = """\
@@ -67,12 +67,12 @@ XCRESULT_JSON = {
     "testNodes": [
         {
             "nodeType": "Test Plan",
-            "name": "cmux-unit",
+            "name": "cmdr-unit",
             "result": "Failed",
             "children": [
                 {
                     "nodeType": "Test Target",
-                    "name": "cmuxTests",
+                    "name": "cmdrTests",
                     "result": "Failed",
                     "children": [
                         {
@@ -83,13 +83,13 @@ XCRESULT_JSON = {
                                 {
                                     "nodeType": "Test Case",
                                     "name": "remoteManualInputPreservesLiteralAndNamedKeyOrder()",
-                                    "identifier": "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
+                                    "identifier": "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
                                     "result": "Failed",
                                 },
                                 {
                                     "nodeType": "Test Case",
                                     "name": "passingNeighbour()",
-                                    "identifier": "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/passingNeighbour()",
+                                    "identifier": "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/passingNeighbour()",
                                     "result": "Passed",
                                 },
                             ],
@@ -97,7 +97,7 @@ XCRESULT_JSON = {
                         {
                             "nodeType": "Test Case",
                             "name": "parameterized(case:)",
-                            "identifier": "cmuxTests/SearchTests/parameterized(case:)",
+                            "identifier": "cmdrTests/SearchTests/parameterized(case:)",
                             "testStatus": "failure",
                         },
                     ],
@@ -112,7 +112,7 @@ XCRESULT_NODE_IDENTIFIERS = {
     "testNodes": [
         {
             "nodeType": "Test Case",
-            "nodeIdentifier": "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
+            "nodeIdentifier": "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
             "result": "Failed",
         }
     ]
@@ -149,7 +149,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             identifiers,
             [
-                "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder"
+                "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder"
             ],
         )
 
@@ -162,7 +162,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             identifiers,
             [
-                "cmuxTests/SettingsWindowPresentationContractTests/closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected"
+                "cmdrTests/SettingsWindowPresentationContractTests/closingTheWindowDuringTheDeminiaturizeWaitIsNotResurrected"
             ],
         )
 
@@ -179,14 +179,14 @@ class ParserTests(unittest.TestCase):
         )
         status, identifiers = self.run_main(["--log", str(log)])
         self.assertEqual(status, 0)
-        self.assertEqual(identifiers, ["cmuxTests/CloudPortRoutePlanTests"])
+        self.assertEqual(identifiers, ["cmdrTests/CloudPortRoutePlanTests"])
 
     def test_xctest_failure_maps_to_class_and_method(self):
         log = self.write_log(XCTEST_LOG)
         status, identifiers = self.run_main(["--log", str(log)])
         self.assertEqual(status, 0)
         self.assertEqual(
-            identifiers, ["cmuxTests/WorkspaceUnitTests/testClosePanelKeepsFocus"]
+            identifiers, ["cmdrTests/WorkspaceUnitTests/testClosePanelKeepsFocus"]
         )
 
     def test_xcresult_walk_takes_failed_leaves_and_ignores_passed_ones(self):
@@ -198,8 +198,8 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             identifiers,
             [
-                "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
-                "cmuxTests/SearchTests/parameterized(case:)",
+                "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()",
+                "cmdrTests/SearchTests/parameterized(case:)",
             ],
         )
 
@@ -213,7 +213,7 @@ class ParserTests(unittest.TestCase):
                 "testNodes": [
                     {
                         "nodeType": "Test Case",
-                        "nodeIdentifier": "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests",
+                        "nodeIdentifier": "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests",
                         "result": "Failed",
                     }
                 ]
@@ -223,7 +223,7 @@ class ParserTests(unittest.TestCase):
             ["--log", str(log), "--xcresult-json", str(path)]
         )
         self.assertEqual(status, 0)
-        self.assertEqual(identifiers, ["cmuxTests/RemoteTmuxMirrorPaneInputMappingTests"])
+        self.assertEqual(identifiers, ["cmdrTests/RemoteTmuxMirrorPaneInputMappingTests"])
 
     def test_node_identifier_field_and_nested_suites_are_read(self):
         # Real `xcresulttool get test-results tests` payloads name the selector
@@ -233,12 +233,12 @@ class ParserTests(unittest.TestCase):
                 "testNodes": [
                     {
                         "nodeType": "Test Case",
-                        "nodeIdentifier": "cmuxTests/SettingsWindowSharedStateSuites/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow()",
+                        "nodeIdentifier": "cmdrTests/SettingsWindowSharedStateSuites/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow()",
                         "result": "Failed",
                     },
                     {
                         "nodeType": "Test Case",
-                        "testIdentifier": "cmuxTests/OtherSuite/otherTest()",
+                        "testIdentifier": "cmdrTests/OtherSuite/otherTest()",
                         "result": "Passed",
                     },
                 ]
@@ -249,7 +249,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             identifiers,
             [
-                "cmuxTests/SettingsWindowSharedStateSuites/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow()"
+                "cmdrTests/SettingsWindowSharedStateSuites/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow()"
             ],
         )
 
@@ -259,7 +259,7 @@ class ParserTests(unittest.TestCase):
                 "testNodes": [
                     {
                         "nodeType": "Test Case",
-                        "nodeIdentifier": "cmuxTests/RerunCanaryTests/failsOnceThenPasses()",
+                        "nodeIdentifier": "cmdrTests/RerunCanaryTests/failsOnceThenPasses()",
                         "result": "Passed",
                     }
                 ]
@@ -267,11 +267,11 @@ class ParserTests(unittest.TestCase):
         )
         loaded = parser_module.executed_identifiers_from_xcresult_json(executed)
         self.assertEqual(
-            loaded, ["cmuxTests/RerunCanaryTests/failsOnceThenPasses()"]
+            loaded, ["cmdrTests/RerunCanaryTests/failsOnceThenPasses()"]
         )
         # A suite selector covers the test inside it.
         self.assertEqual(
-            parser_module.unmatched_selectors(["cmuxTests/RerunCanaryTests"], loaded),
+            parser_module.unmatched_selectors(["cmdrTests/RerunCanaryTests"], loaded),
             [],
         )
         # A selector that selected nothing is reported (this is the "silent green"
@@ -279,12 +279,12 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             parser_module.unmatched_selectors(
                 [
-                    "cmuxTests/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow"
+                    "cmdrTests/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow"
                 ],
                 loaded,
             ),
             [
-                "cmuxTests/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow"
+                "cmdrTests/SettingsWindowPresentationContractTests/asyncDeminiaturizeCommitIsAwaitedWithoutReplacingTheWindow"
             ],
         )
 
@@ -308,7 +308,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             identifiers,
             [
-                "cmuxTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()"
+                "cmdrTests/RemoteTmuxMirrorPaneInputMappingTests/remoteManualInputPreservesLiteralAndNamedKeyOrder()"
             ],
         )
 
@@ -318,13 +318,13 @@ class ParserTests(unittest.TestCase):
         # guard must compare on meaning, not on spelling (canary run 45364553835
         # failed the guard twice with `TEST SUCCEEDED` on both attempts).
         selectors = [
-            "cmuxTests/RerunCanaryTests/failsOnceThenPasses()",
-            "cmuxTests/RerunCanarySuites/NestedRerunCanaryTests/nestedFailsOnceThenPasses()",
+            "cmdrTests/RerunCanaryTests/failsOnceThenPasses()",
+            "cmdrTests/RerunCanarySuites/NestedRerunCanaryTests/nestedFailsOnceThenPasses()",
         ]
         for executed in (
             selectors,
             ["RerunCanaryTests/failsOnceThenPasses()"],
-            ["cmuxTests/RerunCanaryTests.failsOnceThenPasses()"],
+            ["cmdrTests/RerunCanaryTests.failsOnceThenPasses()"],
         ):
             with self.subTest(executed=executed[0]):
                 unmatched = parser_module.unmatched_selectors(
@@ -332,7 +332,7 @@ class ParserTests(unittest.TestCase):
                 )
                 self.assertEqual(unmatched, [])
         self.assertEqual(
-            parser_module.unmatched_selectors(selectors[:1], ["cmuxTests/Other/x()"]),
+            parser_module.unmatched_selectors(selectors[:1], ["cmdrTests/Other/x()"]),
             selectors[:1],
         )
 
@@ -342,13 +342,13 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             parser_module.coarsen_to_suite(
                 [
-                    "cmuxTests/RerunCanarySuites/NestedRerunCanaryTests/nestedFailsOnceThenPasses()",
-                    "cmuxTests/RerunCanaryTests/failsOnceThenPasses()",
+                    "cmdrTests/RerunCanarySuites/NestedRerunCanaryTests/nestedFailsOnceThenPasses()",
+                    "cmdrTests/RerunCanaryTests/failsOnceThenPasses()",
                 ]
             ),
             [
-                "cmuxTests/RerunCanarySuites/NestedRerunCanaryTests",
-                "cmuxTests/RerunCanaryTests",
+                "cmdrTests/RerunCanarySuites/NestedRerunCanaryTests",
+                "cmdrTests/RerunCanaryTests",
             ],
         )
         buffer = io.StringIO()
@@ -357,11 +357,11 @@ class ParserTests(unittest.TestCase):
                 [
                     "--coarsen-to-suite",
                     "--select",
-                    "cmuxTests/RerunCanaryTests/failsOnceThenPasses()",
+                    "cmdrTests/RerunCanaryTests/failsOnceThenPasses()",
                 ]
             )
         self.assertEqual(status, 0)
-        self.assertEqual(buffer.getvalue().splitlines(), ["cmuxTests/RerunCanaryTests"])
+        self.assertEqual(buffer.getvalue().splitlines(), ["cmdrTests/RerunCanaryTests"])
 
     def test_nothing_found_is_an_error_not_a_pass(self):
         log = self.write_log("all green here\n")

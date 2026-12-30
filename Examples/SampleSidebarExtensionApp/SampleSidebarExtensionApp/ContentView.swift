@@ -13,16 +13,16 @@ struct ContentView: View {
             Image(systemName: "puzzlepiece.extension")
                 .imageScale(.large)
                 .foregroundStyle(.tint)
-            Text(String(localized: "sampleSidebarApp.title", defaultValue: "CMUX Sample Sidebar Extension"))
+            Text(String(localized: "sampleSidebarApp.title", defaultValue: "CMDR Sample Sidebar Extension"))
                 .font(.title2.weight(.semibold))
             Text(String(
                 localized: "sampleSidebarApp.detail",
-                defaultValue: "Keep this app installed. In cmux, open Sidebar Extensions, enable CMUX Sample Sidebar Extension, choose it from the sidebar picker, and confirm Workspace Signals shows your real workspaces."
+                defaultValue: "Keep this app installed. In cmdr, open Sidebar Extensions, enable CMDR Sample Sidebar Extension, choose it from the sidebar picker, and confirm Workspace Signals shows your real workspaces."
             ))
             .foregroundStyle(.secondary)
             Text(String(
                 localized: "sampleSidebarApp.identifier",
-                defaultValue: "Extension ID: co.manaflow.CMUXExtKitSampleSidebarApp.Extension"
+                defaultValue: "Extension ID: co.manaflow.CMDRExtKitSampleSidebarApp.Extension"
             ))
             .font(.system(.caption, design: .monospaced))
             .foregroundStyle(.secondary)

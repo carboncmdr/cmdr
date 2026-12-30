@@ -1,4 +1,4 @@
-import CmuxTerminal
+import CmdrTerminal
 
 /// Per-surface state retained only while one config snapshot is being applied.
 @MainActor

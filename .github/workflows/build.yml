@@ -58,24 +58,24 @@ jobs:
     # 这个工程 2 万多个文件，公开 runner 首次全量构建很慢，给足时间。
     timeout-minutes: 360
     env:
-      CMUX_DEV_BACKEND_MODE: local
+      CMDR_DEV_BACKEND_MODE: local
       # 没有 Developer ID：让 Xcode 用 ad-hoc 身份签名（每个嵌套二进制都会签），
       # 而不是整包跳过签名后再补一刀 --deep。
       CODE_SIGN_IDENTITY: "-"
       CODE_SIGNING_REQUIRED: "NO"
       # 可选的固定签名证书（Issue #121）。三个 secret 都不配时下面一切照旧，产物仍是
-      # ad-hoc；配了之后由「导入签名证书（可选）」那一步把 CMUX_DEV_SIGN_IDENTITY 写进
+      # ad-hoc；配了之后由「导入签名证书（可选）」那一步把 CMDR_DEV_SIGN_IDENTITY 写进
       # $GITHUB_ENV，scripts/reloads.sh 就会用这张证书签最终产物。
-      # 注意 CMUX_DEV_SIGN_IDENTITY 刻意不在这里设置：没配证书时它必须是未设置状态，
+      # 注意 CMDR_DEV_SIGN_IDENTITY 刻意不在这里设置：没配证书时它必须是未设置状态，
       # 否则解析器会因为「指定的身份不存在」直接失败。
-      CMUX_DEV_SIGNING_CERT_P12_BASE64: ${{ secrets.CMUX_DEV_SIGNING_CERT_P12_BASE64 }}
-      CMUX_DEV_SIGNING_CERT_PASSWORD: ${{ secrets.CMUX_DEV_SIGNING_CERT_PASSWORD }}
-      CMUX_DEV_SIGNING_IDENTITY: ${{ secrets.CMUX_DEV_SIGNING_IDENTITY }}
+      CMDR_DEV_SIGNING_CERT_P12_BASE64: ${{ secrets.CMDR_DEV_SIGNING_CERT_P12_BASE64 }}
+      CMDR_DEV_SIGNING_CERT_PASSWORD: ${{ secrets.CMDR_DEV_SIGNING_CERT_PASSWORD }}
+      CMDR_DEV_SIGNING_IDENTITY: ${{ secrets.CMDR_DEV_SIGNING_IDENTITY }}
       # 并行编译数（Issue #104）。scripts/reloads.sh 读这个变量。
       # 实测：-jobs 2 构建 75:49，-jobs 4 构建 84:38（3 核 runner 上超过核数反而更慢），
       # 所以默认保持 2。
-      CMUX_BUILD_JOBS: ${{ github.event.inputs.jobs || '2' }}
-      # cmuxTests 的 Debug 构建与 Release 构建共用这个 job：让 llbuild 按内容 checksum
+      CMDR_BUILD_JOBS: ${{ github.event.inputs.jobs || '2' }}
+      # cmdrTests 的 Debug 构建与 Release 构建共用这个 job：让 llbuild 按内容 checksum
       # 而不是 mtime 判断输入变化（否则跨 runner 恢复的缓存产物与本次 checkout 的源
       # 文件 mtime 不可复现，整套重编）。理由与实测见 unit-tests.yml 的头注释。
       XCBUILD_FILE_SYSTEM_MODE: checksum-only
@@ -239,26 +239,26 @@ jobs:
         if: github.event.inputs.cache != 'false'
         uses: actions/cache/restore@v4
         with:
-          path: /tmp/cmux-build
+          path: /tmp/cmdr-build
           key: dd-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             dd-${{ runner.os }}-
 
       - name: 导入签名证书（可选，Issue #121）
-        # 只在配了 CMUX_DEV_SIGNING_CERT_P12_BASE64 时执行：没配 = 以前的 ad-hoc 行为，
+        # 只在配了 CMDR_DEV_SIGNING_CERT_P12_BASE64 时执行：没配 = 以前的 ad-hoc 行为，
         # 一步都不跑、构建结果与以前完全一致。配了就**必须**成功——导入失败、身份找不到
         # 都直接让构建红，绝不静默退回 ad-hoc：那等于把 Issue #121 的 bug（TCC 授权
         # 每次重建都失效）又悄悄带回来。
-        if: env.CMUX_DEV_SIGNING_CERT_P12_BASE64 != ''
+        if: env.CMDR_DEV_SIGNING_CERT_P12_BASE64 != ''
         run: |
           set -euo pipefail
-          IDENTITY="${CMUX_DEV_SIGNING_IDENTITY:-cmux Local Code Signing}"
-          KEYCHAIN="$RUNNER_TEMP/cmux-signing.keychain-db"
+          IDENTITY="${CMDR_DEV_SIGNING_IDENTITY:-cmdr Local Code Signing}"
+          KEYCHAIN="$RUNNER_TEMP/cmdr-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
-          P12="$RUNNER_TEMP/cmux-signing.p12"
-          CERT_PEM="$RUNNER_TEMP/cmux-signing-cert.pem"
+          P12="$RUNNER_TEMP/cmdr-signing.p12"
+          CERT_PEM="$RUNNER_TEMP/cmdr-signing-cert.pem"
           # macOS 的 base64 行为在不同版本间有差异，统一用 openssl 解码。
-          printf '%s' "$CMUX_DEV_SIGNING_CERT_P12_BASE64" | openssl base64 -d -A > "$P12"
+          printf '%s' "$CMDR_DEV_SIGNING_CERT_P12_BASE64" | openssl base64 -d -A > "$P12"
 
           # 临时钥匙串：不碰 runner 的登录钥匙串，构建结束随机器一起销毁。
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -269,7 +269,7 @@ jobs:
           # run 44762116495 / 44820370848，收尾时还留下一个活着的 codesign 进程）。
           security set-keychain-settings -l "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$P12" -k "$KEYCHAIN" -P "$CMUX_DEV_SIGNING_CERT_PASSWORD" \
+          security import "$P12" -k "$KEYCHAIN" -P "$CMDR_DEV_SIGNING_CERT_PASSWORD" \
             -T /usr/bin/codesign
           # 没有这一步，codesign 取私钥时会被钥匙串 ACL 挡住（headless 上没人点「允许」）。
           # 失败必须让构建红：静默继续等于把上面那个挂起重新引进来。
@@ -289,12 +289,12 @@ jobs:
           # 两条都失败就报清楚是哪一层坏了，别把空文件交给 add-trusted-cert（它只会回一句
           # “SecTrustSettingsSetTrustSettings: One or more parameters ... not valid”）。
           if ! openssl pkcs12 -in "$P12" -clcerts -nokeys \
-                 -passin "pass:$CMUX_DEV_SIGNING_CERT_PASSWORD" -out "$CERT_PEM" 2>/dev/null \
+                 -passin "pass:$CMDR_DEV_SIGNING_CERT_PASSWORD" -out "$CERT_PEM" 2>/dev/null \
              || ! grep -q 'BEGIN CERTIFICATE' "$CERT_PEM"; then
             security find-certificate -c "$IDENTITY" -p "$KEYCHAIN" > "$CERT_PEM"
           fi
           if ! grep -q 'BEGIN CERTIFICATE' "$CERT_PEM"; then
-            echo "::error::没能导出证书（CN=$IDENTITY）：CMUX_DEV_SIGNING_CERT_P12_BASE64 与 CMUX_DEV_SIGNING_CERT_PASSWORD 必须成对、且与证书匹配"
+            echo "::error::没能导出证书（CN=$IDENTITY）：CMDR_DEV_SIGNING_CERT_P12_BASE64 与 CMDR_DEV_SIGNING_CERT_PASSWORD 必须成对、且与证书匹配"
             exit 1
           fi
 
@@ -306,15 +306,15 @@ jobs:
             -k /Library/Keychains/System.keychain "$CERT_PEM"
 
           if ! security find-identity -v -p codesigning | grep -qF "\"$IDENTITY\""; then
-            echo "::error::导入后仍找不到代码签名身份 \"$IDENTITY\"；确认 CMUX_DEV_SIGNING_IDENTITY 与证书 CN 一致"
+            echo "::error::导入后仍找不到代码签名身份 \"$IDENTITY\"；确认 CMDR_DEV_SIGNING_IDENTITY 与证书 CN 一致"
             security find-identity -v -p codesigning || true
             exit 1
           fi
-          echo "CMUX_DEV_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "CMDR_DEV_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
           # 交给构建脚本：reloads.sh 在签名前用它显式解锁钥匙串。build.yml 已经关掉了
           # 空闲锁定，这一层是兜底——任何原因导致钥匙串被锁，签名前都先解锁再签。
-          echo "CMUX_DEV_SIGN_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
-          echo "CMUX_DEV_SIGN_KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "CMDR_DEV_SIGN_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          echo "CMDR_DEV_SIGN_KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD" >> "$GITHUB_ENV"
           security show-keychain-info "$KEYCHAIN"
           echo "签名身份已就绪：$IDENTITY"
 
@@ -324,8 +324,8 @@ jobs:
         timeout-minutes: 270
         run: |
           set -uo pipefail
-          echo "构建身份：cmux（bundle id com.xhqing.cmux）"
-          echo "并行度：CMUX_BUILD_JOBS=${CMUX_BUILD_JOBS}"
+          echo "构建身份：cmdr（bundle id com.xhqing.cmdr）"
+          echo "并行度：CMDR_BUILD_JOBS=${CMDR_BUILD_JOBS}"
           echo "缓存命中：${{ steps.dd-cache.outputs.cache-hit }}"
           # 内存峰值采样（Issue #104）：每 5 秒汇总 swift-frontend / clang / xcodebuild
           # 的 RSS。并行度调高后靠这个判断离 OOM 还有多少余量。
@@ -344,7 +344,7 @@ jobs:
           # so a killed/failed build loses the real error; the artifact from the
           # next step is the only complete record.
           set -o pipefail
-          ./scripts/reloads.sh --derived-data /tmp/cmux-build 2>&1 | tee /tmp/cmux-build-raw.log
+          ./scripts/reloads.sh --derived-data /tmp/cmdr-build 2>&1 | tee /tmp/cmdr-build-raw.log
           STATUS=${PIPESTATUS[0]}
           kill "$SAMPLER" 2>/dev/null || true
           echo "=== 内存峰值采样 ==="
@@ -354,43 +354,43 @@ jobs:
       - name: 校验产物的签名身份（Issue #121）
         run: |
           set -euo pipefail
-          APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
+          APP="/tmp/cmdr-build/Build/Products/Release/cmdr.app"
           # 钥匙串应当始终是解锁状态（导入步骤已关掉空闲锁定）。签名跑完后打一次，
           # 下次再出卡住类问题，从日志就能看出钥匙串当时是什么状态。
-          if [ -n "${CMUX_DEV_SIGN_KEYCHAIN:-}" ]; then
-            security show-keychain-info "$CMUX_DEV_SIGN_KEYCHAIN" 2>&1 || true
+          if [ -n "${CMDR_DEV_SIGN_KEYCHAIN:-}" ]; then
+            security show-keychain-info "$CMDR_DEV_SIGN_KEYCHAIN" 2>&1 || true
           fi
           # 看 designated requirement：ad-hoc 是 cdhash（每次重建都变，TCC 授权随之
           # 失效），证书签名是 certificate leaf（证书不变 → 重建后授权继续有效）。
           REQ="$(codesign -d --requirements - "$APP" 2>&1 || true)"
           echo "$REQ"
-          if [ -n "${CMUX_DEV_SIGN_IDENTITY:-}" ]; then
+          if [ -n "${CMDR_DEV_SIGN_IDENTITY:-}" ]; then
             if echo "$REQ" | grep -q 'cdhash'; then
               echo "::error::产物仍是 ad-hoc 签名（designated requirement 里是 cdhash）：配置的证书没有生效，TCC 授权会继续随每次重建失效"
               exit 1
             fi
             if ! echo "$REQ" | grep -q 'certificate leaf'; then
-              echo "::error::designated requirement 里没有 certificate leaf，说明没有用导入的证书签名（期望身份：$CMUX_DEV_SIGN_IDENTITY）"
+              echo "::error::designated requirement 里没有 certificate leaf，说明没有用导入的证书签名（期望身份：$CMDR_DEV_SIGN_IDENTITY）"
               exit 1
             fi
             echo "签名身份校验通过：requirement 绑定到证书，重建不再打断 TCC 授权"
           else
-            echo "::warning::本次产物是 ad-hoc 签名（未配置 CMUX_DEV_SIGNING_CERT_P12_BASE64）：屏幕录制等 TCC 授权会在每次重新构建后失效，配置方法见 DEVELOPMENT.md 第十节"
+            echo "::warning::本次产物是 ad-hoc 签名（未配置 CMDR_DEV_SIGNING_CERT_P12_BASE64）：屏幕录制等 TCC 授权会在每次重新构建后失效，配置方法见 DEVELOPMENT.md 第十节"
           fi
 
       - name: 校验产物不含构建机 home 路径
         run: |
           set -euo pipefail
-          # carboncmdr/cmdr#46：reloads.sh 曾经把 "$HOME/Library/Application Support/cmux/..."
+          # carboncmdr/cmdr#46：reloads.sh 曾经把 "$HOME/Library/Application Support/cmdr/..."
           # 写进 Info.plist 的 LSEnvironment，CI 上 $HOME=/Users/runner，绝对路径被固化
           # 进产物、装到任何用户机器上都不存在。这里对最终产物再断言一次。
-          APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
+          APP="/tmp/cmdr-build/Build/Products/Release/cmdr.app"
           ./scripts/check-bundle-home-paths.sh "${APP}"
 
       - name: 校验更新通道（feed / 公钥 / 版本）
         run: |
           set -euo pipefail
-          APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
+          APP="/tmp/cmdr-build/Build/Products/Release/cmdr.app"
           PLIST="${APP}/Contents/Info.plist"
           EXPECTED_FEED="https://github.com/carboncmdr/cmdr/releases/latest/download/appcast.xml"
           # 本分叉自己的 Sparkle EdDSA 公钥；对应私钥只放在 GitHub secret
@@ -400,7 +400,7 @@ jobs:
           AUTO="$(/usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "${PLIST}" || true)"
           KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "${PLIST}" || true)"
           BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${PLIST}" || true)"
-          # 对外显示名必须是 Cmdr；可执行名仍是 cmux（内部标识刻意不改）。
+          # 对外显示名必须是 Cmdr；可执行名仍是 cmdr（内部标识刻意不改）。
           DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "${PLIST}" || true)"
           BUNDLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "${PLIST}" || true)"
           EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${PLIST}" || true)"
@@ -408,7 +408,7 @@ jobs:
           BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${PLIST}" || true)"
           # 我们自己的发布版本号（带 "-rN" 后缀），About 面板就显示它。
           RELEASE_VERSION="$(tr -d '[:space:]' < VERSION)"
-          ABOUT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CMUXVersion' "${PLIST}" || true)"
+          ABOUT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CMDRVersion' "${PLIST}" || true)"
           echo "bundle id : ${BID}"
           echo "display   : ${DISPLAY_NAME}（bundle name：${BUNDLE_NAME}，executable：${EXECUTABLE}）"
           echo "version   : ${VER} (build ${BUILD})"
@@ -416,16 +416,16 @@ jobs:
           echo "feed      : ${FEED}"
           echo "auto check: ${AUTO}"
           echo "sparkle key: ${KEY}"
-          if [ "${BID}" != "com.xhqing.cmux" ]; then
-            echo "::error::CFBundleIdentifier=${BID}，应为 com.xhqing.cmux"
+          if [ "${BID}" != "com.xhqing.cmdr" ]; then
+            echo "::error::CFBundleIdentifier=${BID}，应为 com.xhqing.cmdr"
             exit 1
           fi
           if [ "${DISPLAY_NAME}" != "Cmdr" ] || [ "${BUNDLE_NAME}" != "Cmdr" ]; then
             echo "::error::CFBundleDisplayName=${DISPLAY_NAME} / CFBundleName=${BUNDLE_NAME}，都应为 Cmdr"
             exit 1
           fi
-          if [ "${EXECUTABLE}" != "cmux" ]; then
-            echo "::error::CFBundleExecutable=${EXECUTABLE}，应为 cmux（包内可执行名刻意不改）"
+          if [ "${EXECUTABLE}" != "cmdr" ]; then
+            echo "::error::CFBundleExecutable=${EXECUTABLE}，应为 cmdr（包内可执行名刻意不改）"
             exit 1
           fi
           if [ ! -x "${APP}/Contents/MacOS/${EXECUTABLE}" ]; then
@@ -437,7 +437,7 @@ jobs:
             exit 1
           fi
           if [ "${ABOUT_VERSION}" != "${RELEASE_VERSION}" ]; then
-            echo "::error::CMUXVersion=${ABOUT_VERSION}，应为 ${RELEASE_VERSION}（VERSION 原值，About 面板显示的版本号）"
+            echo "::error::CMDRVersion=${ABOUT_VERSION}，应为 ${RELEASE_VERSION}（VERSION 原值，About 面板显示的版本号）"
             exit 1
           fi
           # Sparkle 用 CFBundleVersion 比较新旧版本；CI 传的是「日期 + run 号」的单调数字，
@@ -462,10 +462,10 @@ jobs:
       - name: 校验 bundle 主题库完整（Issue #71）
         run: |
           set -euo pipefail
-          APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
+          APP="/tmp/cmdr-build/Build/Products/Release/cmdr.app"
           SRC="Resources/ghostty/themes"
           BUNDLED="${APP}/Contents/Resources/ghostty/themes"
-          # 主题库经 folder reference（cmux.xcodeproj 里 ghostty-themes）整目录拷进
+          # 主题库经 folder reference（cmdr.xcodeproj 里 ghostty-themes）整目录拷进
           # bundle；这里断言拷贝结果与仓库源目录逐文件一致（数量 + 内容），防止
           # 上游同步 / 工程改动让 bundle 主题库悄悄漂移。
           if [ ! -d "${BUNDLED}" ]; then
@@ -486,22 +486,22 @@ jobs:
       - name: 打包
         run: |
           set -euo pipefail
-          APP="/tmp/cmux-build/Build/Products/Release/cmux.app"
+          APP="/tmp/cmdr-build/Build/Products/Release/cmdr.app"
           VERSION="$(cat VERSION)"
           # 对外显示名是 Cmdr：把构建产物复制成 Cmdr.app 再打包，
-          # 包内可执行仍是 cmux，bundle id 也不变。原路径留给后续校验步骤。
+          # 包内可执行仍是 cmdr，bundle id 也不变。原路径留给后续校验步骤。
           STAGE_DIR="$(mktemp -d)"
           STAGED_APP="${STAGE_DIR}/Cmdr.app"
           ditto "${APP}" "${STAGED_APP}"
           codesign --verify --deep --strict "${STAGED_APP}"
           # 产物名带上真实架构（从二进制里读，不猜输入参数）
-          BIN="${STAGED_APP}/Contents/MacOS/cmux"
+          BIN="${STAGED_APP}/Contents/MacOS/cmdr"
           ARCHS_PRESENT="$(lipo -archs "${BIN}" 2>/dev/null | tr ' ' '-' || echo unknown)"
           echo "app 内的架构：${ARCHS_PRESENT}"
           OUT="cmdr-${VERSION}-macos-${ARCHS_PRESENT}.zip"
           ditto -c -k --sequesterRsrc --keepParent "${STAGED_APP}" "${OUT}"
           # 断言 zip 内的顶层目录与包内可执行名都符合预期，避免改名只改到一半。
-          unzip -l "${OUT}" | grep -q 'Cmdr.app/Contents/MacOS/cmux'
+          unzip -l "${OUT}" | grep -q 'Cmdr.app/Contents/MacOS/cmdr'
           rm -rf "${STAGE_DIR}"
           ls -lh "${OUT}"
           shasum -a 256 "${OUT}" | tee "${OUT}.sha256"
@@ -523,7 +523,7 @@ jobs:
             exit 1
           fi
           # 先确认 secret 里的私钥与 app 里的公钥是同一对，否则生成的签名 Sparkle 会拒绝。
-          EXPECTED_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /tmp/cmux-build/Build/Products/Release/cmux.app/Contents/Info.plist)"
+          EXPECTED_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /tmp/cmdr-build/Build/Products/Release/cmdr.app/Contents/Info.plist)"
           DERIVED_KEY="$(swift scripts/derive_sparkle_public_key.swift "${SPARKLE_PRIVATE_KEY}")"
           if [ "${DERIVED_KEY}" != "${EXPECTED_KEY}" ]; then
             echo "::error::SPARKLE_PRIVATE_KEY 对应的公钥（${DERIVED_KEY}）与 app 的 SUPublicEDKey（${EXPECTED_KEY}）不一致"
@@ -563,10 +563,10 @@ jobs:
         run: |
           set -uo pipefail
           echo "--- 总体积 ---"
-          du -sh /tmp/cmux-build 2>/dev/null || echo "（不存在）"
+          du -sh /tmp/cmdr-build 2>/dev/null || echo "（不存在）"
           echo "--- 分项 ---"
           for d in Build/Intermediates.noindex Build/Products ModuleCache.noindex; do
-            if [ -d "/tmp/cmux-build/$d" ]; then du -sh "/tmp/cmux-build/$d"; else echo "$d 不存在"; fi
+            if [ -d "/tmp/cmdr-build/$d" ]; then du -sh "/tmp/cmdr-build/$d"; else echo "$d 不存在"; fi
           done
 
       # 只在 main / tag / 手动 dispatch 上写缓存：普通分支也写的话，10GB 上限很快
@@ -575,11 +575,11 @@ jobs:
         if: success() && github.event.inputs.cache != 'false' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@v4
         with:
-          path: /tmp/cmux-build
+          path: /tmp/cmdr-build
           key: dd-${{ runner.os }}-${{ github.sha }}
 
       # ---------------------------------------------------------------------
-      # cmuxTests（2026-12-29 起合并进本 job，取代原来独立的 unit-tests workflow）
+      # cmdrTests（2026-12-29 起合并进本 job，取代原来独立的 unit-tests workflow）
       #
       # 为什么合并：tag push 曾同时启动 build-macos 与 unit-tests 两条 workflow，都是
       # runs-on: macos-26；仓库同时只能拿到一台 macOS runner，build 先占住、unit-tests
@@ -588,7 +588,7 @@ jobs:
       # 「抢 runner 被取消」。
       #
       # 顺序：Release 构建 / 打包 / 上传 artifact 与 Release 缓存都已完成，再跑 Debug
-      # 的 cmuxTests。测试仍用独立的 DerivedData（/tmp/cmux-unit-build），不碰 Release
+      # 的 cmdrTests。测试仍用独立的 DerivedData（/tmp/cmdr-unit-build），不碰 Release
       # 产物与 Release 缓存。
       #
       # 测试是 Release 的前置门禁（2026-12-27 用户立规）：本 job 失败 = 测试失败，
@@ -596,7 +596,7 @@ jobs:
       # ---------------------------------------------------------------------
 
       # 只跑受影响的测试（2026-12-29，对齐上游 manaflow-ai/cmux 的 "Changed test files" 思路）。
-      # 只在 tag 构建上收窄：拿「上一个 tag → 本 tag」的 diff，改动落在 cmuxTests/<File>.swift
+      # 只在 tag 构建上收窄：拿「上一个 tag → 本 tag」的 diff，改动落在 cmdrTests/<File>.swift
       # 就只跑该文件声明的 suite，落在 Packages/.../{Sources,Tests} 就只跑对应包的测试；
       # 其它任何改动（Sources/、工程文件、Package.swift、ghostty/、docs-only、diff 解析失败）
       # 一律回退全量——选择错了会静默漏掉回归，所以只做能确定的收窄。
@@ -636,10 +636,10 @@ jobs:
         id: unit_cache
         uses: actions/cache/restore@v4
         with:
-          path: /tmp/cmux-unit-build
-          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
+          path: /tmp/cmdr-unit-build
+          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmdr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
           restore-keys: |
-            unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-
+            unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmdr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-
             unit-dd2-${{ runner.os }}-xcode26-
 
       - name: 记录恢复后的 Debug 缓存体积（Issue #156）
@@ -649,10 +649,10 @@ jobs:
             echo "### Debug DerivedData 缓存（恢复后，Issue #156）"
             echo ""
             echo "- 缓存命中：'${{ steps.unit_cache.outputs.cache-hit }}'（空 = 未命中）"
-            if [ -d /tmp/cmux-unit-build ]; then
-              du -sh /tmp/cmux-unit-build
+            if [ -d /tmp/cmdr-unit-build ]; then
+              du -sh /tmp/cmdr-unit-build
             else
-              echo "- 恢复后没有 /tmp/cmux-unit-build：本轮是冷构建"
+              echo "- 恢复后没有 /tmp/cmdr-unit-build：本轮是冷构建"
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -663,15 +663,15 @@ jobs:
         timeout-minutes: 150
         run: |
           set -euo pipefail
-          rm -rf /tmp/cmux-tests.xcresult
+          rm -rf /tmp/cmdr-tests.xcresult
           xcodebuild build-for-testing \
-            -project cmux.xcodeproj \
-            -scheme cmux-unit \
+            -project cmdr.xcodeproj \
+            -scheme cmdr-unit \
             -destination 'platform=macOS,arch=arm64' \
-            -derivedDataPath /tmp/cmux-unit-build 2>&1 | tee /tmp/cmux-tests-raw.log
+            -derivedDataPath /tmp/cmdr-unit-build 2>&1 | tee /tmp/cmdr-tests-raw.log
           echo "build-for-testing 完成（测试 bundle 已就绪）"
 
-      - name: 运行 cmuxTests
+      - name: 运行 cmdrTests
         id: unit_tests
         # 这一 step 失败不直接判红：下一步只重跑失败的用例，用来区分 headless 时序
         # 噪声与真回归（MUST：不这么做，恢复性判定就没有落点）。
@@ -686,89 +686,89 @@ jobs:
           # 要么需要登录账号与 Cloud / 模拟器环境。它们在 runner 上会稳定失败，
           # 红了不代表代码坏了；本机用 scripts/test-all-local.sh 仍会跑全量。
           SKIP=(
-            cmuxTests/AppDelegateShortcutRoutingTests
-            cmuxTests/WorkspaceManualUnreadTests
-            cmuxTests/BrowserDeveloperToolsVisibilityPersistenceTests
-            cmuxTests/MainWindowCloseConfirmationTests
-            cmuxTests/TabManagerCloseCurrentPanelTests
-            cmuxTests/TabManagerCloseDontAskAgainTests
-            cmuxTests/TabManagerWarnBeforeClosingWorkspaceTests
-            cmuxTests/TabManagerCloseCurrentTabSpamTests
-            cmuxTests/TerminalNotificationDirectInteractionTests
-            cmuxTests/CLINotifyProcessIntegrationRegressionTests
-            cmuxTests/CMUXOpenCommandTests
-            cmuxTests/WorkspacePullRequestSidebarTests
-            cmuxTests/SurfacePaneFactoryFocusTests
-            cmuxTests/SimulatorPanelIntegrationTests
-            cmuxTests/QuitConfirmationAlertPresenterTests
-            cmuxTests/EmptyWindowStateTests
-            cmuxTests/MainWindowCloseTerminationRoutingTests
-            cmuxTests/GhosttyKeyEquivalentRegressionTests
-            cmuxTests/MarkdownPanelTests/testMarkdownRenderAutoLoadsRemoteImagesWhenEnabled
+            cmdrTests/AppDelegateShortcutRoutingTests
+            cmdrTests/WorkspaceManualUnreadTests
+            cmdrTests/BrowserDeveloperToolsVisibilityPersistenceTests
+            cmdrTests/MainWindowCloseConfirmationTests
+            cmdrTests/TabManagerCloseCurrentPanelTests
+            cmdrTests/TabManagerCloseDontAskAgainTests
+            cmdrTests/TabManagerWarnBeforeClosingWorkspaceTests
+            cmdrTests/TabManagerCloseCurrentTabSpamTests
+            cmdrTests/TerminalNotificationDirectInteractionTests
+            cmdrTests/CLINotifyProcessIntegrationRegressionTests
+            cmdrTests/CMDROpenCommandTests
+            cmdrTests/WorkspacePullRequestSidebarTests
+            cmdrTests/SurfacePaneFactoryFocusTests
+            cmdrTests/SimulatorPanelIntegrationTests
+            cmdrTests/QuitConfirmationAlertPresenterTests
+            cmdrTests/EmptyWindowStateTests
+            cmdrTests/MainWindowCloseTerminationRoutingTests
+            cmdrTests/GhosttyKeyEquivalentRegressionTests
+            cmdrTests/MarkdownPanelTests/testMarkdownRenderAutoLoadsRemoteImagesWhenEnabled
             # 第二轮（#98 实测 44244882707）：下面 26 个 suite 同样依赖窗口服务器 / 键盘事件 /
             # 远端 tmux 会话，第一轮漏掉，在 CI 上稳定失败。
-            cmuxTests/RemoteTmuxMirrorCLIObservabilityTests
-            cmuxTests/RemoteTmuxMirrorSplitRoutingTests
-            cmuxTests/RemoteTmuxMirrorCloseDetachTests
-            cmuxTests/RemoteTmuxNewWindowWorkingDirectoryResolutionTests
-            cmuxTests/AppDelegateEqualizeSplitsShortcutTests
-            cmuxTests/AppDelegateSurfaceShortcutRoutingTests
-            cmuxTests/AppDelegateOptionDigitShortcutRoutingTests
-            cmuxTests/AppDelegateRenameShortcutContextTests
-            cmuxTests/WorkspaceCloseTabsContextMenuTests
-            cmuxTests/GlobalSearchShortcutBehaviorTests
-            cmuxTests/GlobalSearchInputOwnershipTests
-            cmuxTests/GlobalSearchShortcutPriorityTests
-            cmuxTests/CanvasShortcutRoutingFeedbackTests
-            cmuxTests/SessionContentWidthSettingsFileStoreTests
-            cmuxTests/TerminalWindowPortalCommittedGeometryTests
-            cmuxTests/TextBoxEscapePassthroughTests
-            cmuxTests/PaneResizeShortcutTests
-            cmuxTests/SidebarEmptyAreaNewWorkspaceActionTests
-            cmuxTests/AgentNotificationRegressionTests
-            cmuxTests/GhosttyWorkspaceActionTests
-            cmuxTests/KeyboardShortcutSettingsObserverTests
-            cmuxTests/MainWindowFocusRestoreTests
-            cmuxTests/CloudSCPIntegrationTests
-            cmuxTests/MobilePanelArtifactResolutionTests
-            cmuxTests/NarrowWindowSidePanelFitTests
+            cmdrTests/RemoteTmuxMirrorCLIObservabilityTests
+            cmdrTests/RemoteTmuxMirrorSplitRoutingTests
+            cmdrTests/RemoteTmuxMirrorCloseDetachTests
+            cmdrTests/RemoteTmuxNewWindowWorkingDirectoryResolutionTests
+            cmdrTests/AppDelegateEqualizeSplitsShortcutTests
+            cmdrTests/AppDelegateSurfaceShortcutRoutingTests
+            cmdrTests/AppDelegateOptionDigitShortcutRoutingTests
+            cmdrTests/AppDelegateRenameShortcutContextTests
+            cmdrTests/WorkspaceCloseTabsContextMenuTests
+            cmdrTests/GlobalSearchShortcutBehaviorTests
+            cmdrTests/GlobalSearchInputOwnershipTests
+            cmdrTests/GlobalSearchShortcutPriorityTests
+            cmdrTests/CanvasShortcutRoutingFeedbackTests
+            cmdrTests/SessionContentWidthSettingsFileStoreTests
+            cmdrTests/TerminalWindowPortalCommittedGeometryTests
+            cmdrTests/TextBoxEscapePassthroughTests
+            cmdrTests/PaneResizeShortcutTests
+            cmdrTests/SidebarEmptyAreaNewWorkspaceActionTests
+            cmdrTests/AgentNotificationRegressionTests
+            cmdrTests/GhosttyWorkspaceActionTests
+            cmdrTests/KeyboardShortcutSettingsObserverTests
+            cmdrTests/MainWindowFocusRestoreTests
+            cmdrTests/CloudSCPIntegrationTests
+            cmdrTests/MobilePanelArtifactResolutionTests
+            cmdrTests/NarrowWindowSidePanelFitTests
             # 第三轮（#98 实测 44262621179）：下面 11 条是最后一组环境相关失败
             # （WebKit JS 在 headless 下抛异常、媒体播放器无音频设备、窗口与
             # 无障碍输入自动化、远端 tmux 焦点与拓扑）。
-            cmuxTests/AccessibilityInsertTextRegressionTests
-            cmuxTests/ReopenLastClosedTests
-            cmuxTests/WorkspaceGroupCycleShortcutTests
-            cmuxTests/WorkspaceGroupNumberedSelectionTests
-            cmuxTests/AppDelegateTerminalTypingShortcutFastPathTests
-            cmuxTests/FilePreviewNativeRefreshStateTests
-            cmuxTests/MarkdownKaTeXTests
-            cmuxTests/RemoteTmuxMirrorFocusPolicyTests
-            cmuxTests/RemoteTmuxMirrorTopTopologyTests
-            cmuxTests/SidebarFileDropFindRoutingTests
-            cmuxTests/SidebarNewLocalWorkspaceTests
+            cmdrTests/AccessibilityInsertTextRegressionTests
+            cmdrTests/ReopenLastClosedTests
+            cmdrTests/WorkspaceGroupCycleShortcutTests
+            cmdrTests/WorkspaceGroupNumberedSelectionTests
+            cmdrTests/AppDelegateTerminalTypingShortcutFastPathTests
+            cmdrTests/FilePreviewNativeRefreshStateTests
+            cmdrTests/MarkdownKaTeXTests
+            cmdrTests/RemoteTmuxMirrorFocusPolicyTests
+            cmdrTests/RemoteTmuxMirrorTopTopologyTests
+            cmdrTests/SidebarFileDropFindRoutingTests
+            cmdrTests/SidebarNewLocalWorkspaceTests
             # 第四轮（#98 实测 44282048095）：XCTest 已 0 失败，只剩这一个 suite——
             # 侧边栏隐藏/显示时的 AppKit 表格行数、Cloud 行与焦点边界断言。
-            cmuxTests/SidebarHiddenPresentationTests
+            cmdrTests/SidebarHiddenPresentationTests
             # 第五轮（2026-11-23，run 45157271886）：这条用例靠「presenter 的有界
             # run-loop 等待期间、50ms Timer 关窗」来制造竞态，headless runner 上该
             # Timer 不一定在泵里触发（实测直接拿到 .presented）。同一族里还有别的
             # 窗口展示契约用例，整组都需要真实窗口服务器 / 运行循环时序，交给本机
             # scripts/test-all-local.sh（有 GUI 会话）跑。
-            cmuxTests/SettingsWindowPresentationContractTests
+            cmdrTests/SettingsWindowPresentationContractTests
             # 第六轮（2026-11-23，run 45181479936）：`remoteManualInputPreservesLiteralAndNamedKeyOrder`
             # 断言「x → End → y」三条 send-keys 的**到达顺序**；同一轮两次都红，而上一轮
             # （run 45157271886）它是绿的——输入事件的投递顺序在 headless runner 上不稳定。
             # 与上面已被排除的 RemoteTmuxMirror* 分组同类，整组交给本机 GUI 会话跑。
-            cmuxTests/RemoteTmuxMirrorPaneInputMappingTests
+            cmdrTests/RemoteTmuxMirrorPaneInputMappingTests
           )
           SKIP_ARGS=()
           for suite in "${SKIP[@]}"; do SKIP_ARGS+=("-skip-testing:${suite}"); done
           echo "跳过 ${#SKIP[@]} 个 headless 不可信分组"
 
-          # 受影响测试（tag 构建）：包层改动走 SwiftPM 测试；cmuxTests 改动只跑对应 suite；
-          # 其它情况（AFFECTED_TEST_MODE=full）跑全量。默认 -only-testing:cmuxTests。
+          # 受影响测试（tag 构建）：包层改动走 SwiftPM 测试；cmdrTests 改动只跑对应 suite；
+          # 其它情况（AFFECTED_TEST_MODE=full）跑全量。默认 -only-testing:cmdrTests。
           status=0
-          ARGS=(-only-testing:cmuxTests)
+          ARGS=(-only-testing:cmdrTests)
           RUN_APP=1
           if [ "${AFFECTED_TEST_MODE:-full}" = "selected" ]; then
             if [ -n "${AFFECTED_TEST_PACKAGES:-}" ]; then
@@ -776,7 +776,7 @@ jobs:
               if [ -s /tmp/affected-changed-files.txt ]; then
                 python3 scripts/check-swift-packages.py \
                   --changed-file /tmp/affected-changed-files.txt \
-                  --test-skip 'Packages/macOS/CmuxFoundation=reconnectBackoffDiscardsQueuedTerminalInput' \
+                  --test-skip 'Packages/macOS/CmdrFoundation=reconnectBackoffDiscardsQueuedTerminalInput' \
                   || status=1
               else
                 echo "::warning::缺少受影响文件清单，包层测试按失败处理并回退全量 app 测试。"
@@ -796,17 +796,17 @@ jobs:
             set +e
             set -o pipefail
             xcodebuild test-without-building \
-              -project cmux.xcodeproj \
-              -scheme cmux-unit \
+              -project cmdr.xcodeproj \
+              -scheme cmdr-unit \
               -destination 'platform=macOS,arch=arm64' \
-              -derivedDataPath /tmp/cmux-unit-build \
-              -resultBundlePath /tmp/cmux-tests.xcresult \
-              "${ARGS[@]}" "${SKIP_ARGS[@]}" 2>&1 | tee -a /tmp/cmux-tests-raw.log
+              -derivedDataPath /tmp/cmdr-unit-build \
+              -resultBundlePath /tmp/cmdr-tests.xcresult \
+              "${ARGS[@]}" "${SKIP_ARGS[@]}" 2>&1 | tee -a /tmp/cmdr-tests-raw.log
             app_status=${PIPESTATUS[0]}
             echo "xcodebuild（test-without-building）退出码：${app_status}"
             if [ "${app_status}" -ne 0 ]; then status=1; fi
           else
-            echo "本轮只有包层改动：app 的 cmuxTests 不跑（包测试结果：${status}）"
+            echo "本轮只有包层改动：app 的 cmdrTests 不跑（包测试结果：${status}）"
           fi
 
           exit "${status}"
@@ -818,14 +818,14 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          summary=/tmp/cmux-tests-summary.md
-          if [ -s /tmp/cmux-tests-raw.log ]; then
-            if ! python3 scripts/ci/summarize_unit_tests.py --log /tmp/cmux-tests-raw.log --out "${summary}"; then
+          summary=/tmp/cmdr-tests-summary.md
+          if [ -s /tmp/cmdr-tests-raw.log ]; then
+            if ! python3 scripts/ci/summarize_unit_tests.py --log /tmp/cmdr-tests-raw.log --out "${summary}"; then
               echo "::warning::分段耗时汇总失败（不影响测试结论）"
               printf '### unit-tests 分段耗时（Issue #156）\n\n- 汇总脚本失败，见本 step 日志。\n' > "${summary}"
             fi
           else
-            printf '### unit-tests 分段耗时（Issue #156）\n\n- 未找到 /tmp/cmux-tests-raw.log：测试 step 没跑到 xcodebuild test。\n' > "${summary}"
+            printf '### unit-tests 分段耗时（Issue #156）\n\n- 未找到 /tmp/cmdr-tests-raw.log：测试 step 没跑到 xcodebuild test。\n' > "${summary}"
           fi
           cat "${summary}"
           cat "${summary}" >> "$GITHUB_STEP_SUMMARY"
@@ -840,13 +840,13 @@ jobs:
           set -uo pipefail
           set +e
           python3 --version
-          echo "首个 xcresult 目录：$( [ -d /tmp/cmux-tests.xcresult ] && echo present || echo missing )"
-          echo "原始日志大小：$(wc -c < /tmp/cmux-tests-raw.log 2>/dev/null || echo missing)"
+          echo "首个 xcresult 目录：$( [ -d /tmp/cmdr-tests.xcresult ] && echo present || echo missing )"
+          echo "原始日志大小：$(wc -c < /tmp/cmdr-tests-raw.log 2>/dev/null || echo missing)"
 
-          xcresult_json=/tmp/cmux-tests-xcresult.json
-          if [ -d /tmp/cmux-tests.xcresult ]; then
+          xcresult_json=/tmp/cmdr-tests-xcresult.json
+          if [ -d /tmp/cmdr-tests.xcresult ]; then
             if ! xcrun xcresulttool get test-results tests \
-              --path /tmp/cmux-tests.xcresult --format json > "${xcresult_json}" 2>/tmp/xcresult-error.log; then
+              --path /tmp/cmdr-tests.xcresult --format json > "${xcresult_json}" 2>/tmp/xcresult-error.log; then
               echo "::warning::xcresulttool 解析失败，退回只看日志"
               head -n 20 /tmp/xcresult-error.log || true
             fi
@@ -862,7 +862,7 @@ jobs:
             exit 1
           fi
 
-          parse_args=(--log /tmp/cmux-tests-raw.log --explain)
+          parse_args=(--log /tmp/cmdr-tests-raw.log --explain)
           if [ -s "${xcresult_json}" ]; then
             parse_args+=(--xcresult-json "${xcresult_json}")
           fi
@@ -879,7 +879,7 @@ jobs:
           while IFS= read -r identifier; do
             [ -n "${identifier}" ] && selectors+=("${identifier}")
           done <<< "${ids}"
-          printf '%s\n' "${selectors[@]}" > /tmp/cmux-tests-failed.txt
+          printf '%s\n' "${selectors[@]}" > /tmp/cmdr-tests-failed.txt
           echo "首轮失败的用例："
           printf '  - %s\n' "${selectors[@]}"
 
@@ -890,16 +890,16 @@ jobs:
             for identifier in "$@"; do
               args+=("-only-testing:${identifier}")
             done
-            rm -rf "/tmp/cmux-tests-rerun-${tag}.xcresult"
+            rm -rf "/tmp/cmdr-tests-rerun-${tag}.xcresult"
             echo "::group::二次调用（${tag}）"
             printf '  - %s\n' "$@"
             xcodebuild test-without-building \
-              -project cmux.xcodeproj \
-              -scheme cmux-unit \
+              -project cmdr.xcodeproj \
+              -scheme cmdr-unit \
               -destination 'platform=macOS,arch=arm64' \
-              -derivedDataPath /tmp/cmux-unit-build \
-              -resultBundlePath "/tmp/cmux-tests-rerun-${tag}.xcresult" \
-              "${args[@]}" 2>&1 | tee "/tmp/cmux-tests-rerun-${tag}.log"
+              -derivedDataPath /tmp/cmdr-unit-build \
+              -resultBundlePath "/tmp/cmdr-tests-rerun-${tag}.xcresult" \
+              "${args[@]}" 2>&1 | tee "/tmp/cmdr-tests-rerun-${tag}.log"
             local status=${PIPESTATUS[0]}
             echo "::endgroup::"
             echo "二次调用（${tag}）退出码：${status}"
@@ -908,9 +908,9 @@ jobs:
 
           verify_selected() {
             local tag="$1"; shift
-            local json="/tmp/cmux-tests-rerun-${tag}-xcresult.json"
+            local json="/tmp/cmdr-tests-rerun-${tag}-xcresult.json"
             if ! xcrun xcresulttool get test-results tests \
-              --path "/tmp/cmux-tests-rerun-${tag}.xcresult" --format json > "${json}" 2>"/tmp/xcresult-rerun-${tag}-error.log"; then
+              --path "/tmp/cmdr-tests-rerun-${tag}.xcresult" --format json > "${json}" 2>"/tmp/xcresult-rerun-${tag}-error.log"; then
               echo "::error::二次调用（${tag}）通过但读不出它的 xcresult，无法确认选择器选中了用例。"
               head -n 20 "/tmp/xcresult-rerun-${tag}-error.log" || true
               return 1
@@ -961,7 +961,7 @@ jobs:
             suite_status=$?
             if [ "${suite_status}" -ne 0 ]; then
               echo "::error::二次调用（suite 级）仍失败（退出码 ${suite_status}）：按真回归处理。"
-              tail -n 120 /tmp/cmux-tests-rerun-suite.log || true
+              tail -n 120 /tmp/cmdr-tests-rerun-suite.log || true
               exit 1
             fi
             verify_selected suite "${suites[@]}"
@@ -993,9 +993,9 @@ jobs:
         with:
           name: unit-tests-log-${{ github.run_number }}
           path: |
-            /tmp/cmux-tests-raw.log
-            /tmp/cmux-tests-rerun.log
-            /tmp/cmux-tests-failed.txt
+            /tmp/cmdr-tests-raw.log
+            /tmp/cmdr-tests-rerun.log
+            /tmp/cmdr-tests-failed.txt
             /tmp/rerun-parse.log
             /tmp/rerun-parser-selftest.log
             /tmp/rerun-guard.log
@@ -1012,14 +1012,14 @@ jobs:
           {
             echo "### Debug DerivedData 体积（保存到缓存前，Issue #156）"
             echo ""
-            if [ -d /tmp/cmux-unit-build ]; then
-              du -sh /tmp/cmux-unit-build
+            if [ -d /tmp/cmdr-unit-build ]; then
+              du -sh /tmp/cmdr-unit-build
               echo "- GitHub 仓库缓存总量配额 10GB：超过就按上面的数字决定排除哪一块。"
             else
-              echo "- 没有 /tmp/cmux-unit-build：本轮没有可缓存的产物。"
+              echo "- 没有 /tmp/cmdr-unit-build：本轮没有可缓存的产物。"
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -d /tmp/cmux-unit-build ]; then
+          if [ -d /tmp/cmdr-unit-build ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
@@ -1029,20 +1029,20 @@ jobs:
         if: always() && steps.unit_size.outputs.present == 'true'
         uses: actions/cache/save@v4
         with:
-          path: /tmp/cmux-unit-build
-          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmux.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
+          path: /tmp/cmdr-unit-build
+          key: unit-dd2-${{ runner.os }}-xcode26-${{ hashFiles('cmdr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'Packages/**/Package.resolved') }}-${{ github.run_id }}
 
       - name: 上传完整构建日志（仅失败时）
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log-${{ github.run_number }}
-          path: /tmp/cmux-build-raw.log
+          path: /tmp/cmdr-build-raw.log
           if-no-files-found: warn
           retention-days: 7
 
       - name: 收尾（关掉构建脚本顺手拉起的实例）
         if: always()
         run: |
-          pkill -f "/tmp/cmux-build/Build/Products/Release/cmux.app/Contents/MacOS/cmux" || true
+          pkill -f "/tmp/cmdr-build/Build/Products/Release/cmdr.app/Contents/MacOS/cmdr" || true
           exit 0

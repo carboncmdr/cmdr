@@ -1,12 +1,12 @@
-import CmuxCloud
-import CmuxFoundation
-import CmuxSurfaceCatalogModel
+import CmdrCloud
+import CmdrFoundation
+import CmdrSurfaceCatalogModel
 import Foundation
-import CmuxCore
-import CmuxWorkspaces
+import CmdrCore
+import CmdrWorkspaces
 import Darwin
-import CmuxNotifications
-import CmuxSidebar
+import CmdrNotifications
+import CmdrSidebar
 
 extension Workspace {
     struct DetachedAgentRuntimeState {

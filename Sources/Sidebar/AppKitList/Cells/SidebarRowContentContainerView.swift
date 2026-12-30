@@ -1,5 +1,5 @@
 import AppKit
-import CmuxWorkspaces
+import CmdrWorkspaces
 import SwiftUI
 
 /// Flipped host for the row's content subviews; its `alphaValue` implements

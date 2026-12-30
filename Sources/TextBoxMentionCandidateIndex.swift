@@ -1,4 +1,4 @@
-import CmuxCommandPalette
+import CmdrCommandPalette
 import Foundation
 
 struct TextBoxMentionCandidateIndex: Sendable {

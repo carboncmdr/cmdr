@@ -4,7 +4,7 @@
   "payload": {
     "sessionId": "b2a7",
     "resumedFromRev": 41,
-    "serverCapabilities": ["cmux.ctl.listv2", "cmux.ctl.ack", "cmux.ctl.revocation"],
+    "serverCapabilities": ["cmdr.ctl.listv2", "cmdr.ctl.ack", "cmdr.ctl.revocation"],
     "minimumSupportedVersion": {
       "mac": "0.30.0",
       "ios": "1.4.0"

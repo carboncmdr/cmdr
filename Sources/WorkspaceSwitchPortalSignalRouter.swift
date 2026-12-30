@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import CmuxTerminal
+import CmdrTerminal
 import Foundation
 import WebKit
 

@@ -1,9 +1,9 @@
 import AppKit
 import Bonsplit
-import CmuxAppKitSupportUI
-import CmuxTerminal
-import CmuxTerminalSharing
-import CmuxTerminalSizing
+import CmdrAppKitSupportUI
+import CmdrTerminal
+import CmdrTerminalSharing
+import CmdrTerminalSizing
 import GhosttyKit
 import QuartzCore
 import SwiftUI

@@ -1,4 +1,4 @@
-import CmuxTerminal
+import CmdrTerminal
 import Foundation
 
 /// Executes one synchronous pasteboard preparation in an isolated subprocess.

@@ -23,12 +23,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESOLVER = ROOT / "scripts" / "resolve-sign-identity.sh"
-ENV_VAR = "CMUX_DEV_SIGN_IDENTITY"
+ENV_VAR = "CMDR_DEV_SIGN_IDENTITY"
 _UNSET = object()
 
 
 def run_resolver(identity=_UNSET):
-    """按需注入 CMUX_DEV_SIGN_IDENTITY 后运行解析脚本。"""
+    """按需注入 CMDR_DEV_SIGN_IDENTITY 后运行解析脚本。"""
     env = dict(os.environ)
     env.pop(ENV_VAR, None)
     if identity is not _UNSET:
@@ -90,7 +90,7 @@ class ResolveSignIdentityTests(unittest.TestCase):
 
     def test_unknown_identity_fails_loudly(self):
         """指定了不存在的身份 → 非零退出，绝不静默回退 ad-hoc。"""
-        missing = "cmux-nonexistent-signing-identity-for-tests"
+        missing = "cmdr-nonexistent-signing-identity-for-tests"
         proc = run_resolver(missing)
         self.assertNotEqual(proc.returncode, 0, "不存在的身份必须以失败退出")
         self.assertEqual(proc.stdout.strip(), "", "失败时不应输出任何身份")

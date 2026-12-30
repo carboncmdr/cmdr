@@ -1,6 +1,6 @@
-import CmuxCloud
+import CmdrCloud
 import AppKit
-import CmuxSettings
+import CmdrSettings
 import Foundation
 
 /// Runtime enforcement for MDM managed policies (`DisableEmbeddedBrowser`,
@@ -13,7 +13,7 @@ extension AppDelegate {
         guard managedPolicyEnforcementObserver == nil else { return }
         managedPolicyEnforcementObserver = ManagedPolicyEnforcementObserver(
             socketControlPolicy: {
-                CmuxSettingsFileStore.socketControlPolicyResolution()
+                CmdrSettingsFileStore.socketControlPolicyResolution()
             },
             enforceBrowserPolicy: { [weak self] in
                 self?.closeBrowserPanelsForManagedPolicy()
@@ -70,7 +70,7 @@ extension AppDelegate {
                 }
             }
         }
-        CmuxTuiSurfaceProviderRegistry.shared.syncPollingToActivationPolicy()
+        CmdrTuiSurfaceProviderRegistry.shared.syncPollingToActivationPolicy()
     }
 
     /// `DisableComputerUse` transitions, both directions: activation stops the
@@ -80,7 +80,7 @@ extension AppDelegate {
         guard let service = computerUseRuntimeService else { return }
         let catalog = settingsRuntime?.catalog ?? SettingCatalog()
         let store = settingsRuntime?.jsonStore
-            ?? JSONConfigStore(fileURL: CmuxConfigLocation().userConfigFile)
+            ?? JSONConfigStore(fileURL: CmdrConfigLocation().userConfigFile)
         let userEnabled = store.snapshotValue(for: catalog.computerUse.enabled)
         Task { @MainActor in
             // `setEnabled` applies the policy itself; passing the user's value
@@ -101,19 +101,19 @@ extension AppDelegate {
         )
         alert.informativeText = String(
             localized: "managedPolicy.autoUpdate.disabledDetail",
-            defaultValue: "cmux does not check for or install updates on this Mac. Your organization deploys new versions."
+            defaultValue: "cmdr does not check for or install updates on this Mac. Your organization deploys new versions."
         )
         alert.alertStyle = .informational
         alert.runModal()
         return false
     }
 
-    /// `DisableRemoteConnections` activation. Every live cmux-created remote
+    /// `DisableRemoteConnections` activation. Every live cmdr-created remote
     /// connection ends: remote workspaces (SSH, Mosh, and Cloud attachments)
     /// disconnect and drop their configuration so no reconnect path can
     /// redial, remote tmux mirrors detach and close, and their SSH control
     /// masters exit. Remote tmux sessions stay alive on their hosts; only
-    /// cmux's connections to them end. The per-call gates
+    /// cmdr's connections to them end. The per-call gates
     /// (`Workspace.configureRemoteConnection`, `reconnectRemoteConnection`,
     /// the remote-tmux socket verbs) refuse anything new while the policy is
     /// forced, and read the resolver live once it lifts.
@@ -146,14 +146,14 @@ extension AppDelegate {
             _ = await previous?.value
             guard let self else { return }
             guard ManagedDevicePolicy().isEnforced(.disableCloud) else {
-                CmuxTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
+                CmdrTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
                 return
             }
-            await CmuxTuiSurfaceProviderRegistry.shared.accessDidEnd()
+            await CmdrTuiSurfaceProviderRegistry.shared.accessDidEnd()
             guard ManagedDevicePolicy().isEnforced(.disableCloud) else {
                 // The profile was removed mid-teardown: Cloud is allowed again,
                 // so restart discovery instead of ending live access.
-                CmuxTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
+                CmdrTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
                 return
             }
             self.endCloudVMAccess(reason: .managedPolicy)
@@ -164,7 +164,7 @@ extension AppDelegate {
     }
 
     /// Closes every live browser pane — main area and Docks, across all
-    /// windows — when `DisableEmbeddedBrowser` activates while cmux runs.
+    /// windows — when `DisableEmbeddedBrowser` activates while cmdr runs.
     func closeBrowserPanelsForManagedPolicy() {
         for manager in allTabManagersForManagedPolicyEnforcement() {
             for workspace in manager.tabs {

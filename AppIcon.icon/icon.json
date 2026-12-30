@@ -5,8 +5,8 @@
       "layers" : [
         {
           "glass" : false,
-          "image-name" : "cmux-icon-chevron 2.png",
-          "name" : "cmux-icon-chevron 2",
+          "image-name" : "cmdr-icon-chevron 2.png",
+          "name" : "cmdr-icon-chevron 2",
           "position" : {
             "scale" : 1,
             "translation-in-points" : [

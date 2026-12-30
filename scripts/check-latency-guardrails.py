@@ -34,15 +34,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PREDICTION_ENGINE = (
-    "Packages/Shared/CmuxTerminalPrediction/Sources/CmuxTerminalPrediction/"
+    "Packages/Shared/CmdrTerminalPrediction/Sources/CmdrTerminalPrediction/"
     "TerminalPredictionEngine.swift"
 )
 PREDICTION_CENTER = (
-    "Packages/macOS/CmuxTerminal/Sources/CmuxTerminal/Prediction/"
+    "Packages/macOS/CmdrTerminal/Sources/CmdrTerminal/Prediction/"
     "TerminalPredictionCenter.swift"
 )
 TERMINAL_CATALOG = (
-    "Packages/macOS/CmuxSettings/Sources/CmuxSettings/Keys/"
+    "Packages/macOS/CmdrSettings/Sources/CmdrSettings/Keys/"
     "TerminalCatalogSection.swift"
 )
 
@@ -122,7 +122,7 @@ GUARDS: tuple[Guard, ...] = (
         required=("lastTypingActivityAt = ProcessInfo.processInfo.systemUptime",),
     ),
     # 侧栏 Git 宿主这组守卫（terminalTypingIsActive / terminalTypingQuietDelay）已随
-    # 瘦身删除：CmuxSidebarGit（#212）与 Sources/TabManager+SidebarGitHosting.swift（#214）
+    # 瘦身删除：CmdrSidebarGit（#212）与 Sources/TabManager+SidebarGitHosting.swift（#214）
     # 都不在树里，侧栏 Git 元数据探测本身也没了，不再有可守卫的机制。
     Guard(
         title="Scrollback checkpoint exports format a bounded tail",
@@ -141,13 +141,13 @@ GUARDS: tuple[Guard, ...] = (
     ),
     Guard(
         title="zsh integration keeps the double-integration hook guards",
-        path="Resources/shell-integration/cmux-zsh-integration.zsh",
+        path="Resources/shell-integration/cmdr-zsh-integration.zsh",
         language="shell",
         required=(
-            "_cmux_zsh_job_table_saturated",
-            "_cmux_patch_ghostty_job_table_guard()",
+            "_cmdr_zsh_job_table_saturated",
+            "_cmdr_patch_ghostty_job_table_guard()",
             "zselect -t",
-            "CMUX_LOAD_GHOSTTY_ZSH_INTEGRATION",
+            "CMDR_LOAD_GHOSTTY_ZSH_INTEGRATION",
         ),
         note=(
             "Guards on Ghostty's precmd / preexec / ZLE hooks, a fork-free "

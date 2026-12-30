@@ -1,4 +1,4 @@
-import CmuxSidebar
+import CmdrSidebar
 import Darwin
 import Foundation
 

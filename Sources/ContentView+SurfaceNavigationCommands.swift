@@ -1,5 +1,5 @@
 import AppKit
-import CmuxCommandPalette
+import CmdrCommandPalette
 
 extension ContentView {
     static func commandPaletteSurfaceNavigationContributions()

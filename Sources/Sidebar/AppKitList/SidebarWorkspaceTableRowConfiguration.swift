@@ -1,4 +1,4 @@
-import CmuxNotifications
+import CmdrNotifications
 import SwiftUI
 
 struct SidebarWorkspaceTableContextMenuActions {

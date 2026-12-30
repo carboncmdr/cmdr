@@ -1,25 +1,25 @@
 import AppKit
-import CmuxFoundation
-import CmuxWorkspaces
+import CmdrFoundation
+import CmdrWorkspaces
 import SwiftUI
 
 struct ConfigSettingsView: View {
     static let windowID = "config-editor"
 
-    @State private var snapshot: ConfigSourceSnapshot = ConfigSource.cmux.snapshot(environment: .live())
-    @State private var cmuxDraft = ""
-    @State private var cmuxLastLoadedContents = ""
+    @State private var snapshot: ConfigSourceSnapshot = ConfigSource.cmdr.snapshot(environment: .live())
+    @State private var cmdrDraft = ""
+    @State private var cmdrLastLoadedContents = ""
     @State private var statusMessage = ""
     @State private var statusIsError = false
 
-    private var hasUnsavedCmuxChanges: Bool {
-        cmuxDraft != cmuxLastLoadedContents
+    private var hasUnsavedCmdrChanges: Bool {
+        cmdrDraft != cmdrLastLoadedContents
     }
 
     private var currentBannerText: String {
         String(
-            localized: "settings.config.banner.cmux",
-            defaultValue: "This is the cmux config file. Edit it here, then Save to reload cmux."
+            localized: "settings.config.banner.cmdr",
+            defaultValue: "This is the cmdr config file. Edit it here, then Save to reload cmdr."
         )
     }
 
@@ -30,7 +30,7 @@ struct ConfigSettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(snapshot.displayPaths, id: \.self) { path in
                     Text(verbatim: path)
-                        .cmuxFont(size: 12, weight: .regular, design: .monospaced)
+                        .cmdrFont(size: 12, weight: .regular, design: .monospaced)
                         .foregroundStyle(.secondary)
                         .copyOnlyTextSelection(for: path)
                 }
@@ -39,10 +39,10 @@ struct ConfigSettingsView: View {
 
             ConfigSettingsBanner(text: currentBannerText)
 
-            ConfigSettingsTextView(text: $cmuxDraft, isEditable: true)
+            ConfigSettingsTextView(text: $cmdrDraft, isEditable: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(editorBackground)
-                .accessibilityIdentifier("ConfigSettingsCmuxEditor")
+                .accessibilityIdentifier("ConfigSettingsCmdrEditor")
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
                         .stroke(Color(nsColor: .separatorColor).opacity(0.25), lineWidth: 1)
@@ -53,7 +53,7 @@ struct ConfigSettingsView: View {
             HStack(spacing: 8) {
                 if !statusMessage.isEmpty {
                     Text(statusMessage)
-                        .cmuxFont(.caption)
+                        .cmdrFont(.caption)
                         .foregroundColor(statusIsError ? .red : .secondary)
                 }
 
@@ -78,11 +78,11 @@ struct ConfigSettingsView: View {
                 .controlSize(.small)
 
                 Button(String(localized: "settings.config.action.save", defaultValue: "Save")) {
-                    saveCmuxConfig()
+                    saveCmdrConfig()
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .disabled(!hasUnsavedCmuxChanges)
+                .disabled(!hasUnsavedCmdrChanges)
             }
         }
         .padding(16)
@@ -94,10 +94,10 @@ struct ConfigSettingsView: View {
             }
         )
         .onAppear {
-            refreshSnapshots(preserveCmuxDraft: false)
+            refreshSnapshots(preserveCmdrDraft: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: .ghosttyConfigDidReload)) { _ in
-            refreshSnapshots(preserveCmuxDraft: true)
+            refreshSnapshots(preserveCmdrDraft: true)
         }
     }
 
@@ -115,31 +115,31 @@ struct ConfigSettingsView: View {
     }
 
     private func configureWindow(_ window: NSWindow) {
-        window.identifier = NSUserInterfaceItemIdentifier("cmux.configEditor")
+        window.identifier = NSUserInterfaceItemIdentifier("cmdr.configEditor")
         window.minSize = NSSize(width: 700, height: 500)
         window.tabbingMode = .disallowed
         window.animationBehavior = .utilityWindow
         // The Config editor is a top-level peer window, not a floating
         // inspector: clicking the main window must be able to raise it above
         // the editor (https://github.com/manaflow-ai/cmux/issues/5081).
-        window.adoptCmuxPeerWindowLevel()
+        window.adoptCmdrPeerWindowLevel()
         window.collectionBehavior.insert(.fullScreenAuxiliary)
     }
 
-    private func refreshSnapshots(preserveCmuxDraft: Bool) {
-        let wasDirty = hasUnsavedCmuxChanges
+    private func refreshSnapshots(preserveCmdrDraft: Bool) {
+        let wasDirty = hasUnsavedCmdrChanges
         let environment = ConfigSourceEnvironment.live()
-        let newSnapshot = ConfigSource.cmux.snapshot(environment: environment)
+        let newSnapshot = ConfigSource.cmdr.snapshot(environment: environment)
         snapshot = newSnapshot
 
-        if !preserveCmuxDraft || !wasDirty {
-            cmuxDraft = newSnapshot.contents
+        if !preserveCmdrDraft || !wasDirty {
+            cmdrDraft = newSnapshot.contents
         }
-        cmuxLastLoadedContents = newSnapshot.contents
+        cmdrLastLoadedContents = newSnapshot.contents
     }
 
     private func reloadFromDisk() {
-        refreshSnapshots(preserveCmuxDraft: false)
+        refreshSnapshots(preserveCmdrDraft: false)
         let completion: GhosttyApp.ConfigurationReloadCompletion = {
             statusMessage = String(
                 localized: "settings.config.status.reloaded",
@@ -167,20 +167,20 @@ struct ConfigSettingsView: View {
         }
     }
 
-    private func saveCmuxConfig() {
+    private func saveCmdrConfig() {
         let environment = ConfigSourceEnvironment.live()
 
         do {
-            try environment.writeCmuxConfigContents(cmuxDraft)
-            cmuxLastLoadedContents = cmuxDraft
-            refreshSnapshots(preserveCmuxDraft: true)
+            try environment.writeCmdrConfigContents(cmdrDraft)
+            cmdrLastLoadedContents = cmdrDraft
+            refreshSnapshots(preserveCmdrDraft: true)
             let completion:
                 GhosttyApp.ConfigurationReloadCompletion = {
                     statusMessage = String(
                         localized:
                             "settings.config.status.saved",
                         defaultValue:
-                            "Saved to cmux config and reloaded."
+                            "Saved to cmdr config and reloaded."
                     )
                     statusIsError = false
                 }
@@ -205,7 +205,7 @@ struct ConfigSettingsView: View {
             NSSound.beep()
             statusMessage = String(
                 localized: "settings.config.status.saveFailed",
-                defaultValue: "Couldn't save the cmux config."
+                defaultValue: "Couldn't save the cmdr config."
             )
             statusIsError = true
         }
@@ -222,12 +222,12 @@ struct ConfigSettingsView: View {
     }
 
     private func openCurrentSourceInEditor() {
-        guard let url = materializedCmuxConfigURL() else { return }
+        guard let url = materializedCmdrConfigURL() else { return }
         PreferredEditorService(defaults: .standard).open(url)
     }
 
     private func revealCurrentSourceInFinder() {
-        guard let url = materializedCmuxConfigURL() else { return }
+        guard let url = materializedCmdrConfigURL() else { return }
         if FileManager.default.fileExists(atPath: url.path) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } else {
@@ -235,15 +235,15 @@ struct ConfigSettingsView: View {
         }
     }
 
-    private func materializedCmuxConfigURL() -> URL? {
+    private func materializedCmdrConfigURL() -> URL? {
         let environment = ConfigSourceEnvironment.live()
         do {
-            return try environment.materializeCmuxConfigFileIfNeeded()
+            return try environment.materializeCmdrConfigFileIfNeeded()
         } catch {
             NSSound.beep()
             statusMessage = String(
                 localized: "settings.config.status.openFailed",
-                defaultValue: "Couldn't open the cmux config."
+                defaultValue: "Couldn't open the cmdr config."
             )
             statusIsError = true
             return nil
@@ -259,7 +259,7 @@ private struct ConfigSettingsBanner: View {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
             Text(text)
-                .cmuxFont(.footnote)
+                .cmdrFont(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

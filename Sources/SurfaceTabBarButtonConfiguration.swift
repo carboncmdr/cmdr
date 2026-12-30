@@ -1,10 +1,10 @@
-import CmuxSettings
+import CmdrSettings
 
 struct SurfaceTabBarButtonConfiguration {
-    let buttons: [CmuxSurfaceTabBarButton]
+    let buttons: [CmdrSurfaceTabBarButton]
     let sourcePath: String?
     let globalConfigPath: String
-    let settingPresets: [String: CmuxSettingValue]
+    let settingPresets: [String: CmdrSettingValue]
     let terminalCommandSourcePaths: [String: String]
-    let workspaceCommands: [String: CmuxResolvedCommand]
+    let workspaceCommands: [String: CmdrResolvedCommand]
 }

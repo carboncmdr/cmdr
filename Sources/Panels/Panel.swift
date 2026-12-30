@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 
 /// Type of panel content
 public enum PanelType: String, Codable, CaseIterable, Sendable {
@@ -132,11 +132,11 @@ public enum WorkspaceAttentionFlashReason: String, Equatable, Sendable {
 
 /// The built-in attention color used when no configured override is valid.
 enum WorkspaceAttentionFlashAccent: Equatable, Sendable {
-    case cmuxAccent
+    case cmdrAccent
 
-    func strokeColor(accent: CmuxAccentColor) -> NSColor {
+    func strokeColor(accent: CmdrAccentColor) -> NSColor {
         switch self {
-        case .cmuxAccent:
+        case .cmdrAccent:
             return accent.dynamicNSColor
         }
     }
@@ -174,13 +174,13 @@ struct WorkspaceAttentionFlashDecision: Equatable, Sendable {
 
 enum WorkspaceAttentionCoordinator {
     static let notificationRingStyle = WorkspaceAttentionFlashPresentation(
-        accent: .cmuxAccent,
+        accent: .cmdrAccent,
         glowOpacity: 0.35,
         glowRadius: 3
     )
 
     static let flashRingStyle = WorkspaceAttentionFlashPresentation(
-        accent: .cmuxAccent,
+        accent: .cmdrAccent,
         glowOpacity: 0.6,
         glowRadius: 6
     )
@@ -229,12 +229,12 @@ enum PanelOverlayRingMetrics {
 }
 
 #if DEBUG
-func cmuxFlashDebugID(_ id: UUID?) -> String {
+func cmdrFlashDebugID(_ id: UUID?) -> String {
     guard let id else { return "nil" }
     return String(id.uuidString.prefix(6))
 }
 
-func cmuxFlashDebugRect(_ rect: CGRect?) -> String {
+func cmdrFlashDebugRect(_ rect: CGRect?) -> String {
     guard let rect else { return "nil" }
     return String(
         format: "%.1f,%.1f %.1fx%.1f",
@@ -245,7 +245,7 @@ func cmuxFlashDebugRect(_ rect: CGRect?) -> String {
     )
 }
 
-func cmuxFlashDebugBool(_ value: Bool) -> Int {
+func cmdrFlashDebugBool(_ value: Bool) -> Int {
     value ? 1 : 0
 }
 #endif

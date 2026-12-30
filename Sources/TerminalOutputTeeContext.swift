@@ -1,4 +1,4 @@
-import CmuxTerminalCore
+import CmdrTerminalCore
 import Foundation
 import os
 
@@ -57,7 +57,7 @@ final class TerminalOutputTeeContext: @unchecked Sendable {
     init(
         workspaceID: UUID,
         surfaceID: UUID,
-        agentDefinitions: [CmuxTaskManagerCodingAgentDefinition],
+        agentDefinitions: [CmdrTaskManagerCodingAgentDefinition],
         scrollbackCheckpointFlags: TerminalScrollbackOutputFlags
     ) {
         self.workspaceID = workspaceID

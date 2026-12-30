@@ -1,5 +1,5 @@
 import AppKit
-import CmuxFoundation
+import CmdrFoundation
 
 /// The insertion line shared by local workspace rows and the Cloud outline.
 @MainActor
@@ -35,8 +35,8 @@ final class SidebarReorderIndicatorView: NSView {
         updateColor()
     }
 
-    /// The resolved cmux accent, set by the owner.
-    var accentColor = CmuxAccentColor() {
+    /// The resolved cmdr accent, set by the owner.
+    var accentColor = CmdrAccentColor() {
         didSet {
             guard accentColor != oldValue else { return }
             updateColor()
