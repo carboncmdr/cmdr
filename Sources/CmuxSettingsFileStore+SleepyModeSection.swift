@@ -47,28 +47,4 @@ extension CmuxSettingsFileStore {
         }
     }
 
-    func parseTmuxSection(
-        _ section: [String: Any],
-        sourcePath: String,
-        snapshot: inout ResolvedSettingsSnapshot
-    ) {
-        let catalog = TmuxCatalogSection()
-        if section.keys.contains("enabled") {
-            if let value = jsonBool(section["enabled"]) {
-                snapshot.managedUserDefaults[catalog.enabled.userDefaultsKey] = .bool(value)
-            } else {
-                logInvalid("tmux.enabled", sourcePath: sourcePath)
-            }
-        }
-        if let raw = jsonString(section["sessionPrefix"]) {
-            snapshot.managedUserDefaults[catalog.sessionPrefix.userDefaultsKey] = .string(raw)
-        } else if section.keys.contains("sessionPrefix") {
-            logInvalid("tmux.sessionPrefix", sourcePath: sourcePath)
-        }
-        if let raw = jsonString(section["sessionTemplate"]) {
-            snapshot.managedUserDefaults[catalog.sessionTemplate.userDefaultsKey] = .string(raw)
-        } else if section.keys.contains("sessionTemplate") {
-            logInvalid("tmux.sessionTemplate", sourcePath: sourcePath)
-        }
-    }
 }
