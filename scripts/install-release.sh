@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# 从 GitHub Release 下载并安装 Cmux（carboncmdr 自建版）。
+# 从 GitHub Release 下载并安装 Cmdr（carboncmdr 自建版）。
 #
 # 为什么需要这个脚本：本项目的构建是 ad-hoc 签名，既没有 Developer ID 也没有
 # 公证。用浏览器从 Release 页面下载 zip 时，macOS 会给文件打上
-# com.apple.quarantine 隔离属性；解压出来的 Cmux.app 双击时必然被 Gatekeeper
-# 拦下，弹「Apple could not verify "Cmux" ...」。本脚本用 curl 下载（curl 不写
+# com.apple.quarantine 隔离属性；解压出来的 Cmdr.app 双击时必然被 Gatekeeper
+# 拦下，弹「Apple could not verify "Cmdr" ...」。本脚本用 curl 下载（curl 不写
 # 隔离属性），安装后再补一次 xattr -dr，从源头上避开这个拦截。
 #
 # 用法见 --help。
 set -euo pipefail
 
-REPO="carboncmdr/cmux"
+REPO="carboncmdr/cmdr"
 BUNDLE_ID="com.xhqing.cmux"
 DEFAULT_DEST="/Applications"
 CACHE_DIR="${HOME}/Library/Caches/cmux/releases"
@@ -37,7 +37,7 @@ usage() {
   cat <<'EOF'
 用法：scripts/install-release.sh [选项]
 
-从 carboncmdr/cmux 的 GitHub Release 下载 Cmux.app 并安装。默认安装最新版本，
+从 carboncmdr/cmdr 的 GitHub Release 下载 Cmdr.app 并安装。默认安装最新版本，
 安装后自动去掉隔离属性并启动。
 
 选项：
@@ -45,7 +45,7 @@ usage() {
                     默认取最新 Release
   --dest <目录>     安装目录，默认 /Applications
   --yes             跳过「覆盖已安装版本」的交互确认（非交互环境必须加）
-  --no-launch       安装完成后不启动 Cmux
+  --no-launch       安装完成后不启动 Cmdr
   --skip-checksum   跳过 sha256 校验（仅限应急；发布资产缺失 .sha256 时用）
   -h, --help        显示本帮助
 
@@ -55,13 +55,13 @@ usage() {
 
   # 安装指定版本到临时目录，用于验证，不启动
   ./scripts/install-release.sh --tag v0.65.2.2-r15 \
-    --dest /tmp/Cmux-install-test --yes --no-launch
+    --dest /tmp/Cmdr-install-test --yes --no-launch
 
 说明：
   - 只支持 macOS + Apple Silicon（arm64）。
-  - 如果目标位置（例如 /Applications/Cmux.app）已经有 Cmux 在运行，脚本会
-    拒绝替换并提示先退出 Cmux——绝不强行替换正在运行的实例。
-  - 旧名称的安装 /Applications/LightCMUX.app 不会被自动删除；检测到时会提示你手动清理。
+  - 如果目标位置（例如 /Applications/Cmdr.app）已经有 Cmdr 在运行，脚本会
+    拒绝替换并提示先退出 Cmdr——绝不强行替换正在运行的实例。
+  - 旧名称的安装 /Applications/Cmux.app、/Applications/LightCMUX.app 不会被自动删除；检测到时会提示你手动清理。
   - 这份构建是 ad-hoc 签名、没有公证，spctl 评估为 rejected 属预期；脚本只
     校验 codesign 完整性，不把 spctl 的结论当失败条件。
   - 下载缓存放在 ~/Library/Caches/cmux/releases/，缓存里的 zip 校验通过后
@@ -262,7 +262,7 @@ VERSION="${TAG#v}"
 # CFBundleShortVersionString 只保留纯数字段（Apple 的要求），
 # 例如 0.65.2.2-r15 对应 0.65.2.2。
 BASE_VERSION="${VERSION%%-*}"
-ASSET="cmux-${VERSION}-macos-arm64.zip"
+ASSET="cmdr-${VERSION}-macos-arm64.zip"
 CHECKSUM_ASSET="${ASSET}.sha256"
 
 # 2. 规范化安装目录
@@ -272,20 +272,23 @@ case "$DEST" in
 esac
 DEST="${DEST%/}"
 [ -n "$DEST" ] || die "--dest 不能是根目录 /"
-TARGET="${DEST}/Cmux.app"
-OLD_APP="${DEST}/LightCMUX.app"
+TARGET="${DEST}/Cmdr.app"
+# 旧品牌留下的安装：Cmux.app（r46 / r47）与 LightCMUX.app（更早），都只提醒、不自动删。
+OLD_APPS=("${DEST}/Cmux.app" "${DEST}/LightCMUX.app")
 
-if [ -e "$OLD_APP" ]; then
-  warn "检测到旧名称的安装 ${OLD_APP}。本次会安装到 ${TARGET}，不会自动删除旧副本；
+for OLD_APP in "${OLD_APPS[@]}"; do
+  if [ -e "$OLD_APP" ]; then
+    warn "检测到旧名称的安装 ${OLD_APP}。本次会安装到 ${TARGET}，不会自动删除旧副本；
 如果旧版本还在运行请先自行退出；确认不再需要后可手动删除：rm -rf \"${OLD_APP}\""
-fi
+  fi
+done
 
 # 3. 已是同版本就直接结束（幂等）
 EXISTING_VERSION=""
 if [ -e "$TARGET" ]; then
   EXISTING_VERSION="$(installed_version_of "$TARGET")" || EXISTING_VERSION=""
   if [ -n "$EXISTING_VERSION" ] && [ "$EXISTING_VERSION" = "$VERSION" ]; then
-    ok "已安装的 Cmux 就是 ${VERSION}（${TARGET}），已是最新，无需重装。"
+    ok "已安装的 Cmdr 就是 ${VERSION}（${TARGET}），已是最新，无需重装。"
     exit 0
   fi
 fi
@@ -294,8 +297,8 @@ fi
 if [ -e "$TARGET" ]; then
   RUNNING_PIDS="$(pids_for_app "$TARGET")"
   if [ -n "$RUNNING_PIDS" ]; then
-    die "检测到 ${TARGET} 里的 Cmux 正在运行（PID：$(printf '%s' "$RUNNING_PIDS" | tr '\n' ' ')）。
-请先退出 Cmux（在应用里按 Cmd+Q）再安装。
+    die "检测到 ${TARGET} 里的 Cmdr 正在运行（PID：$(printf '%s' "$RUNNING_PIDS" | tr '\n' ' ')）。
+请先退出 Cmdr（在应用里按 Cmd+Q）再安装。
 本脚本不会强行替换运行中的实例——那会让正在使用的工作区直接崩溃。"
   fi
 fi
@@ -306,7 +309,7 @@ if [ -e "$TARGET" ]; then
   info "待安装版本：${VERSION}"
   if [ "$ASSUME_YES" -eq 0 ]; then
     if [ ! -t 0 ]; then
-      die "目标位置已有其他版本的 Cmux，且当前不是交互终端。确认覆盖请加 --yes。"
+      die "目标位置已有其他版本的 Cmdr，且当前不是交互终端。确认覆盖请加 --yes。"
     fi
     printf '确认覆盖安装到 %s？[y/N] ' "$TARGET" >&2
     read -r answer || answer=""
@@ -393,8 +396,8 @@ mkdir -p "$UNPACK_DIR"
 unzip -q "$ZIP_PATH" -d "$UNPACK_DIR" \
   || die "解压失败：${ZIP_PATH} 可能已损坏。删掉它后重试。"
 
-NEW_APP="${UNPACK_DIR}/Cmux.app"
-[ -d "$NEW_APP" ] || die "压缩包里没有找到 Cmux.app，资产结构可能不对：${ZIP_PATH}"
+NEW_APP="${UNPACK_DIR}/Cmdr.app"
+[ -d "$NEW_APP" ] || die "压缩包里没有找到 Cmdr.app，资产结构可能不对：${ZIP_PATH}"
 NEW_PLIST="${NEW_APP}/Contents/Info.plist"
 [ -f "$NEW_PLIST" ] || die "安装包结构不对：缺少 ${NEW_PLIST}"
 
@@ -415,12 +418,12 @@ if NEW_FULL_VERSION="$(read_plist CMUXVersion "$NEW_PLIST")"; then
     || die "完整版本号不匹配：期望 ${VERSION}，实际 ${NEW_FULL_VERSION}。"
 fi
 
-# 老构建（carboncmdr/cmux#46 修复之前）把构建机的 home 路径写进了 LSEnvironment，
+# 老构建（carboncmdr/cmdr#46 修复之前）把构建机的 home 路径写进了 LSEnvironment，
 # 装到本机后那些路径必然不存在，socket 只能落到 fallback 或直接失败。修复后的
 # 产物不再注入这类路径，所以这里只提醒、不阻断——重装旧版本本身是合理需求。
 if plutil -convert xml1 -o - "$NEW_PLIST" | grep -q --fixed-strings '/Users/'; then
   warn "这个安装包的 Info.plist 里固化了构建机的 home 路径（/Users/...），
-是 carboncmdr/cmux#46 修复之前的构建：那些路径在你的机器上不存在，控制 socket
+是 carboncmdr/cmdr#46 修复之前的构建：那些路径在你的机器上不存在，控制 socket
 可能起不来或只能落到 fallback 路径（CLI 可用 --socket 手动指定）。
 建议换成包含该修复的新版本。这里只提醒、不阻断安装。"
 fi
@@ -441,8 +444,8 @@ mkdir -p "$DEST"
 [ -w "$DEST" ] || die "没有写入权限：${DEST}
 请用管理员账号运行，或用 --dest 指定一个可写目录。"
 
-STAGING="${DEST}/.Cmux.app.new"
-BACKUP="${DEST}/.Cmux.app.old"
+STAGING="${DEST}/.Cmdr.app.new"
+BACKUP="${DEST}/.Cmdr.app.old"
 
 # 上次中断留下的暂存目录直接清掉；旧版本备份要么恢复、要么清掉。
 rm -rf "$STAGING"
@@ -502,17 +505,19 @@ fi
 
 ok "安装完成：${TARGET}"
 ok "已装版本：${INSTALLED_VERSION}"
-if [ -e "$OLD_APP" ]; then
-  warn "旧名称的安装 ${OLD_APP} 仍在原处（脚本不会自动删除），确认不再需要后可手动删除：rm -rf \"${OLD_APP}\""
-fi
+for OLD_APP in "${OLD_APPS[@]}"; do
+  if [ -e "$OLD_APP" ]; then
+    warn "旧名称的安装 ${OLD_APP} 仍在原处（脚本不会自动删除），确认不再需要后可手动删除：rm -rf \"${OLD_APP}\""
+  fi
+done
 
 if [ "$LAUNCH" -eq 1 ]; then
-  OTHER_PIDS="$(pgrep -f 'Cmux.app/Contents/MacOS/cmux' 2>/dev/null || true)"
+  OTHER_PIDS="$(pgrep -f 'Cmdr.app/Contents/MacOS/cmux' 2>/dev/null || true)"
   if [ -n "$OTHER_PIDS" ]; then
-    warn "还有别的 Cmux 实例在运行（PID：$(printf '%s' "$OTHER_PIDS" | tr '\n' ' ')）。
+    warn "还有别的 Cmdr 实例在运行（PID：$(printf '%s' "$OTHER_PIDS" | tr '\n' ' ')）。
 如果装到的不是默认位置，open 可能只是激活已在运行的那个实例。"
   fi
-  info "启动 Cmux"
+  info "启动 Cmdr"
   open "$TARGET" \
     || die "启动失败，请手动打开：${TARGET}"
 fi

@@ -1,6 +1,6 @@
 # 功能归属与 Plugin 迁移清单
 
-> Cmux 的方向：**极简内核 + Plugin 生态（Everything is Plugin / 一切皆插件）**。内核只留必须能力；**现有功能能下沉到 Plugin 层就下沉**，不留在内核，也不直接砍掉。
+> Cmdr 的方向：**极简内核 + Plugin 生态（Everything is Plugin / 一切皆插件）**。内核只留必须能力；**现有功能能下沉到 Plugin 层就下沉**，不留在内核，也不直接砍掉。
 > 术语统一用 **Plugin**（指本项目插件体系时不再用 extension）；底层用 Apple ExtensionKit 实现的那部分，包名 `CmuxExtensionKit` 等属内部标识，沿用不改。
 > 本文件是这份清单的单一权威（2026-12-27 起，原 `docs/extensions.md`）；状态列随迁移进展更新。
 

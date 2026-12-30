@@ -1,4 +1,4 @@
-# cmux · 项目硬约束
+# Cmdr · 项目硬约束
 
 身份与角色见本仓库根 `AGENTS.md`；团队通用规则见全局 `~/.pi/agent/AGENTS.md`，此处不重述。
 
@@ -6,11 +6,11 @@
 
 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的个人自建版：基线固定在上游 **release tag**（当前 `v0.65.2.2`），只在其上叠加少量自有补丁（清单见 `PATCHES.md`，同步上游见 `SYNC.md`）。已脱离 fork network，是独立仓库；只保留 macOS app 的构建闭包。
 
-## 项目方向：Cmux = 极简内核 + Plugin 生态（2026-12-27 用户定；命名 2026-12-29 定稿）
+## 项目方向：Cmdr = 极简内核 + Plugin 生态（2026-12-27 用户定；命名 2026-12-30 定稿）
 
 用户可以砍掉上游大部分功能，本项目只留**少数必需能力**。
 
-- **命名**：仓库名 / README 标题 / 发布 App 名用 **Cmux**（仓库 `carboncmdr/cmux`、安装路径 `/Applications/Cmux.app`、产物 `cmux-<version>-macos-<arch>.zip`）；别名 **LightCMUX**（Light = 轻量化方向，CMUX = 上游血统）。**内部标识一律不改**（代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
+- **命名**：项目名 `cmdr`、品牌名 **Cmdr**（仓库 `carboncmdr/cmdr`、README 标题、发布 App 名 `Cmdr.app`、安装路径 `/Applications/Cmdr.app`、产物 `cmdr-<version>-macos-<arch>.zip`）。**内部标识一律不改**（代码与目录里的 `cmux`、bundle id `com.xhqing.cmux`、CLI 命令名、配置路径 `~/.config/cmux/`）。
 - **内核边界（默认只允许这些进内核）**：基于 libghostty 的终端渲染、pane / split、tabs（= 工作区容器）、会话恢复、agent 集成接缝（hooks / 恢复 / 通知）、设置与命令行入口、**插件宿主与其 API**。
 - **Everything is Plugin（一切皆插件）**：凡能用 Plugin 表达的（侧栏、面板、命令、主题、自动化、状态采集等），一律进 Plugin 层；确实需要内核改动时，先在 Issue 里说明为什么插件层做不到，再动源码。
 - **现有功能能下沉就下沉**：大改时**优先把现有功能迁到 Plugin 层**（如现有 `CmuxExtensionKit` 侧栏插件、custom sidebar、Dock 面板、cmux.json actions / snippets），而不是留在内核或直接砍掉；清单与迁移路径见 `docs/plugins.md`。
@@ -19,15 +19,15 @@
 
 ## 🚨 绝对不要做的事（最重要）
 
-用户**日常就在用已安装的那份 app（`/Applications/LightCMUX.app`，新品牌安装名为 `/Applications/Cmux.app`）**，里面跑着多个 pi 会话。
+用户**日常就在用已安装的那份 app（`/Applications/Cmux.app`，新品牌安装名为 `/Applications/Cmdr.app`；更早的旧安装名为 `/Applications/LightCMUX.app`）**，里面跑着多个 pi 会话。
 
 - **绝不在它运行时 quit / kill / 重启 / 替换它**，也不要设置 `CMUX_ALLOW_REPLACING_RUNNING_CMUX`——只有用户本人可以决定。
 - 要验证新版，一律用隔离 bundle id（`com.xhqing.cmux`）**并行安装**，不碰正在运行的那个。
-- 替换 `/Applications/LightCMUX.app` 或 `/Applications/Cmux.app` 那一步**必须用户单独点头**，Worker 不得自行执行。
+- 替换 `/Applications/Cmux.app`、`/Applications/LightCMUX.app` 或 `/Applications/Cmdr.app` 那一步**必须用户单独点头**，Worker 不得自行执行。
 
 ## 构建
 
-- **CI 优先**：`.github/workflows/build.yml`，手动 `workflow_dispatch` 或推 `v*-r[0-9]*` tag 触发；`gh` 命令一律带 `-R carboncmdr/cmux`（本仓库有两个 remote，可能解析错）。重活不要在本机跑。
+- **CI 优先**：`.github/workflows/build.yml`，手动 `workflow_dispatch` 或推 `v*-r[0-9]*` tag 触发；`gh` 命令一律带 `-R carboncmdr/cmdr`（本仓库有两个 remote，可能解析错）。重活不要在本机跑。
 - **本机构建只是退路**（约 20 GB 磁盘 + 两小时下载），CI 走不通时才用。
 - **Zig 必须 0.16.0**：不能用 `brew install zig` 的 latest（现在是 0.17.x，`scripts/setup.sh` 会直接报不兼容）；需要时从 ziglang.org 下载固定版本。
 - **架构只编 arm64**：`universal` 是整个 app 编两遍，实测一轮 3.5 小时还没完。
@@ -81,7 +81,7 @@
 - **分支与提交**：`gh api repos/manaflow-ai/cmux/branches --paginate | jq -r '.[].name'`，或 `git -C <仓库> log upstream/main --oneline --grep="<关键词>"`。
 - **有现成实现**：优先参考或移植，并在 PR 与 `PATCHES.md` 里写明来源（上游 issue / PR 号，我们改了什么、为什么不直接用）。不另起一套。
 - **没有现成方案**：照常设计，但把「已查上游（列出查过的关键词与结论：无）」写进 Issue / PR，便于以后复盘，也避免下一个人重复搜。
-- **`gh` 一定要带 `-R`**：本仓库配了 `origin`（carboncmdr/cmux）与 `upstream`（manaflow-ai/cmux）两个 remote，`gh` 不带 `-R` 时会解析到上游——查上游用 `-R manaflow-ai/cmux`，查本仓库用 `-R carboncmdr/cmux`。
+- **`gh` 一定要带 `-R`**：本仓库配了 `origin`（carboncmdr/cmdr）与 `upstream`（manaflow-ai/cmux）两个 remote，`gh` 不带 `-R` 时会解析到上游——查上游用 `-R manaflow-ai/cmux`，查本仓库用 `-R carboncmdr/cmdr`。
 
 ## 详细说明
 

@@ -2,7 +2,7 @@
 """Rewrite the channel-level <title> of a Sparkle appcast to the product name.
 
 `generate_appcast` fills the channel `<title>` with the app's bundle name. The
-installed app is displayed as Cmux, so the feed title should read Cmux
+installed app is displayed as Cmdr, so the feed title should read Cmdr
 (keeping any suffix such as " Changelog" that the generator appended).
 
 The item `<title>` carries the update version and is handled separately by
