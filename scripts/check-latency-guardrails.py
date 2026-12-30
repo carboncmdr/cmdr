@@ -109,14 +109,7 @@ GUARDS: tuple[Guard, ...] = (
         ),
         note="Upstream issue #4705 called out a String(format:) loop in this path.",
     ),
-    Guard(
-        title="Terminal title churn is coalesced before sidebar refresh",
-        path="Sources/DockSplitStore.swift",
-        required=(
-            "func enqueueTerminalTitleUpdate(",
-            "terminalTitleUpdateCoalescer.signal(",
-        ),
-    ),
+    # 该 guard 原指向 Sources/DockSplitStore.swift，2026-12-30 大瘦身删掉 Dock 面板编排后随之移除。
     Guard(
         title="Title coalescing delay is configurable and bounded",
         path="Sources/PanelTitleUpdateCoalescingSettings.swift",
