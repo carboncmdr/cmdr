@@ -3643,9 +3643,6 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/scripts/build-wireguard-go.sh",
-				"$(SRCROOT)/vendor/WireGuardKit/Sources/WireGuardKitGo/api-apple.go",
-				"$(SRCROOT)/vendor/WireGuardKit/Sources/WireGuardKitGo/go.mod",
-				"$(SRCROOT)/vendor/WireGuardKit/Sources/WireGuardKitGo/go.sum",
 			);
 			name = "Build wireguard-go";
 			outputFileListPaths = (
