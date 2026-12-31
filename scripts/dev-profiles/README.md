@@ -65,7 +65,7 @@ becomes available automatically. Format:
   values are cmdr refs/ids, never secrets.
 
 Only use `cmdr` verbs that actually exist (see
-`skills/cmdr-workspace/references/commands.md` and the `cmdr-groups` skill).
+the installed `cmdr --help` output and the cmdr-plugins repository docs).
 Prefer the canonical noun forms (`cmdr workspace create`,
 `cmdr workspace group create`) which honor `--json`. Use `--focus false` on
 creation steps so replay does not yank the dev window around.

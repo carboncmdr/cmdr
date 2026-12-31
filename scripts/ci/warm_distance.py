@@ -85,7 +85,7 @@ LOG_NAME = "admissions.jsonl"
 # The copy glaeda-cmdr-runner-hook reads (its WARM_MODEL): beside root 1's stamp.
 HOOK_MODEL_NAME = "warm-distance-model.json"
 LOG_MAX_BYTES = 8 * 1024 * 1024
-PACKAGE_SOURCES = ("Packages/", "vendor/", "Examples/")
+PACKAGE_SOURCES = ("Packages/", "vendor/")
 NOT_APP_SOURCES = ("cmdrTests/", "cmdrUITests/")
 NEAR_APP_SWIFT_FILES = 5
 # The `cmdr` target compiles about 2,700 Swift files; an incremental build a few hundred.

@@ -19,9 +19,7 @@ from pathlib import Path
 PATH_DEPENDENCY = re.compile(r'\.package\(\s*(?:name:\s*"[^"]*",\s*)?path:\s*"([^"]+)"')
 
 # Inputs outside a package's own directory and its path dependencies.
-EXTRA_INPUTS = {
-    "CmdrCommandPalette": ("Native/CommandPaletteNucleoFFI/",),
-}
+EXTRA_INPUTS: dict[str, tuple[str, ...]] = {}
 
 # The job itself: its workflow, the scripts its test steps call, and the pinned
 # toolchain and GhosttyKit revision. A change to any of these selects everything.
@@ -76,7 +74,6 @@ UNRELATED_PREFIXES = (
     "tests/",
     "daemon/",
     "cmdr-tui/",
-    "Examples/",
     ".github/",
     "scripts/",
     "workers/",

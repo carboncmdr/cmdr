@@ -49,33 +49,6 @@ echo "==> Checking Zig version..."
 source "$SCRIPT_DIR/ghostty-zig-version.sh"
 ghostty_require_compatible_zig "$PROJECT_DIR"
 
-echo "==> Checking for Rust..."
-# Xcode uses a non-login shell, so verify the same PATH used by the sidecar
-# build phase rather than relying on the caller's interactive shell setup.
-export PATH="${CARGO_HOME:-${HOME}/.cargo}/bin:/opt/homebrew/bin:/usr/local/bin:${PATH}"
-if ! command -v rustup &> /dev/null; then
-    echo "Error: Rust is not installed."
-    echo "Install via: https://rustup.rs"
-    exit 1
-fi
-DIFF_RUST_TOOLCHAIN="$(awk -F '"' '/^[[:space:]]*channel[[:space:]]*=/{print $2; exit}' Native/DiffSidecar/rust-toolchain.toml)"
-rustup toolchain install "$DIFF_RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
-rustup target add --toolchain "$DIFF_RUST_TOOLCHAIN" aarch64-apple-darwin x86_64-apple-darwin
-rustup run "$DIFF_RUST_TOOLCHAIN" cargo --version
-rustup run "$DIFF_RUST_TOOLCHAIN" rustc --version
-
-# Every app build also runs scripts/build-cmdr-cua.sh, which compiles the
-# bundled cmdr-cua engine with Cargo (default toolchain). Verify a working
-# cargo is on PATH so the first tagged reload does not fail mid-build.
-echo "==> Checking for cargo (bundled cmdr-cua)..."
-if ! command -v cargo &> /dev/null || ! cargo --version &> /dev/null; then
-    echo "Error: a working Rust toolchain (cargo) is required to build the bundled cmdr-cua."
-    echo "Install via rustup: https://rustup.rs"
-    echo "(Homebrew's rustup is keg-only and ships no rustup-init: add"
-    echo " \"\$(brew --prefix rustup)/bin\" to PATH, then run \`rustup default stable\`.)"
-    exit 1
-fi
-
 # The Cloud tunnel system extension embeds wireguard-go, built by
 # scripts/build-wireguard-go.sh. Release builds require Go; a Debug build
 # without it gets a stub engine (the extension cannot load in a Debug build

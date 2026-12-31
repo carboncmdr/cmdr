@@ -116,7 +116,7 @@ def affected_checks(repo, base):
                 matched = True
         prose = (path in ("README.md", "CONTRIBUTING.md", "CLAUDE.md", "AGENTS.md", "STYLE.md",
                           "CODE_OF_CONDUCT.md", "SECURITY.md")
-                 or (path.endswith(".md") and path.startswith(("docs/", "skills/"))))
+                 or (path.endswith(".md") and path.startswith(("docs/",))))
         if not matched and not prose:
             unknown.append(path)
     if unknown:
@@ -299,7 +299,6 @@ def changed_files(repo, base, include_deleted=False):
         os.fsdecode(p) for p in (changed + untracked).split(b"\0")
         if p and (include_deleted or p.endswith(b".swift"))
         and b"/Resources/CustomSidebarTemplates/" not in p
-        and b"Examples/CustomSidebars/" not in p
     })
     return names, {"base_ref": base, "base_sha": base_sha, "merge_base_sha": merge_base,
                    "excluded_untracked_prefixes": [".glaeda/apple-build/"],
