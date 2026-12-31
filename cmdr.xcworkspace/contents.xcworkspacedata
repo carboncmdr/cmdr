@@ -61,9 +61,6 @@
          location = "group:CmdrSidebarProviderKit">
       </FileRef>
       <FileRef
-         location = "group:CmdrSurfaceCatalogModel">
-      </FileRef>
-      <FileRef
          location = "group:CmdrTerminal">
       </FileRef>
       <FileRef
