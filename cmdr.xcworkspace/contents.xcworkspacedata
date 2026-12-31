@@ -49,9 +49,6 @@
          location = "group:CmdrPanes">
       </FileRef>
       <FileRef
-         location = "group:CMDRProjectModel">
-      </FileRef>
-      <FileRef
          location = "group:CmdrSettings">
       </FileRef>
       <FileRef
