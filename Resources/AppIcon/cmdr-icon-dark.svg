@@ -23,6 +23,5 @@
   <rect x="92" y="92" width="840" height="840" rx="192" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="4"/>
   <path d="M318 356 L486 512 L318 668" fill="none" stroke="url(#prompt)" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="574" y="622" width="176" height="92" rx="46" fill="url(#cursor)"/>
-  <rect x="696" y="268" width="92" height="92" rx="28" fill="url(#prompt)" fill-opacity="0.92"/>
-  <rect x="654" y="308" width="46" height="46" rx="14" fill="url(#cursor)" fill-opacity="0.95"/>
+  <path d="M 679 255 H 712 A 21 21 0 1 1 738 255 H 771 Q 785 255 785 269 V 299 H 765 Q 761 299 761 303 V 327 Q 761 331 765 331 H 785 V 361 Q 785 375 771 375 H 744 V 399 Q 744 405 738 405 H 712 Q 706 405 706 399 V 375 H 679 Q 665 375 665 361 V 331 H 683 Q 687 331 687 327 V 303 Q 687 299 683 299 H 665 V 269 Q 665 255 679 255 Z" fill="url(#puzzle)" stroke="#59636F" stroke-width="4" stroke-opacity="0.85"/>
 </svg>
