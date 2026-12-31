@@ -53,7 +53,7 @@
 - `CmdrSidebarProviderSnapshot`：选中工作区、工作区列表、窗口 id、单调序号；
 - `CmdrContextualSidebarProvider`：需要 `render(snapshot:context:)` 的场景（时间等渲染上下文）。
 
-默认工作区侧栏（`cmdr.sidebar.default`）与 `Examples/CmdrExtensionSidebarExamples` 的示例 provider 都走这套协议。选择状态在 `Sources/CmdrExtensionSidebarSelection.swift`。
+默认工作区侧栏（`cmdr.sidebar.default`）走这套协议；示例 provider 已移到独立插件仓库 `carboncmdr/cmdr-plugins`。选择状态在 `Sources/CmdrExtensionSidebarSelection.swift`。
 
 ### 3. Custom Sidebar（用户 / agent 编写的侧栏）
 
@@ -97,8 +97,7 @@ Plugin 需要的宿主能力分两层记录，避免把「设计目标」误当�
 
 ## 六、开发与示例
 
-- ExtensionKit 示例：`Examples/CmdrExtensionSidebarExamples`（`Package.swift` + 扩展 target）；
-- 进程内 provider 示例：`Examples/StubAgentSidebarExtension`、`Examples/CustomSidebars/*.swift`；
+- 示例工程与第一方插件：独立仓库 [`carboncmdr/cmdr-plugins`](https://github.com/carboncmdr/cmdr-plugins)（本仓库不再放 `Examples/`）；
 - 构建期扩展点隔离：`scripts/write-sidebar-extension-point.sh`；
 - 相关单测：`Packages/macOS/CmdrExtensionKit/Tests`、`Packages/macOS/CmdrSidebar/Tests/CmdrSidebarTests/ToolSidebarPanelRegistryTests.swift`。
 

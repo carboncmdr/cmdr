@@ -821,20 +821,8 @@ def is_guard_only_test(path: str, references: Optional[tuple[frozenset[str], fro
     return not any(path.startswith(reference) for reference in macos)
 
 
-SHARED_WEB_WORKFLOW_EXACT = frozenset({
-    "scripts/benchmark-diff-viewer.sh",
-    "scripts/build-diff-sidecar.sh",
-    "scripts/generate-diff-sidecar-types.sh",
-    "scripts/install-rust-ci.sh",
-    "scripts/run-diff-sidecar-cargo.sh",
-    "Sources/Panels/CmdrDiffViewerURLSchemeHandler.swift",
-    "Sources/Panels/DiffSidecarBridge.swift",
-})
-
-SHARED_WEB_WORKFLOW_PREFIXES = (
-    "Native/DiffSidecar/",
-    "Packages/macOS/CmdrBrowser/Sources/CmdrBrowser/DiffViewer/",
-)
+SHARED_WEB_WORKFLOW_EXACT = frozenset()
+SHARED_WEB_WORKFLOW_PREFIXES: tuple[str, ...] = ()
 
 
 # Everything the CLI lane (compile admission's CLI product and its early CLI
@@ -853,9 +841,6 @@ CLI_LANE_EXACT_INPUTS = frozenset({
     # select-ci-xcode.sh reads the pool pins and the .xcode-version floor.
     "scripts/ci/xcode-pins.txt",
     ".xcode-version",
-    "scripts/install-rust-ci.sh",
-    # install-rust-ci.sh installs the toolchain this file names.
-    "Native/DiffSidecar/rust-toolchain.toml",
     # .github/actions/cache-restore runs these two.
     "scripts/ci/r2-cache.sh",
     "scripts/ci/cache_restore_receipt.py",
@@ -1691,8 +1676,7 @@ def is_macos_neutral(
         return True
     # Backend/deploy inputs are covered by required web CI and never enter the
     # desktop Xcode product. Keep the root config carveout narrow because
-    # config/IrohRelayPolicyProduction.xcconfig is a real macOS build input.
-    if path.startswith(("workers/", "config/iroh/")) or path in {
+    if path.startswith("workers/") or path in {
         ".vercelignore",
         "vercel.json",
     }:
