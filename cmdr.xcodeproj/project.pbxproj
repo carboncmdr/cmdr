@@ -350,7 +350,6 @@
 				CD0CFE5600000000CD0CFE56 /* CmdrSettingsUI in Frameworks */,
 				E3B7A30000000000000000B3 /* CmdrSidebar in Frameworks */,
 				C0DE4A000000000000000001 /* CmdrSidebarProviderKit in Frameworks */,
-				5CA7A1060000000000000005 /* CmdrSurfaceCatalogModel in Frameworks */,
 				C750200000000000000000A3 /* CmdrTerminalCore in Frameworks */,
 				A1329A000000000000000102 /* CmdrTerminalSizing in Frameworks */,
 				CFF12E0000000000000000A3 /* CmdrTestSupport in Frameworks */,
@@ -376,7 +375,6 @@
 				CC0DE00000000000000000A5 /* CmdrCore in Frameworks */,
 				CF00F00000000000000000A4 /* CmdrFoundation in Frameworks */,
 				CD0CFE5700000000CD0CFE57 /* CmdrSettings in Frameworks */,
-				5CA7A1060000000000000006 /* CmdrSurfaceCatalogModel in Frameworks */,
 				C85390090000000000000001 /* CmdrTerminalCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -398,7 +396,6 @@
 				CC0DE00000000000000000A4 /* CmdrCore in Frameworks */,
 				5E2701040000000000000004 /* CmdrFoundation in Frameworks */,
 				C0DE4A000000000000000005 /* CmdrSidebarProviderKit in Frameworks */,
-				5CA7A1060000000000000004 /* CmdrSurfaceCatalogModel in Frameworks */,
 				A1329A000000000000000103 /* CmdrTerminalSizing in Frameworks */,
 				730600040000000000000001 /* CmdrWindowing in Frameworks */,
 			);
@@ -1917,7 +1914,6 @@
 			);
 			name = cmdr;
 			packageProductDependencies = (
-				5CA7A1060000000000000002 /* CmdrSurfaceCatalogModel */,
 				A1329A000000000000000101 /* CmdrTerminalSizing */,
 				A5001261 /* Bonsplit */,
 
@@ -1950,7 +1946,6 @@
 			);
 			name = "cmdr-cli";
 			packageProductDependencies = (
-				5CA7A1060000000000000002 /* CmdrSurfaceCatalogModel */,
 				C750100000000000000000A2 /* CmdrControlSocket */,
 				C750200000000000000000A2 /* CmdrTerminalCore */,
 				CC0DE00000000000000000A2 /* CmdrCore */,
@@ -2011,7 +2006,6 @@
 			);
 			name = cmdrTests;
 			packageProductDependencies = (
-				5CA7A1060000000000000003 /* CmdrSurfaceCatalogModel */,
 				A1329A000000000000000101 /* CmdrTerminalSizing */,
 
 				C750100000000000000000A2 /* CmdrControlSocket */,
@@ -2085,7 +2079,6 @@
 			);
 			mainGroup = A5001040;
 			packageReferences = (
-				5CA7A1060000000000000001 /* XCLocalSwiftPackageReference "CmdrSurfaceCatalogModel" */,
 				A1329A000000000000000100 /* XCLocalSwiftPackageReference "CmdrTerminalSizing" */,
 				A5001260 /* XCLocalSwiftPackageReference "bonsplit" */,
 				C0DE45000000000000000003 /* XCLocalSwiftPackageReference "CmdrExtensionKit" */,
@@ -4225,10 +4218,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		5CA7A1060000000000000001 /* XCLocalSwiftPackageReference "CmdrSurfaceCatalogModel" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/macOS/CmdrSurfaceCatalogModel;
-		};
 		A5001260 /* XCLocalSwiftPackageReference "bonsplit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = vendor/bonsplit;
@@ -4300,16 +4289,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		5CA7A1060000000000000002 /* CmdrSurfaceCatalogModel */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5CA7A1060000000000000001 /* XCLocalSwiftPackageReference "CmdrSurfaceCatalogModel" */;
-			productName = CmdrSurfaceCatalogModel;
-		};
-		5CA7A1060000000000000003 /* CmdrSurfaceCatalogModel */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5CA7A1060000000000000001 /* XCLocalSwiftPackageReference "CmdrSurfaceCatalogModel" */;
-			productName = CmdrSurfaceCatalogModel;
-		};
 		C0DE45000000000000000002 /* CmdrExtensionKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C0DE45000000000000000003 /* XCLocalSwiftPackageReference "CmdrExtensionKit" */;
