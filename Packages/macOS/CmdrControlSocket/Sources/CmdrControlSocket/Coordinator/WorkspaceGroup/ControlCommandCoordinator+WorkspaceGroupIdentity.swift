@@ -1,5 +1,60 @@
-internal import CmdrCore
 internal import Foundation
+
+/// Normalizes and validates the caller-owned identity accepted by workspace-group creation.
+///
+/// Both `external_id` and `idempotency_key` are accepted spellings of the same
+/// window-scoped identity. This is a local copy of CmdrCore's
+/// `WorkspaceGroupIdentityResolution`, kept inside the package so
+/// CmdrControlSocket no longer depends on CmdrCore.
+struct WorkspaceGroupIdentityResolution: Equatable, Sendable {
+    enum Field: String, Equatable, Sendable {
+        case externalID = "external_id"
+        case idempotencyKey = "idempotency_key"
+    }
+
+    enum Input: Equatable, Sendable {
+        case absent
+        case string(String)
+        case invalid
+    }
+
+    enum ValidationError: Error, Equatable, Sendable {
+        case nonString(field: Field)
+        case empty(field: Field)
+        case mismatchedAliases
+    }
+
+    let value: String?
+
+    init(
+        externalID: Input = .absent,
+        idempotencyKey: Input = .absent
+    ) throws {
+        let normalizedExternalID = try Self.normalize(externalID, field: .externalID)
+        let normalizedIdempotencyKey = try Self.normalize(idempotencyKey, field: .idempotencyKey)
+        if let normalizedExternalID,
+           let normalizedIdempotencyKey,
+           normalizedExternalID != normalizedIdempotencyKey {
+            throw ValidationError.mismatchedAliases
+        }
+        value = normalizedExternalID ?? normalizedIdempotencyKey
+    }
+
+    private static func normalize(_ input: Input, field: Field) throws -> String? {
+        switch input {
+        case .absent:
+            return nil
+        case .invalid:
+            throw ValidationError.nonString(field: field)
+        case .string(let raw):
+            let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !normalized.isEmpty else {
+                throw ValidationError.empty(field: field)
+            }
+            return normalized
+        }
+    }
+}
 
 extension ControlCommandCoordinator {
     /// Parses the two accepted spellings for a caller-owned group identity.
