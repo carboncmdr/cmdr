@@ -1,14 +1,12 @@
 import CmdrSettings
 import SwiftUI
 
-/// The app-side bundle of catalog + stores + error log + account
-/// flow delegate, injected into the SwiftUI environment so views can
-/// resolve settings dependencies without threading each piece through
-/// every `init`.
+/// The app-side bundle of catalog + stores + error log, injected into
+/// the SwiftUI environment so views can resolve settings dependencies
+/// without threading each piece through every `init`.
 ///
 /// `SettingsRuntime` is an immutable reference handle: the stores are
-/// actors, the error log is a `@MainActor` class, the account flow is a
-/// `@MainActor` protocol existential — the bundle itself is
+/// actors, the error log is a `@MainActor` class — the bundle itself is
 /// `Sendable`. Construct one at app startup and pass it via
 /// ``View/settingsRuntime(_:)``.
 ///
@@ -33,8 +31,6 @@ public final class SettingsRuntime: @unchecked Sendable {
     public let secretStore: SecretFileStore
     /// Rolling settings error log displayed as alerts.
     public let errorLog: SettingsErrorLog
-    /// Optional host-owned account flow actions.
-    public let accountFlow: AccountFlow?
     /// Host callbacks for actions the package cannot perform itself.
     public let hostActions: SettingsHostActions
     /// Host-scoped factory-default resolver for dynamic shortcut actions.
@@ -51,7 +47,6 @@ public final class SettingsRuntime: @unchecked Sendable {
     ///   - jsonStore: cmdr.json-backed settings store.
     ///   - secretStore: Secret-file-backed settings store.
     ///   - errorLog: Rolling settings error log displayed as alerts.
-    ///   - accountFlow: Optional host-owned account flow actions.
     ///   - hostActions: Host callbacks for actions the package cannot perform itself.
     ///   - shortcutDefaultResolver: Value-typed defaults supplied by the host;
     ///     defaults to the package table for previews and package-only hosts.
@@ -64,7 +59,6 @@ public final class SettingsRuntime: @unchecked Sendable {
         jsonStore: JSONConfigStore,
         secretStore: SecretFileStore,
         errorLog: SettingsErrorLog,
-        accountFlow: AccountFlow? = nil,
         hostActions: SettingsHostActions = NoopSettingsHostActions(),
         shortcutDefaultResolver: ShortcutDefaultResolver = .builtIn,
         searchIndex: SettingsSearchIndex? = nil
@@ -75,7 +69,6 @@ public final class SettingsRuntime: @unchecked Sendable {
         self.jsonStore = jsonStore
         self.secretStore = secretStore
         self.errorLog = errorLog
-        self.accountFlow = accountFlow
         self.hostActions = hostActions
         self.shortcutDefaultResolver = shortcutDefaultResolver
         self.keymapProposals = ShortcutKeymapProposalInbox()
