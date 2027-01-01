@@ -6,7 +6,7 @@
 /// translations. Resolving `String(localized:)` inside the package would bind to
 /// the package bundle, which lacks these keys, silently dropping the non-English
 /// variants — so the app passes the already-resolved strings across the seam
-/// instead. (Reference pattern: ``ControlNotificationStrings``.)
+/// instead.
 public struct ControlWorkspaceGroupStrings: Sendable, Equatable {
     /// `workspaceGroup.error.allChildrenAreAnchors` — "All requested children
     /// are ineligible because they are already group anchors; ungroup them

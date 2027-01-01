@@ -16,22 +16,14 @@ public protocol ControlCommandContext:
     AnyObject,
     ControlWindowContext,
     ControlAppFocusContext,
-    ControlFeedContext,
-    ControlNotificationContext,
     ControlLayoutContext,
     ControlWorkspaceGroupContext,
-    ControlWorkspaceTodoContext,
     ControlPaneContext,
-    ControlCanvasContext,
-    ControlSimulatorContext,
-    ControlMobileHostContext,
     ControlWorkspaceContext,
     ControlSurfaceContext,
     ControlSystemContext,
-    ControlProjectContext,
     ControlDebugContext,
-    ControlSidebarContext,
-    ControlBrowserPanelContext
+    ControlSidebarContext
 {
     /// Revalidates relay provenance and live ownership immediately before an
     /// in-process command acts. Local requests without relay provenance pass.

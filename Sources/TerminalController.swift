@@ -1377,12 +1377,6 @@ class TerminalController {
                     await self.v2SurfaceReadSelection(params: parsedRequest.params)
                 }
             }
-            if let feedResult = controlCommandCoordinator.handleSocketWorkerFeed(
-                parsedRequest,
-                context: self
-            ) {
-                return Self.v2Encoder.response(id: parsedRequest.id, feedResult)
-            }
             // Coordinator-owned worker-lane bodies (the tranche-D resolution
             // reads): nonisolated coordinator code runs on this worker thread
             // — pure parse plus JSON payload build — with ONE
@@ -2911,11 +2905,9 @@ class TerminalController {
         let policyParams = cmd == "right_sidebar" ? ["args": args] : [:]
         return withSocketCommandPolicy(commandKey: cmd, isV2: false, params: policyParams) {
             // V1 domains migrated into CmdrControlSocket's ControlCommandCoordinator
-            // (the sidebar metadata/pane/surface commands and the browser panel
-            // commands) answer here; everything else falls through to the legacy
-            // switch below.
+            // (the sidebar metadata/pane/surface commands) answer here;
+            // everything else falls through to the legacy switch below.
             if let coordinatorV1 = controlCommandCoordinator.handleSidebarV1(command: cmd, args: args)
-                ?? controlCommandCoordinator.handleBrowserPanelV1(command: cmd, args: args)
                 ?? controlCommandCoordinator.handleDebugV1(command: cmd, args: args) {
                 return coordinatorV1
             }
@@ -3303,7 +3295,6 @@ class TerminalController {
         // session.export, settings.open, and feedback.open handled by
         // ControlCommandCoordinator.
 
-        // Feed (workstream): feed.jump/feed.list handled by ControlCommandCoordinator.
         case "sidebar.custom.open":
             return v2Result(id: id, self.v2CustomSidebarOpen(params: params))
 

@@ -15,7 +15,6 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(path: "../CmdrCore"),
         .package(path: "../CmdrFoundation"),
         .package(path: "../CmdrSettings"),
     ],
@@ -27,7 +26,6 @@ let package = Package(
         .target(
             name: "CmdrControlSocket",
             dependencies: [
-                .product(name: "CmdrCore", package: "CmdrCore"),
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
                 .product(name: "CmdrSettings", package: "CmdrSettings"),
                 "CmdrControlSocketAtomicsC",
