@@ -2,7 +2,6 @@ public import AppKit
 public import CoreGraphics
 public import CmdrTerminalCore
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 // MARK: - Committed pane geometry

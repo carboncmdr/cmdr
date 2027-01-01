@@ -1,6 +1,5 @@
 public import Foundation
 internal import CmdrFoundation
-internal import CMDRAgentLaunch
 internal import Darwin
 internal import OSLog
 
@@ -147,8 +146,7 @@ extension TerminalSurface {
         protectedKeys: Set<String>,
         additionalEnvironment: [String: String],
         initialEnvironmentOverrides: [String: String],
-        ambientEnvironment: [String: String] = ProcessInfo.processInfo.environment,
-        applyHermesCodexDefaults: Bool = false
+        ambientEnvironment: [String: String] = ProcessInfo.processInfo.environment
     ) -> [String: String] {
         var merged = base
         for key in inheritedClaudeAuthSelectionEnvironmentKeys where merged[key] != nil || ambientEnvironment[key] != nil {
@@ -162,12 +160,6 @@ extension TerminalSurface {
         }
         if let claudeConfigDir = merged["CLAUDE_CONFIG_DIR"], !claudeConfigDir.isEmpty {
             merged["CLAUDE_CONFIG_DIR"] = ClaudeConfigDirectoryPath.preferredPath(claudeConfigDir)
-        }
-        if applyHermesCodexDefaults {
-            merged = HermesAgentCodexEnvironment.applyingDefaultCodexBaseURL(
-                to: merged,
-                ambientEnvironment: ambientEnvironment
-            )
         }
         applyManagedLocaleSanitization(to: &merged, ambientEnvironment: ambientEnvironment)
         return merged

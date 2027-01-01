@@ -3,7 +3,6 @@ public import GhosttyKit
 public import CmdrTerminalCore
 internal import Dispatch
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 /// Coordinates native `ghostty_surface_free` calls off the close/deinit paths.
