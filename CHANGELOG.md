@@ -2,7 +2,20 @@
 
 All notable changes to cmdr are documented here.
 
-## [未发布]
+## [0.65.2.2-r50] - 2026-01-01
+
+### 瘦身收尾（E 批：清掉已删功能残留，恢复被误删的工程引用）
+
+- **为什么改**：B~E5 之后仍留下大量已删功能的模型 / 设置界面 / 侧栏 / 控制 socket 协议与悬空工程引用，本版一次性清完，并把被上一批误删的 Xcode 工程文件引用补回。
+- **改了什么**：
+  - 删除 `Resources/bin` 剩余 4 个脚本（`cmdr-sudo`、`open`、`start-cmdr-profiling`、`submit-cmdr-profile`）；内置浏览器已删，`open` 包装脚本一并退场，`open` 走系统 `/usr/bin/open`。
+  - `CmdrCore` 从 56 个文件瘦身到 5 个核心类型（终端链接打开策略、回环主机归并 / 私网判定、workspace group 身份校验），删掉 SSH / BrowserProxy / PortScan / RemoteWorkspace* 等模型。
+  - `CmdrTerminal` / `CmdrTerminalCore` / `CmdrWorkspaces` 去掉对已删 `CMDRDebugLog` / `CMDRAgentLaunch` 的残留引用（死 import、DEBUG 日志、agent 面板标题、Hermes Codex 注入与 Hermes 恢复引导）。
+  - `CmdrSettingsUI` 删除 Account / Cloud / Iroh / Mobile / 通知视图及对应设置段；`CmdrSidebar` 删除扩展宿主、Git PR 与自定义侧栏残留；`CmdrControlSocket` 删除 Browser / Canvas / Feed / MobileHost / Notification / Project / Simulator / WorkspaceTodo 等旧控制面命令域（保留仍在用的 workspace group 域）。
+  - `cmdr.xcodeproj` 恢复被 #230 误删的 1361 条 `PBXFileReference`（剪掉已删文件与已删包引用、补全 section 标记与 cmdrTests / app Sources 接线）；清理 remote-tmux / attach / stack 等失效脚本。
+  - 品牌：应用图标简化为「提示符 + 光标」（#222 / #226 / #229）。
+- **怎么验证**：各批 `swiftc -parse`、`plutil -lint cmdr.xcodeproj/project.pbxproj`、`scripts/check-pbxproj.sh`、`lint-pbxproj-test-wiring.sh`、`sync_test_wiring.py --check`、`wire-app-sources.py --check`、`check-swift-packages.py` 与 PR `checks` 全绿。
+- **边界**：只删残留，不改核心内部标识与配置路径；若干只读测试文件仍引用已删类型，由后续批次收口。
 
 ### 全量改名：旧名 → cmdr（含老用户一次性迁移）
 

@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/carboncmdr/cmdr/main/scripts/instal
 bash /tmp/cmdr-install.sh
 ```
 
-By default it installs the latest release as `/Applications/Cmdr.app` and asks before replacing an existing copy. Useful flags: `--tag v0.65.2.2-r49` pins a version, `--dest <dir>` changes the install location, `--no-launch` skips launching, `--yes` skips the confirmation (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in an emergency. Old `/Applications/Cmdr.app` and `/Applications/LightCMDR.app` copies are never deleted automatically; the script prints a reminder so you can remove them by hand.
+By default it installs the latest release as `/Applications/Cmdr.app` and asks before replacing an existing copy. Useful flags: `--tag v0.65.2.2-r50` pins a version, `--dest <dir>` changes the install location, `--no-launch` skips launching, `--yes` skips the confirmation (required in non-interactive shells), and `--skip-checksum` bypasses the sha256 check in an emergency. Old `/Applications/Cmdr.app` and `/Applications/LightCMDR.app` copies are never deleted automatically; the script prints a reminder so you can remove them by hand.
 
 ### Manual install (fallback)
 
