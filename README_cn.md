@@ -25,7 +25,7 @@
 
 它从上游 [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) 的发布基线 **v0.65.2.2** 起步，做了大量精简与改造（补丁清单见 [PATCHES.md](PATCHES.md)）。
 
-## 为什么不再叫 cmdr：
+## 为什么不再叫 cmux：
 
 cmdr 是 **coding-agent multiplexer** 的缩写；而本产品本身与 coding-agent 没有直接关系。虽然目的是方便用 TUI 指挥 agent 干活，但本质上与 agent 本身无关——它只是一个终端，AI Agent 可以在任意终端里运行。
 
