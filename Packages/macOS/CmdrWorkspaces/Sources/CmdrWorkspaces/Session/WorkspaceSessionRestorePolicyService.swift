@@ -130,9 +130,7 @@ public struct WorkspaceSessionRestorePolicyService<Binding: WorkspaceSurfaceResu
     /// - Parameter binding: The persisted binding whose structured fields remain authoritative.
     /// - Returns: A copy with compatibility-only provider setup applied to its shell command.
     public func bindingForCompatibilityShellRestore(_ binding: Binding) -> Binding {
-        WorkspaceHermesAgentCommandBootstrapper(
-            hermesCodexEnvironment: hermesCodexEnvironment
-        ).bindingForStartup(binding)
+        binding
     }
 
     /// Applies stored approval state and returns the binding allowed to run.
@@ -168,9 +166,8 @@ public struct WorkspaceSessionRestorePolicyService<Binding: WorkspaceSurfaceResu
 
     /// Returns a restorable tmux start command when the command launches an OMX HUD.
     public func restorableTmuxStartCommand(_ rawCommand: String?) -> String? {
-        WorkspaceHermesAgentCommandBootstrapper(
-            hermesCodexEnvironment: hermesCodexEnvironment
-        ).restorableTmuxStartCommand(rawCommand)
+        LocalTmuxRestoreCommandPolicy().restorableCommand(rawCommand)
+            ?? LocalZellijRestoreCommandPolicy().restorableCommand(rawCommand)
     }
 
     /// Returns a cmdr-generated local-tmux or local-zellij attach command, if present.

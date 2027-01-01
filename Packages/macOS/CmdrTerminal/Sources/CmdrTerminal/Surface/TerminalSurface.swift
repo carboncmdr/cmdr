@@ -4,7 +4,6 @@ public import Foundation
 public import GhosttyKit
 public import CmdrTerminalCore
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 /// The owner of one `ghostty_surface_t` lifecycle: spawn inputs, runtime

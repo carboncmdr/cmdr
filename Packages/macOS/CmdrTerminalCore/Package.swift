@@ -15,7 +15,6 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CmdrFoundation"),
-        .package(path: "../CMDRDebugLog"),
         .package(path: "../../Shared/CmdrGhosttyKit"),
     ],
     targets: [
@@ -28,7 +27,6 @@ let package = Package(
                 // runtime.
                 .product(name: "CmdrGhosttyKit", package: "CmdrGhosttyKit"),
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
-                .product(name: "CMDRDebugLog", package: "CMDRDebugLog"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

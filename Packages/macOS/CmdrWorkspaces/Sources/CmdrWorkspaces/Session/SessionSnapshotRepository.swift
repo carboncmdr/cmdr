@@ -1,6 +1,5 @@
 public import Foundation
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 /// File-backed store for the app session snapshot.
@@ -290,11 +289,6 @@ public struct SessionSnapshotRepository<SnapshotValue: SessionSnapshotRepresenti
         } catch {
             return .failed
         }
-#if DEBUG
-        CMDRDebugLog.logDebugEvent(
-            "session.snapshot.newerSchemaPreserved version=\(version) path=\(sideURL.path)"
-        )
-#endif
         return .preserved(sideURL)
     }
 
@@ -374,9 +368,6 @@ public struct SessionSnapshotRepository<SnapshotValue: SessionSnapshotRepresenti
         } catch {
             return nil
         }
-#if DEBUG
-        CMDRDebugLog.logDebugEvent("session.snapshot.unusablePreserved path=\(sideURL.path)")
-#endif
         return sideURL
     }
 
@@ -470,13 +461,6 @@ public struct SessionSnapshotRepository<SnapshotValue: SessionSnapshotRepresenti
             // while the backup or an archived launch can still be restored.
             let backup = loadReopenSessionSnapshot(fileURL: nil)
             let recovered = backup ?? newestRestorableHistorySnapshot()
-#if DEBUG
-            CMDRDebugLog.logDebugEvent(
-                "session.restore.primaryUnusable path=\(primaryURL.path) " +
-                    "backupRecovered=\(backup != nil ? 1 : 0) " +
-                    "historyRecovered=\(backup == nil && recovered != nil ? 1 : 0)"
-            )
-#endif
             return recovered
         }
     }

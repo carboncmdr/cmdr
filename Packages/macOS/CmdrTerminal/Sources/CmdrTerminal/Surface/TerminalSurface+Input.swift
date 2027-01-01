@@ -3,7 +3,6 @@ public import GhosttyKit
 public import CmdrTerminalCore
 internal import Carbon.HIToolbox
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 // MARK: - Socket/API input: send paths, pending queues, parsing

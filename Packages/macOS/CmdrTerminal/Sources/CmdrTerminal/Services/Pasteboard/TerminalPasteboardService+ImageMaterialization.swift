@@ -1,7 +1,6 @@
 public import AppKit
 public import CmdrTerminalCore
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 extension TerminalPasteboardService: TerminalImagePasteWriting {

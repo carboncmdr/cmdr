@@ -2,7 +2,6 @@ public import AppKit
 public import GhosttyKit
 internal import QuartzCore
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 extension TerminalSurface {

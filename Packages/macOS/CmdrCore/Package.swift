@@ -15,14 +15,12 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CmdrFoundation"),
-        .package(path: "../CmdrAgentDeliveryCore"),
     ],
     targets: [
         .target(
             name: "CmdrCore",
             dependencies: [
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
-                .product(name: "CmdrAgentDeliveryCore", package: "CmdrAgentDeliveryCore"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

@@ -1,6 +1,5 @@
 import Foundation
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 extension TerminalSurface {
