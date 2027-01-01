@@ -25,9 +25,9 @@
 
 It started from the upstream [manaflow-ai/cmux](https://github.com/manaflow-ai/cmux) release baseline **v0.65.2.2** with heavy trimming and rework on top (see [PATCHES.md](PATCHES.md)).
 
-## Why not cmdr anymore:
+## Why not cmux any more:
 
-cmdr stands for **coding-agent multiplexer**, while this product itself is not directly related to coding agents. Although the goal is to conveniently direct agents with a TUI, it is fundamentally unrelated to agents themselves — it is just a terminal, and AI Agents can run in any terminal.
+cmux stands for **coding-agent multiplexer**, while this product itself is not directly related to coding agents. Although the goal is to conveniently direct agents with a TUI, it is fundamentally unrelated to agents themselves — it is just a terminal, and AI Agents can run in any terminal.
 
 ## Core and plugins
 
