@@ -1,6 +1,5 @@
 internal import GhosttyKit
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 extension TerminalSurface {
