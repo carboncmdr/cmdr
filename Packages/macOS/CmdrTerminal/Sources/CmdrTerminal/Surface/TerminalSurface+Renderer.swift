@@ -3,7 +3,6 @@ public import Foundation
 public import GhosttyKit
 internal import os
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 nonisolated private let rendererHealthLogger = Logger(

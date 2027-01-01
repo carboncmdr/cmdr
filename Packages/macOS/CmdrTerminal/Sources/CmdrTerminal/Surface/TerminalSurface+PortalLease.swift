@@ -2,7 +2,6 @@ public import Foundation
 public import CmdrTerminalCore
 public import Bonsplit
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 // MARK: - Portal-host leases (which pane host currently owns the surface)

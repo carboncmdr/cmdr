@@ -1,7 +1,4 @@
 import Foundation
-#if DEBUG
-import CMDRDebugLog
-#endif
 
 /// Routes a link activated inside a terminal to the embedded browser or the
 /// system.
@@ -35,29 +32,17 @@ public struct TerminalLinkRouter: Sendable {
     ///   text.
     public func resolveOpenURLTarget(_ rawValue: String) -> TerminalOpenURLTarget? {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        #if DEBUG
-        logDebugEvent("link.resolve input=\(trimmed)")
-        #endif
         guard !trimmed.isEmpty else {
-            #if DEBUG
-            logDebugEvent("link.resolve result=nil (empty)")
-            #endif
             return nil
         }
 
         if NSString(string: trimmed).isAbsolutePath {
-            #if DEBUG
-            logDebugEvent("link.resolve result=external(absolutePath) url=\(trimmed)")
-            #endif
             return .external(URL(fileURLWithPath: trimmed))
         }
 
         if !Self.hasExplicitScheme(trimmed),
            let webURL = hostNormalizer.navigableWebURL(trimmed),
            !isLinkableSchemelessHost(webURL) {
-            #if DEBUG
-            logDebugEvent("link.resolve result=nil (schemeless non-public host) url=\(webURL)")
-            #endif
             return nil
         }
 
@@ -76,44 +61,23 @@ public struct TerminalLinkRouter: Sendable {
            let scheme = parsed.scheme?.lowercased() {
             if scheme == "http" || scheme == "https" {
                 guard hostNormalizer.normalizedHost(parsed.host ?? "") != nil else {
-                    #if DEBUG
-                    logDebugEvent("link.resolve result=external(invalidHost) url=\(parsed)")
-                    #endif
                     return .external(parsed)
                 }
-                #if DEBUG
-                logDebugEvent("link.resolve result=embeddedBrowser url=\(parsed)")
-                #endif
                 return .embeddedBrowser(parsed)
             }
-            #if DEBUG
-            logDebugEvent("link.resolve result=external(scheme=\(scheme)) url=\(parsed)")
-            #endif
             return .external(parsed)
         }
 
         if let webURL = hostNormalizer.navigableWebURL(trimmed) {
             guard hostNormalizer.normalizedHost(webURL.host ?? "") != nil else {
-                #if DEBUG
-                logDebugEvent("link.resolve result=external(bareHost-invalidHost) url=\(webURL)")
-                #endif
                 return .external(webURL)
             }
-            #if DEBUG
-            logDebugEvent("link.resolve result=embeddedBrowser(bareHost) url=\(webURL)")
-            #endif
             return .embeddedBrowser(webURL)
         }
 
         guard let fallback = URL(string: trimmed) else {
-            #if DEBUG
-            logDebugEvent("link.resolve result=nil (unparseable)")
-            #endif
             return nil
         }
-        #if DEBUG
-        logDebugEvent("link.resolve result=external(fallback) url=\(fallback)")
-        #endif
         return .external(fallback)
     }
 
