@@ -24,7 +24,6 @@ ROUTES = GUARD_ROUTES + ("ghosttykit_release",)
 INDIRECT_ROUTE_INPUTS = {
     # The two CLI contracts each exercise the script they are named after.
     "linux_guard_cli": frozenset({
-        "Resources/bin/start-cmdr-profiling",
         "scripts/ci/resolve-cmdr-tui-client-commit.sh",
     }),
     # workflow-guard-tests reads these through an import, a working directory,
