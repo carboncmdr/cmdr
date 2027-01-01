@@ -137,7 +137,6 @@
 		575000010000000000000001 /* CLIWriteDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 575000020000000000000001 /* CLIWriteDescriptor.swift */; };
 		7375A0037375A0037375A003 /* ClosedMainWindowRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7375A0047375A0047375A004 /* ClosedMainWindowRoutingTests.swift */; };
 		B900000BA1B2C3D4E5F60719 /* cmdr in Copy CLI */ = {isa = PBXBuildFile; fileRef = B9000004A1B2C3D4E5F60719 /* cmdr */; };
-		D96970000000000000000007 /* cmdr-sudo in Copy CLI */ = {isa = PBXBuildFile; fileRef = D96971000000000000000002 /* cmdr-sudo */; };
 		A5001623 /* cmdr.sdef in Resources */ = {isa = PBXBuildFile; fileRef = A5001622 /* cmdr.sdef */; };
 		B9000002A1B2C3D4E5F60719 /* cmdr.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9000001A1B2C3D4E5F60719 /* cmdr.swift */; };
 		C0DE1A060000000000000001 /* cmdr_layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE1A060000000000000002 /* cmdr_layout.swift */; };
@@ -290,14 +289,10 @@
 				C1ADE50002A1B2C3D4E5F719 /* cmdr-hermes-python-wrapper in Copy CLI */,
 				C1ADE60002A1B2C3D4E5F719 /* cmdr-hermes-sitecustomize.py in Copy CLI */,
 				C1ADE70002A1B2C3D4E5F719 /* cmdr-pi-wrapper in Copy CLI */,
-				D96970000000000000000007 /* cmdr-sudo in Copy CLI */,
 				F390E470FA17BD417C031111 /* cmdr-tmux-agent.py in Copy CLI */,
 				C1ADE10002A1B2C3D4E5F719 /* grok in Copy CLI */,
 				C1ADE10004A1B2C3D4E5F719 /* muse in Copy CLI */,
-					D1BEF00002A1B2C3D4E5F719 /* open in Copy CLI */,
 				D96970000000000000000008 /* setup-pam-tid.sh in Copy CLI */,
-					C0DE70500000000000000002 /* start-cmdr-profiling in Copy CLI */,
-					C0DE70530000000000000002 /* submit-cmdr-profile in Copy CLI */,
 				);
 			name = "Copy CLI";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -451,10 +446,6 @@
 				A11CE0050000000000000001 /* LICENSE */,
 				B2E7294509CC42FE9191870E /* xterm-ghostty */,
 				A5002001 /* THIRD_PARTY_LICENSES.md */,
-				D1BEF00001A1B2C3D4E5F719 /* open */,
-					C0DE70500000000000000001 /* start-cmdr-profiling */,
-					C0DE70530000000000000001 /* submit-cmdr-profile */,
-					D96971000000000000000002 /* cmdr-sudo */,
 					D96971000000000000000003 /* setup-pam-tid.sh */,
 					DA7A10CA710E000000000001 /* Localizable.xcstrings */,
 					C0F1A002C0F1A002C0F1A002 /* ConfigPackErrors.xcstrings */,
