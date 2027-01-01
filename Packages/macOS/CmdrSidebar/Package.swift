@@ -15,9 +15,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../CmdrFoundation"),
-        .package(path: "../CmdrSwiftRender"),
         // CmdrExtensionKit backs the ExtensionHost/ sidebar-extension host view
-        // and browser presenter.
+        // and browser presenter (live ExtensionKit sidebar plugin host).
         .package(path: "../CmdrExtensionKit"),
     ],
     targets: [
@@ -25,7 +24,6 @@ let package = Package(
             name: "CmdrSidebar",
             dependencies: [
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
-                .product(name: "CmdrSwiftRender", package: "CmdrSwiftRender"),
                 .product(name: "CmdrExtensionKit", package: "CmdrExtensionKit"),
             ],
             swiftSettings: [
@@ -39,7 +37,6 @@ let package = Package(
             dependencies: [
                 "CmdrSidebar",
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
-                .product(name: "CmdrSwiftRender", package: "CmdrSwiftRender"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

@@ -464,52 +464,6 @@ final class HostSettingsActions: SettingsHostActions {
         TerminalNotificationStore.shared.openNotificationSettings()
     }
 
-    func desktopNotificationAuthorizationStatus() -> DesktopNotificationAuthorizationState {
-        Self.desktopNotificationAuthorizationState(from: TerminalNotificationStore.shared.authorizationState)
-    }
-
-    func desktopNotificationAuthorizationStatusUpdates() -> AsyncStream<DesktopNotificationAuthorizationState> {
-        AsyncStream { continuation in
-            let (signals, signalContinuation) = AsyncStream<Void>.makeStream(
-                bufferingPolicy: .bufferingNewest(1)
-            )
-            let observer = MobileHostStatusObserverToken(
-                NotificationCenter.default.addObserver(
-                    forName: TerminalNotificationStore.authorizationStatusDidChangeNotification,
-                    object: nil,
-                    queue: nil
-                ) { _ in
-                    signalContinuation.yield(())
-                }
-            )
-            let drainTask = Task { @MainActor in
-                continuation.yield(
-                    Self.desktopNotificationAuthorizationState(
-                        from: TerminalNotificationStore.shared.authorizationState
-                    )
-                )
-                for await _ in signals {
-                    if Task.isCancelled { break }
-                    continuation.yield(
-                        Self.desktopNotificationAuthorizationState(
-                            from: TerminalNotificationStore.shared.authorizationState
-                        )
-                    )
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in
-                drainTask.cancel()
-                signalContinuation.finish()
-                observer.remove()
-            }
-        }
-    }
-
-    func refreshDesktopNotificationAuthorizationStatus() {
-        TerminalNotificationStore.shared.refreshAuthorizationStatus()
-    }
-
     // MARK: - Local session persistence
 
     func localTmuxSessions() async throws -> [LocalTmuxSessionSummary] {
@@ -839,25 +793,6 @@ final class HostSettingsActions: SettingsHostActions {
         }
         GhosttyApp.shared.reloadConfiguration(source: "settings.terminal.ghosttyOption")
         return true
-    }
-
-    private static func desktopNotificationAuthorizationState(
-        from state: NotificationAuthorizationState
-    ) -> DesktopNotificationAuthorizationState {
-        switch state {
-        case .unknown:
-            return .unknown
-        case .notDetermined:
-            return .notDetermined
-        case .authorized:
-            return .authorized
-        case .denied:
-            return .denied
-        case .provisional:
-            return .provisional
-        case .ephemeral:
-            return .ephemeral
-        }
     }
 
     /// Writes a clamped font-size value to cmdr's editable Ghostty config and

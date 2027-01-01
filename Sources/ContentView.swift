@@ -11744,46 +11744,6 @@ struct VerticalTabsSidebar: View, Equatable {
         )
     }
 
-    /// Live, read-only projection of workspace state handed to custom
-    /// sidebars so interpreted Swift can bind to it (e.g.
-    /// `ForEach(workspaces) { w in Text(w.title) }`) and re-render when it
-    /// changes. A value snapshot built fresh each render, never the store
-    /// itself, so it respects the sidebar snapshot-boundary rule.
-    private func customSidebarDataContext(
-        now: Date,
-        unreadSnapshot: SidebarUnreadSnapshot
-    ) -> [String: SwiftValue] {
-        let selectedId = tabManager.selectedTabId
-        let workspaces = tabManager.tabs.enumerated().map { index, workspace in
-            workspace.customSidebarWorkspaceSnapshot(
-                index: index,
-                selectedId: selectedId,
-                unreadCount: unreadSnapshot.unreadCount(forWorkspaceId: workspace.id)
-            )
-        }
-        let selectedWorkspace = tabManager.tabs.first { $0.id == selectedId }
-        let groups = tabManager.workspaceGroups.map { group in
-            CustomSidebarGroupSnapshot(
-                id: group.id,
-                name: group.name,
-                isCollapsed: group.isCollapsed,
-                isPinned: group.isPinned,
-                anchorWorkspaceId: group.anchorWorkspaceId,
-                customColor: group.customColor,
-                iconSymbol: group.iconSymbol
-            )
-        }
-        let snapshot = CustomSidebarContextSnapshot(
-            workspaces: workspaces,
-            groups: groups,
-            selectedWorkspaceId: selectedId,
-            selectedWorkspaceTitle: selectedWorkspace?.customTitle ?? selectedWorkspace?.title ?? "",
-            totalUnreadCount: unreadSnapshot.totalUnreadCount,
-            now: now
-        )
-        return CustomSidebarDataContextBuilder().dataContext(for: snapshot)
-    }
-
     @AppStorage("sidebarMatchTerminalBackground")
     private var sidebarMatchTerminalBackground = SidebarAppearanceCatalogSection().matchTerminalBackground.defaultValue
     @AppStorage(MinimalModeTitlebarDebugSettings.leftControlsLeadingInsetKey)
@@ -13249,10 +13209,7 @@ struct VerticalTabsSidebar: View, Equatable {
                     CustomSidebarSurface(
                         fileURL: customSidebarURL,
                         sourceOverride: inMemoryTemplatePreview,
-                        dataContext: customSidebarDataContext(
-                            now: timeline.date,
-                            unreadSnapshot: unreadSnapshot
-                        ),
+                        dataContext: [:],
                         dispatch: makeCmdrSidebarActionDispatch(),
                         contentInsets: CustomSidebarContentInsets(
                             top: SidebarWorkspaceScrollInsets.workspaceList.top,

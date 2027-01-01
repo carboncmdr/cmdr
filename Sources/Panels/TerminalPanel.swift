@@ -173,7 +173,7 @@ final class TerminalPanel: Panel, ObservableObject {
         self.id = surface.id
         self.workspaceId = workspaceId
         self.surface = surface
-        self.title = surface.agentPanelTitle.flatMap { AutomaticTerminalTitle($0)?.value } ?? "Terminal"
+        self.title = "Terminal"
         surface.onExplicitInput = { [weak self] in
             self?.hasReceivedExplicitInput = true
         }

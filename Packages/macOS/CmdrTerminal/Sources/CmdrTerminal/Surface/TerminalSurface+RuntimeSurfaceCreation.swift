@@ -3,10 +3,8 @@ internal import Foundation
 internal import GhosttyKit
 internal import CmdrFoundation
 internal import CmdrTerminalCore
-internal import CMDRAgentLaunch
 internal import Darwin
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 
 // MARK: - Native runtime-surface creation/config assembly
@@ -38,7 +36,7 @@ extension TerminalSurface {
             surfaceHost: view,
             surfaceController: self,
             terminalLifecycleID: terminalLifecycleId,
-            titleOverride: agentPanelTitle,
+            titleOverride: nil,
             rendererMailboxDidDrain: { surfaceID in
                 Task { @MainActor in
                     rendererRealization.scheduleRendererPresentationRepair(surfaceID: surfaceID)

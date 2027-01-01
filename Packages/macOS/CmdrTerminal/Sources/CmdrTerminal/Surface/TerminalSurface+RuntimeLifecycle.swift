@@ -3,10 +3,8 @@ public import Foundation
 public import GhosttyKit
 public import CmdrTerminalCore
 internal import CmdrFoundation
-internal import CMDRAgentLaunch
 internal import Darwin
 #if DEBUG
-internal import CMDRDebugLog
 #endif
 // MARK: - Headless bootstrap windows and runtime surface lifecycle
 extension TerminalSurface {

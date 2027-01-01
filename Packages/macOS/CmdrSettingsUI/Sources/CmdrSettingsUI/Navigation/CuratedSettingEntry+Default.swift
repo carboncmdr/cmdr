@@ -18,8 +18,7 @@ extension Array where Element == CuratedSettingEntry {
     /// ``SettingsSearchIndex/init(catalog:curatedEntries:)``.
     public static func cmdrDefault(catalog: SettingCatalog) -> [CuratedSettingEntry] {
         appendingDevicesEntries(to: insertingBrowserMemorySaverEntries(between: [
-            // Account / integrations
-            .init(section: .account, id: "account", title: String(localized: "settings.section.account", defaultValue: "Account"), synonyms: "Account auth authentication login logout signin sign-in signout sign-out email user profile stack team"),
+            // Integrations
             .init(section: .automation, id: "claude-code", title: String(localized: "settings.automation.claudeCode", defaultValue: "Claude Code Integration"), synonyms: "Claude Code Integration automation.claudeCodeIntegration claude code hooks agent integration status notifications"),
             .init(section: .automation, id: "pi", title: String(localized: "settings.automation.pi", defaultValue: "Pi Integration", bundle: .module), paths: ["automation.piIntegration"], synonyms: "Pi Integration automation.piIntegration pi agent hooks notifications status"),
             .init(section: .automation, id: "claude-path", title: String(localized: "settings.automation.claudeCode.customPath", defaultValue: "Claude Binary Path"), synonyms: "Claude Binary Path automation.claudeBinaryPath claude binary executable path cli command custom"),
@@ -34,7 +33,6 @@ extension Array where Element == CuratedSettingEntry {
                 synonyms: String(localized: "settings.search.alias.setting.automation.agent-error-auto-resume", defaultValue: "automation.agentAutoResume auto resume continue retry capacity overloaded agent error"),
                 anchorPath: "automation.agentAutoResume"
             ),
-            .init(section: .automation, id: "agent-messages", title: String(localized: "settings.automation.agentMessages", defaultValue: "Agent Messages", bundle: .module), paths: ["agentMessages.enabled"], synonyms: "Agent Messages agentMessages.enabled agent message inbox communication mute disable off send deliver"),
             .init(section: .automation, id: "canonical-agent-scratch", title: String(localized: "settings.automation.canonicalAgentScratch", defaultValue: "Canonical Agent Scratch"), synonyms: "Canonical Agent Scratch automation.canonicalAgentScratch agent artifacts temporary files cleanup retention claude codex opencode storage"),
             .init(section: .automation, id: "cursor", title: String(localized: "settings.automation.cursor", defaultValue: "Cursor Integration"), synonyms: "Cursor Integration automation.cursorIntegration cursor ide agent hooks notifications"),
             .init(section: .automation, id: "gemini", title: String(localized: "settings.automation.gemini", defaultValue: "Gemini CLI Integration"), synonyms: "Gemini CLI Integration automation.geminiIntegration gemini cli google agent hooks notifications"),
@@ -185,24 +183,13 @@ extension Array where Element == CuratedSettingEntry {
                 title: String(localized: "settings.notifications.agentIdleReminder.title", defaultValue: "Agent Waiting for Input"),
                 synonyms: "notifications.agentIdleReminder agent waiting input idle reminder nag notify claude"
             ),
-            .init(section: .app, id: "notification-sound", title: String(localized: "settings.notifications.sound.title", defaultValue: "Notification Sound"), synonyms: "Notification Sound notifications.sound sound audio alert chime beep custom file wav mp3 caf aiff"),
             .init(
                 section: .app,
                 id: "notification-sound-when-focused",
                 title: String(localized: "settings.notifications.soundWhenFocused.title", defaultValue: "Sound for Focused Pane"),
                 synonyms: "notifications.soundWhenFocused sound focused pane active beep bonk alert bell silent quiet ring"
             ),
-            .init(
-                section: .app,
-                id: "notification-sound-overrides",
-                title: String(localized: "settings.notifications.soundOverrides.title", defaultValue: "Per-Agent Notification Sounds"),
-                synonyms: String(
-                    localized: "settings.search.alias.setting.app.notification-sound-overrides",
-                    defaultValue: "notifications.soundOverrides per-agent agent sound turn done needs input permission error stalled custom file"
-                )
-            ),
             .init(section: .app, id: "notification-command", title: String(localized: "settings.notifications.command", defaultValue: "Notification Command"), synonyms: "Notification Command notifications.command shell command hook script env environment variable variables done agent"),
-            .init(section: .app, id: "desktop-notifications", title: String(localized: "settings.notifications.desktop", defaultValue: "Desktop Notifications"), synonyms: "Desktop Notifications desktop notifications permission authorize enable alerts banners send test notification center"),
 
             // Terminal
             .init(section: .terminal, id: "scrollbar", title: String(localized: "settings.terminal.scrollBar", defaultValue: "Show Terminal Scroll Bar"), synonyms: "Show Terminal Scroll Bar terminal.showScrollBar scrollback scrollbar scroll bar right edge alternate screen tui"),
@@ -396,72 +383,6 @@ extension Array where Element == CuratedSettingEntry {
                 detailText: String(localized: "settings.sidebar.rightPosition.subtitle", defaultValue: "Show the right sidebar (Files, Find, Vault, Dock, Cloud) on the right or the left of the window. Its name and shortcuts stay the same."),
                 paths: ["sidebar.rightPosition"],
                 synonyms: "sidebar.rightPosition right sidebar position side left right move swap flip edge leading trailing dock files find vault cloud tool panel window layout"
-            ),
-
-            // Mobile
-            .init(
-                section: .mobile,
-                id: "pairDevice",
-                title: String(localized: "settings.mobile.pairDevice", defaultValue: "Mobile Pairing"),
-                synonyms: """
-                pair pairing add device qr qr code scan iphone ipad ios mobile \
-                tailscale iroh connect onboarding sign in
-                """
-            ),
-            .init(
-                section: .mobile,
-                id: "phone-push-forwarding",
-                title: String(
-                    localized: "settings.mobile.phonePush.forwarding",
-                    defaultValue: "Forward Notifications to iPhone"
-                ),
-                detailText: String(localized: "settings.mobile.phonePush.forwarding.subtitle", defaultValue: "Sends agent notifications from this Mac to cmdr on iPhone and iPad."),
-                synonyms: "push notifications iphone ipad mobile forwarding agent alerts forwardNotificationsToPhone"
-            ),
-            .init(
-                section: .mobile,
-                id: "phone-push-mode",
-                title: String(
-                    localized: "settings.mobile.phonePush.mode",
-                    defaultValue: "When to Send"
-                ),
-                detailText: String(
-                    localized: "settings.mobile.phonePush.mode.subtitle",
-                    defaultValue: "Always sends every local agent alert. Away mode waits until this Mac is locked, asleep, or idle."
-                ),
-                synonyms: "push notification forwarding always only when away locked asleep idle forwardNotificationsToPhoneMode"
-            ),
-            .init(
-                section: .mobile,
-                id: "phone-push-hide-content",
-                title: String(
-                    localized: "settings.mobile.phonePush.hideContent",
-                    defaultValue: "Hide Notification Content"
-                ),
-                detailText: String(
-                    localized: "settings.mobile.phonePush.hideContent.subtitle",
-                    defaultValue: "Sends a generic message instead of agent and terminal text."
-                ),
-                synonyms: "push notification privacy hide content generic message terminal text forwardNotificationsHideContent"
-            ),
-            .init(section: .mobile, id: "iOSPairingHost", title: String(localized: "settings.mobile.iOSPairingHost", defaultValue: "iOS Pairing"), synonyms: "iOS Pairing ios iphone ipad mobile pairing local network permission sync"),
-            .init(section: .mobile, id: "iOSPairingPort", title: String(localized: "settings.mobile.port", defaultValue: "Pairing Port"), synonyms: "mobile.iOSPairingHost.port ios iphone mobile pairing port tcp listener firewall conflict"),
-            .init(section: .mobile, id: "iOSPairingDisplayName", title: String(localized: "settings.mobile.displayName", defaultValue: "Display Name"), synonyms: "mobile.iOSPairingHost.displayName ios iphone mobile pairing display name mac hostname device label"),
-            .init(
-                section: .mobile,
-                id: "artifactFolderAccess",
-                title: String(localized: "settings.mobile.artifactFolderAccess", defaultValue: "Folder Access"),
-                detailText: String(localized: "settings.mobile.artifactFolderAccess.subtitle", defaultValue: "Choose how much of a folder iPhone and iPad can browse. One Level shows only the items directly inside it."),
-                paths: ["mobile.artifactFolderAccess"],
-                synonyms: "ios iphone ipad mobile files folders directory subtree one level authorization security"
-            ),
-            .init(
-                section: .mobile,
-                id: "browserTunnelAllowOtherHosts",
-                title: String(localized: "settings.mobile.browserTunnel.allowOtherHosts", defaultValue: "iOS Browser Reaches Other Hosts"),
-                detailText: String(localized: "settings.mobile.browserTunnel.allowOtherHosts.subtitleOff", defaultValue: "The iOS browser reaches only this Mac's localhost through this Mac. Other sites load over the phone's own network."),
-                paths: ["mobile.browserTunnel.allowOtherHosts"],
-                synonyms: "ios iphone ipad mobile browser on iphone tunnel proxy localhost lan vpn internet hosts network security"
             ),
 
             // Custom Sidebars
