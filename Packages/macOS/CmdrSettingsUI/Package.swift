@@ -15,7 +15,6 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(path: "../../Shared/CMDRMobileCore"),
         .package(path: "../CmdrFoundation"),
         .package(path: "../CmdrSettings"),
     ],
@@ -23,7 +22,6 @@ let package = Package(
         .target(
             name: "CmdrSettingsUI",
             dependencies: [
-                "CMDRMobileCore",
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
                 .product(name: "CmdrSettings", package: "CmdrSettings"),
             ],
@@ -36,7 +34,6 @@ let package = Package(
         .testTarget(
             name: "CmdrSettingsUITests",
             dependencies: [
-                "CMDRMobileCore",
                 "CmdrSettingsUI",
                 "CmdrSettings",
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),

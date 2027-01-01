@@ -9,8 +9,8 @@ import SwiftUI
 /// First Click, File Drops, Open Files With, Open Supported Files in
 /// cmdr, Terminal Config link, Open Markdown in cmdr Viewer,
 /// Markdown Viewer typography, iMessage Mode, Reorder on Notification, Dock Badge, Menu Bar
-/// Only, Show in Menu Bar, Unread Pane Ring, Pane Flash, Desktop
-/// Notifications, Notification Sound, Notification Command, Send
+/// Only, Show in Menu Bar, Unread Pane Ring, Pane Flash, Sound for
+/// Focused Pane, Notification Command, Send
 /// anonymous telemetry, Warn Before Quit, Warn Before Closing Tab /
 /// X Button / Hide Tab Close Button, Rename Selects Existing Name,
 /// Command Palette Searches All Surfaces.
@@ -61,17 +61,11 @@ public struct AppSection: View {
     @State private var paneFlashDoubleBlink: DefaultsValueModel<Bool>
     @State private var paneFlashOnTyping: DefaultsValueModel<Bool>
     @State private var paneFlashThemeColor: DefaultsValueModel<Bool>
-    @State private var desktopNotifications: DesktopNotificationAuthorizationModel
     @State private var agentPermissionPrompt: DefaultsValueModel<Bool>
     @State private var agentTurnComplete: DefaultsValueModel<String>
     @State private var agentIdleReminder: DefaultsValueModel<Bool>
-    @State private var soundName: DefaultsValueModel<String>
     @State private var soundWhenFocused: DefaultsValueModel<Bool>
     @State private var soundCommand: DefaultsValueModel<String>
-    @State private var customSoundFile: DefaultsValueModel<String>
-    @State private var soundOverrides: DefaultsValueModel<String>
-    @State private var soundOverridesModel: NotificationSoundOverridesModel
-    private let soundAgentCache: NotificationSoundAgentCache
     @State private var telemetry: DefaultsValueModel<Bool>
     @State private var confirmQuit: DefaultsValueModel<ConfirmQuitMode>
     @State private var warnCloseTab: DefaultsValueModel<Bool>
@@ -95,12 +89,10 @@ public struct AppSection: View {
     public init(
         defaultsStore: UserDefaultsSettingsStore,
         catalog: SettingCatalog,
-        hostActions: SettingsHostActions,
-        soundAgentCache: NotificationSoundAgentCache = NotificationSoundAgentCache()
+        hostActions: SettingsHostActions
     ) {
         self.catalog = catalog
         self.hostActions = hostActions
-        self.soundAgentCache = soundAgentCache
         _language = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.language))
         _appIcon = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.appIcon))
         _placement = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.newWorkspacePlacement))
@@ -140,18 +132,11 @@ public struct AppSection: View {
         _paneFlashDoubleBlink = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.paneFlashDoubleBlink))
         _paneFlashOnTyping = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.paneFlashOnTyping))
         _paneFlashThemeColor = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.paneFlashThemeColor))
-        _desktopNotifications = State(initialValue: DesktopNotificationAuthorizationModel(hostActions: hostActions))
         _agentPermissionPrompt = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.agentPermissionPrompt))
         _agentTurnComplete = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.agentTurnComplete))
         _agentIdleReminder = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.agentIdleReminder))
-        _soundName = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.sound))
         _soundWhenFocused = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.soundWhenFocused))
         _soundCommand = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.command))
-        _customSoundFile = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.customSoundFilePath))
-        _soundOverrides = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.notifications.soundOverrides))
-        _soundOverridesModel = State(initialValue: NotificationSoundOverridesModel(
-            initialJSON: defaultsStore.initialValue(for: catalog.notifications.soundOverrides)
-        ))
         _telemetry = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.sendAnonymousTelemetry))
         _confirmQuit = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.confirmQuitMode))
         _warnCloseTab = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.app.warnBeforeClosingTab))
@@ -184,17 +169,13 @@ public struct AppSection: View {
             mainCard
         }
         .task {
-            startSettingsObservation([language, appIcon, placement, inheritDir, minimalMode, keepWorkspaceOpen, firstClick, focusHistoryIncludesPanesAndTabs, equalizeSplitsOnCreate, fileDrop, preferredEditor, openSupported, openMarkdown, globalFontMagnification, markdownFontSize, markdownFontFamily, markdownMaxWidth, markdownLoadRemoteImages, canvasPaneGap, canvasSnapping, fileEditorWordWrap, fileEditorSyntaxHighlighting, fileEditorLineNumbers, fileEditorIndentGuides, fileEditorCurrentLineHighlight, fileEditorTabWidth, fileEditorAutoSave, fileEditorAutoSaveDelay, iMessage, reorder, dockBadge, titlebarBadge, menuBarOnly, showInMenuBar, paneRing, paneFlash, paneFlashDoubleBlink, paneFlashOnTyping, paneFlashThemeColor, desktopNotifications, agentPermissionPrompt, agentTurnComplete, agentIdleReminder, soundName, soundWhenFocused, soundCommand, customSoundFile, soundOverrides, telemetry, confirmQuit, warnCloseTab, warnCloseAgentSession, warnCloseX, warnCloseWorkspace, warnCloseWindow, confirmCloseRunningProcess, hideCloseButton, renameSelects, paletteAllSurfaces])
-            await soundAgentCache.loadIfNeeded { await hostActions.notificationSoundAgentOptions() }
+            startSettingsObservation([language, appIcon, placement, inheritDir, minimalMode, keepWorkspaceOpen, firstClick, focusHistoryIncludesPanesAndTabs, equalizeSplitsOnCreate, fileDrop, preferredEditor, openSupported, openMarkdown, globalFontMagnification, markdownFontSize, markdownFontFamily, markdownMaxWidth, markdownLoadRemoteImages, canvasPaneGap, canvasSnapping, fileEditorWordWrap, fileEditorSyntaxHighlighting, fileEditorLineNumbers, fileEditorIndentGuides, fileEditorCurrentLineHighlight, fileEditorTabWidth, fileEditorAutoSave, fileEditorAutoSaveDelay, iMessage, reorder, dockBadge, titlebarBadge, menuBarOnly, showInMenuBar, paneRing, paneFlash, paneFlashDoubleBlink, paneFlashOnTyping, paneFlashThemeColor, agentPermissionPrompt, agentTurnComplete, agentIdleReminder, soundWhenFocused, soundCommand, telemetry, confirmQuit, warnCloseTab, warnCloseAgentSession, warnCloseX, warnCloseWorkspace, warnCloseWindow, confirmCloseRunningProcess, hideCloseButton, renameSelects, paletteAllSurfaces])
             if languageAtAppear == nil { languageAtAppear = language.current }; if telemetryAtAppear == nil { telemetryAtAppear = telemetry.current }
         }
         .task {
             for await _ in ManagedDevicePolicy.changeSignals() {
                 telemetryManagedByPolicy = ManagedDevicePolicy().isEnforced(.disableTelemetry)
             }
-        }
-        .onChange(of: soundOverrides.current) { _, newValue in
-            soundOverridesModel.accept(newValue)
         }
     }
 
@@ -863,21 +844,6 @@ public struct AppSection: View {
                     .controlSize(.small)
             }
 
-            // Desktop Notifications
-            SettingsCardDivider()
-            DesktopNotificationsSettingsRow(
-                state: desktopNotifications.current,
-                requestAuthorization: { hostActions.requestNotificationAuthorization() },
-                openSystemSettings: { hostActions.openSystemNotificationSettings() },
-                sendTest: { hostActions.sendTestNotification() }
-            )
-            SettingsCardDivider()
-
-            NotificationSoundGlobalRow(
-                soundModel: soundName,
-                customFileModel: customSoundFile,
-                hostActions: hostActions
-            )
             SettingsCardDivider()
 
             SettingsCardRow(
@@ -888,41 +854,6 @@ public struct AppSection: View {
                 Toggle("", isOn: Binding(get: { soundWhenFocused.current }, set: { soundWhenFocused.set($0) }))
                     .labelsHidden()
                     .controlSize(.small)
-            }
-            SettingsCardDivider()
-
-            SettingsCardRow(
-                configurationReview: .json("notifications.soundOverrides"),
-                String(localized: "settings.notifications.soundOverrides.title", defaultValue: "Per-Agent Notification Sounds"),
-                subtitle: String(localized: "settings.notifications.soundOverrides.subtitle", defaultValue: "Override the sound for a specific agent and alert type."),
-                verticalAlignment: .top,
-                trailingFillsWidth: true
-            ) {
-                NotificationSoundOverridesView(
-                    parsedOverrides: soundOverridesModel.parsed ?? .empty,
-                    isPersistedValueMalformed: soundOverridesModel.isMalformed,
-                    onChange: { value, agentID, alertType in
-                        guard var overrides = NotificationSoundOverrides(
-                            jsonString: soundOverrides.current
-                        ) else {
-                            // Never replace a malformed persisted matrix with
-                            // an empty one while editing a different cell.
-                            return
-                        }
-                        guard overrides.set(value, forAgentID: agentID, alertType: alertType) else {
-                            return
-                        }
-                        let encoded = overrides.jsonString
-                        // A non-empty matrix must never be replaced by the
-                        // serializer's failure sentinel when a cell contains
-                        // an oversized value.
-                        guard overrides.isEmpty || encoded != "{}" else { return }
-                        soundOverrides.set(encoded)
-                    },
-                    hostActions: hostActions,
-                    agents: soundAgentCache.agents ?? []
-                )
-                .frame(minWidth: 510, maxWidth: .infinity, alignment: .leading)
             }
             SettingsCardDivider()
 
