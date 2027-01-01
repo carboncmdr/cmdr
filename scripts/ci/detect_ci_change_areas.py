@@ -1768,27 +1768,9 @@ def is_test_only_source(path: str) -> bool:
     return path.startswith(("cmdrTests/", "cmdrCLITests/", "cmdrCLITestSupport/", "cmdrUITests/")) or bool(_PACKAGE_TESTS_RE.match(path))
 
 
-RELEASE_BUILD_NEUTRAL_INPUTS = frozenset({
-    # Runtime script contents are copied into the app bundle; changing them does
-    # not exercise Swift/Release compilation, and the Release lane validates only
-    # compiled binaries' slices. Their focused regression suites and app-host
-    # tests are the useful signal, so avoid paying for a universal app build.
-    # Text scripts only: test_resources_bin_release_neutral_inputs_are_text_scripts
-    # fails if one of these becomes a binary. cmdr-claude-wrapper is absent
-    # because its own standalone lane already owns it.
-    "Resources/bin/cmdr-amp-wrapper",
-    "Resources/bin/cmdr-codex-wrapper",
-    "Resources/bin/cmdr-hermes-agent-wrapper",
-    "Resources/bin/cmdr-hermes-python-wrapper",
-    "Resources/bin/cmdr-hermes-sitecustomize.py",
-    "Resources/bin/cmdr-sudo",
-    "Resources/bin/grok",
-    "Resources/bin/muse",
-    "Resources/bin/open",
-    "Resources/bin/start-cmdr-profiling",
-    "Resources/bin/submit-cmdr-profile",
-    "tests/test_open_wrapper.py",
-})
+# `Resources/bin` 已在瘦身 E 批清空（agent wrappers、sudo / profiling / open 包装脚本全部删除），
+# 保留空集合作为接缝：将来再有随 app 打包的文本脚本可登记在这里避开全量构建。
+RELEASE_BUILD_NEUTRAL_INPUTS: frozenset[str] = frozenset()
 
 
 def is_release_build_neutral(path: str) -> bool:

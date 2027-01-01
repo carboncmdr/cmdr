@@ -77,7 +77,6 @@
   "tests/test_omp_auto_naming.py": 1.7,
   "tests/test_omp_extension_install.py": 6.8,
   "tests/test_omp_subagent_lifecycle.py": 0.3,
-  "tests/test_open_wrapper.py": 3.0,
   "tests/test_pi_compacted_feed.py": 2.3,
   "tests/test_pi_extension_dispatch.py": 23.9,
   "tests/test_pi_extension_install.py": 21.8,
