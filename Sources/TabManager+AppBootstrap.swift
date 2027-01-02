@@ -1,4 +1,3 @@
-import CmdrRemoteSession
 import CmdrWorkspaces
 import Foundation
 
@@ -10,13 +9,11 @@ extension TabManager {
     /// This bootstrap owner must remain terminal-free because SwiftUI may
     /// initialize the app value more than once during launch.
     static func makeAppBootstrap(
-        workspaceCustomizationStore: WorkspaceCustomizationStore? = nil,
-        nativeSSHConnectionBroker: NativeSSHConnectionBroker = NativeSSHConnectionBroker()
+        workspaceCustomizationStore: WorkspaceCustomizationStore? = nil
     ) -> TabManager {
         TabManager(
             createInitialWorkspace: false,
-            workspaceCustomizationStore: workspaceCustomizationStore,
-            nativeSSHConnectionBroker: nativeSSHConnectionBroker
+            workspaceCustomizationStore: workspaceCustomizationStore
         )
     }
 }

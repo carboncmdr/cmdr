@@ -1,4 +1,3 @@
-import CmdrAgentJournal
 import CmdrSidebar
 import Foundation
 
@@ -264,29 +263,6 @@ extension Workspace {
 #if DEBUG
         cmdrDebugLog("agentTurn.settleFromProgramStatus panel=\(panelId.uuidString.prefix(8)) key=\(key)")
 #endif
-        let sessionID = surfaceResumeBindingsByPanelId[panelId].flatMap { binding -> String? in
-            guard binding.isAgentHookBinding,
-                  binding.kind?.lowercased() == source else { return nil }
-            return binding.checkpointId
-        }
-        let draft = sessionID.map { sessionID in
-            AgentJournalEventDraft(
-                kind: .turnCompleted,
-                occurredAtMs: Int64(edge.timeIntervalSince1970 * 1_000),
-                source: source,
-                agentKey: key,
-                sessionId: sessionID,
-                workspaceId: id.uuidString,
-                surfaceId: panelId.uuidString,
-                nativeEvent: "program_status_idle"
-            )
-        }
-        if let draft, draft.validationProblem() == nil {
-            // The journal projects the lifecycle, so it and the reducer agree.
-            AgentJournalLifecycleCenter.shared.enqueueAppend(draft)
-        } else {
-            setAgentLifecycle(key: key, panelId: panelId, lifecycle: .idle)
-        }
         setStatusEntry(
             SidebarStatusEntry(
                 key: key,

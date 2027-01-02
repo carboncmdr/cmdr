@@ -1,7 +1,4 @@
-import CMDRAgentLaunch
-import CmdrSurfaceCatalogModel
 import CoreGraphics
-import CmdrBrowser
 import CmdrCore
 import Foundation
 import CmdrPanes
@@ -352,7 +349,7 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, kind, command, cwd, checkpointId, source
         case environment, autoResume, approvalPolicy, approvalRecordId
-        case launchCommand, permissionMode, launchFlavor, updatedAt
+        case permissionMode, updatedAt
         case resumeEvidenceProvenance
     }
 
@@ -363,7 +360,6 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
     var checkpointId: String?
     var source: String?
     var environment: [String: String]?
-    var launchCommand: AgentLaunchCommandSnapshot?
     var permissionMode: String?
     var autoResume: Bool?
     /// Verified Codex hook provenance carried into the app-owned atomic gate.
@@ -371,7 +367,6 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
     var resumeEvidenceProvenance: String?
     var approvalPolicy: SurfaceResumeApprovalPolicy?
     var approvalRecordId: String?
-    var launchFlavor: SurfaceResumeLaunchFlavor
     var updatedAt: TimeInterval
 
     init(
@@ -382,13 +377,11 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
         checkpointId: String? = nil,
         source: String? = nil,
         environment: [String: String]? = nil,
-        launchCommand: AgentLaunchCommandSnapshot? = nil,
         permissionMode: String? = nil,
         autoResume: Bool? = nil,
         resumeEvidenceProvenance: String? = nil,
         approvalPolicy: SurfaceResumeApprovalPolicy? = nil,
         approvalRecordId: String? = nil,
-        launchFlavor: SurfaceResumeLaunchFlavor = .local,
         updatedAt: TimeInterval = Date().timeIntervalSince1970
     ) {
         let normalizedCwd = Self.normalized(cwd)
@@ -396,16 +389,11 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
         let normalizedSource = Self.normalized(source)
         self.name = Self.normalized(name)
         self.kind = normalizedKind
-        self.command = Self.sanitizedStartupCommand(
-            command,
-            cwd: normalizedCwd,
-            source: normalizedSource
-        )
+        self.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
         self.cwd = normalizedCwd
         self.checkpointId = Self.normalized(checkpointId)
         self.source = normalizedSource
         self.environment = Self.normalizedEnvironment(environment)
-        self.launchCommand = Self.normalizedLaunchCommand(launchCommand)
         self.permissionMode = Self.normalized(permissionMode)
         self.autoResume = autoResume
         let retainsCodexEvidence = normalizedSource?.lowercased() == "agent-hook"
@@ -415,13 +403,11 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
             : nil
         self.approvalPolicy = approvalPolicy
         self.approvalRecordId = Self.normalized(approvalRecordId)
-        self.launchFlavor = launchFlavor
         self.updatedAt = updatedAt
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let decodedLaunchFlavor = try container.decodeIfPresent(SurfaceResumeLaunchFlavor.self, forKey: .launchFlavor)
         self.init(
             name: try container.decodeIfPresent(String.self, forKey: .name),
             kind: try container.decodeIfPresent(String.self, forKey: .kind),
@@ -430,16 +416,11 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
             checkpointId: try container.decodeIfPresent(String.self, forKey: .checkpointId),
             source: try container.decodeIfPresent(String.self, forKey: .source),
             environment: try container.decodeIfPresent([String: String].self, forKey: .environment),
-            launchCommand: try container.decodeIfPresent(
-                AgentLaunchCommandSnapshot.self,
-                forKey: .launchCommand
-            ),
             permissionMode: try container.decodeIfPresent(String.self, forKey: .permissionMode),
             autoResume: try container.decodeIfPresent(Bool.self, forKey: .autoResume),
             resumeEvidenceProvenance: try container.decodeIfPresent(String.self, forKey: .resumeEvidenceProvenance),
             approvalPolicy: try container.decodeIfPresent(SurfaceResumeApprovalPolicy.self, forKey: .approvalPolicy),
             approvalRecordId: try container.decodeIfPresent(String.self, forKey: .approvalRecordId),
-            launchFlavor: decodedLaunchFlavor ?? .local,
             updatedAt: try container.decodeIfPresent(TimeInterval.self, forKey: .updatedAt)
                 ?? Date().timeIntervalSince1970
         )
@@ -508,28 +489,14 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
         return disabled
     }
 
-    var usesLocalRestoreVerb: Bool {
-        launchFlavor == .local
-    }
-
     func shouldYieldToDetectedSurfaceResumeBinding(_ detectedBinding: SurfaceResumeBindingSnapshot) -> Bool {
         detectedBinding.isProcessDetected && (isProcessDetected || isAgentHookBinding)
     }
 
     func retargetingWorkingDirectory(_ workingDirectory: String?) -> SurfaceResumeBindingSnapshot {
         guard isAgentHookBinding else { return self }
-        let normalizedCwd = Self.normalized(workingDirectory)
         var retargeted = self
-        retargeted.command = TerminalStartupWorkingDirectoryPrefix.replacingRequiredChangeDirectoryPrefix(
-            in: command,
-            previousWorkingDirectory: cwd,
-            workingDirectory: normalizedCwd
-        )
-        retargeted.cwd = normalizedCwd
-        if var launchCommand = retargeted.launchCommand {
-            launchCommand.workingDirectory = normalizedCwd
-            retargeted.launchCommand = launchCommand
-        }
+        retargeted.cwd = Self.normalized(workingDirectory)
         return retargeted
     }
     var startupInput: String? {
@@ -540,8 +507,19 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
         inlineStartupInput(repairPortableAgentExecutable: true)
     }
 
+    func inlineStartupInput(
+        repairPortableAgentExecutable: Bool,
+        includeWorkingDirectoryPrefix: Bool = true
+    ) -> String? {
+        nil
+    }
+
     func restoreStartupInput() -> String? {
         restoreStartupInput(repairPortableAgentExecutable: true)
+    }
+
+    func restoreStartupInput(repairPortableAgentExecutable: Bool) -> String? {
+        nil
     }
 
     private static func normalized(_ rawValue: String?) -> String? {
@@ -561,16 +539,6 @@ struct SurfaceResumeBindingSnapshot: Codable, Equatable, Sendable {
             result[key] = item.value
         }
         return normalized.isEmpty ? nil : normalized
-    }
-
-    private static func normalizedLaunchCommand(
-        _ launchCommand: AgentLaunchCommandSnapshot?
-    ) -> AgentLaunchCommandSnapshot? {
-        guard var launchCommand else { return nil }
-        launchCommand.workingDirectory = normalized(launchCommand.workingDirectory)
-        launchCommand.verificationHome = normalized(launchCommand.verificationHome)
-        launchCommand.environment = normalizedEnvironment(launchCommand.environment)
-        return launchCommand
     }
 
     private static func isSafeEnvironmentValue(_ value: String) -> Bool {
@@ -659,7 +627,6 @@ struct SurfaceResumeApprovalRecord: Codable, Equatable, Identifiable, Sendable {
         // persists and signs an execution-location field. Bindings from an
         // untrusted session file never match an approval.
         guard !binding.isUntrustedSessionImportBinding,
-              binding.launchFlavor == .local,
               !commandPrefix.isEmpty,
               let tokens = SurfaceResumeCommandCanonicalizer.tokens(from: binding.command),
               tokens.count >= commandPrefix.count,
@@ -1011,6 +978,13 @@ enum SurfaceResumeApprovalSignature {
     }
 }
 
+enum SurfaceResumeApprovalLookup<Value> {
+    case pendingSigningSecret
+    case resolved(Value)
+}
+
+extension SurfaceResumeApprovalLookup: Sendable where Value: Sendable {}
+
 enum SurfaceResumeApprovalStore {
     static let didChangeNotification = Notification.Name("cmdr.surfaceResumeApprovalsDidChange")
     private static let legacyFileName = "resume-commands.json"
@@ -1019,14 +993,6 @@ enum SurfaceResumeApprovalStore {
     private static let settingsRecordsKey = "resumeCommands"
     private static let keychainService = "com.cmdrterm.app.surface-resume-approvals"
     private static let keychainAccount = "hmac-secret-v1"
-    private static let signingSecretCache = SurfaceResumeApprovalSigningSecretCache(
-        loader: {
-            SurfaceResumeApprovalStore.loadOrCreateSigningSecret(fileManager: .default)
-        },
-        schedule: { job in
-            SurfaceResumeApprovalSigningSecretCache.utilityTask(job)
-        }
-    )
 
     struct StoredFile: Codable {
         var version: Int
@@ -1125,6 +1091,23 @@ enum SurfaceResumeApprovalStore {
         return proposalNeedsApproval(binding: binding, existingRecord: existingRecord)
     }
 
+    static func proposalNeedsApproval(
+        binding: SurfaceResumeBindingSnapshot,
+        existingRecord: SurfaceResumeApprovalRecord?
+    ) -> Bool {
+        guard !binding.isCLIBinding, !binding.isUntrustedSessionImportBinding else {
+            return false
+        }
+        guard !binding.isProcessDetected, !binding.isAgentHookBinding else {
+            return false
+        }
+        guard SurfaceResumeCommandCanonicalizer.isShellExpansionSafeCommand(binding.command) else {
+            return false
+        }
+        guard let existingRecord else { return true }
+        return existingRecord.policy == .prompt
+    }
+
     static func applyingPromptlessCLIManualApprovalIfNeeded(
         to binding: SurfaceResumeBindingSnapshot,
         existingRecord: SurfaceResumeApprovalRecord?,
@@ -1164,15 +1147,10 @@ enum SurfaceResumeApprovalStore {
         guard !binding.isUntrustedSessionImportBinding else {
             return nil
         }
-        // Location-scoped signed records are the follow-up if remote approvals are wanted.
-        guard binding.launchFlavor == .local else {
-            return nil
-        }
         guard SurfaceResumeCommandCanonicalizer.isShellExpansionSafeCommand(binding.command) else {
             return nil
         }
-        let resolution = signingSecretResolution(explicit: signingSecret, fileManager: fileManager)
-        guard case let .ready(signingSecret?) = resolution,
+        guard let signingSecret = resolveSigningSecret(explicit: signingSecret, fileManager: fileManager),
               let tokens = SurfaceResumeCommandCanonicalizer.tokens(from: binding.command) else {
             return nil
         }
@@ -1230,8 +1208,9 @@ enum SurfaceResumeApprovalStore {
         fileManager: FileManager = .default,
         signingSecret: Data? = nil
     ) -> Bool {
-        let resolution = signingSecretResolution(explicit: signingSecret, fileManager: fileManager)
-        guard case let .ready(signingSecret?) = resolution else { return false }
+        guard let signingSecret = resolveSigningSecret(explicit: signingSecret, fileManager: fileManager) else {
+            return false
+        }
         var records = loadRecords(fileURL: fileURL, fileManager: fileManager)
         guard let index = records.firstIndex(where: { $0.id == recordId }) else { return false }
         var record = records[index]
@@ -1274,34 +1253,110 @@ enum SurfaceResumeApprovalStore {
 
     static func defaultSigningSecret(
         fileManager: FileManager = .default
-    ) -> SurfaceResumeApprovalSigningSecretResolution {
-        if let data = environmentSigningSecret() {
-            return .ready(data)
-        }
-        if fileManager === FileManager.default {
-            return signingSecretCache.value(isMainThread: Thread.isMainThread)
-        }
-        guard !Thread.isMainThread else { return .ready(nil) }
-        return .ready(loadOrCreateSigningSecret(fileManager: fileManager))
+    ) -> Data? {
+        resolveSigningSecret(explicit: nil, fileManager: fileManager)
     }
 
-    /// Starts the one-time Keychain/file lookup early while preserving the
-    /// nonblocking contract for the app's main thread.
-    static func preloadSigningSecret() {
-        guard environmentSigningSecret() == nil else { return }
-        signingSecretCache.preload { _ in }
-    }
+    static func preloadSigningSecret() {}
 
-    static var signingSecretIsReady: Bool {
-        environmentSigningSecret() != nil || signingSecretCache.isReady
-    }
+    static var signingSecretIsReady: Bool { true }
 
     static func whenSigningSecretReady(_ action: @escaping @Sendable () -> Void) {
-        guard environmentSigningSecret() == nil else {
-            action()
-            return
+        action()
+    }
+
+    static func resolveSigningSecret(
+        explicit signingSecret: Data?,
+        fileManager: FileManager
+    ) -> Data? {
+        if let signingSecret {
+            return signingSecret
         }
-        signingSecretCache.preload { _ in action() }
+        if let data = environmentSigningSecret() {
+            return data
+        }
+        return loadOrCreateSigningSecret(fileManager: fileManager)
+    }
+
+    static func applyingStoredApprovalLookup(
+        to binding: SurfaceResumeBindingSnapshot,
+        fileURL: URL = defaultURL(),
+        fileManager: FileManager = .default,
+        signingSecret: Data? = nil
+    ) -> SurfaceResumeApprovalLookup<SurfaceResumeBindingSnapshot> {
+        if binding.isUntrustedSessionImportBinding {
+            return .resolved(binding.forcingManualRestore())
+        }
+        if let trusted = trustedBinding(from: binding) {
+            return .resolved(trusted)
+        }
+        guard let secret = resolveSigningSecret(explicit: signingSecret, fileManager: fileManager) else {
+            return .resolved(bindingByApplying(record: nil, to: binding))
+        }
+        let record = bestRecord(
+            in: loadRecords(fileURL: fileURL, fileManager: fileManager)
+                .filter { $0.hasValidSignature(secret: secret) },
+            matching: binding
+        )
+        return .resolved(bindingByApplying(record: record, to: binding))
+    }
+
+    static func bindingWithoutStoredApproval(
+        to binding: SurfaceResumeBindingSnapshot
+    ) -> SurfaceResumeBindingSnapshot {
+        trustedBinding(from: binding) ?? bindingByApplying(record: nil, to: binding)
+    }
+
+    private static func trustedBinding(
+        from binding: SurfaceResumeBindingSnapshot
+    ) -> SurfaceResumeBindingSnapshot? {
+        if binding.isProcessDetected {
+            var trusted = binding
+            trusted.autoResume = true
+            trusted.approvalPolicy = .auto
+            trusted.approvalRecordId = nil
+            return trusted
+        }
+        if binding.isAgentHookBinding {
+            var trusted = binding
+            trusted.autoResume = binding.autoResume == true
+            trusted.approvalPolicy = trusted.autoResume == true ? .auto : .manual
+            trusted.approvalRecordId = nil
+            return trusted
+        }
+        return nil
+    }
+
+    private static func bestRecord(
+        in records: [SurfaceResumeApprovalRecord],
+        matching binding: SurfaceResumeBindingSnapshot
+    ) -> SurfaceResumeApprovalRecord? {
+        records
+            .filter { $0.matches(binding) }
+            .sorted { lhs, rhs in
+                if lhs.commandPrefix.count != rhs.commandPrefix.count {
+                    return lhs.commandPrefix.count > rhs.commandPrefix.count
+                }
+                return lhs.updatedAt > rhs.updatedAt
+            }
+            .first
+    }
+
+    private static func bindingByApplying(
+        record: SurfaceResumeApprovalRecord?,
+        to binding: SurfaceResumeBindingSnapshot
+    ) -> SurfaceResumeBindingSnapshot {
+        var effective = binding
+        guard let record else {
+            effective.autoResume = false
+            effective.approvalPolicy = .manual
+            effective.approvalRecordId = nil
+            return effective
+        }
+        effective.approvalPolicy = record.policy
+        effective.approvalRecordId = record.id
+        effective.autoResume = record.policy == .auto
+        return effective
     }
 
     private static func environmentSigningSecret() -> Data? {
@@ -1398,8 +1453,7 @@ enum SurfaceResumeApprovalStore {
             return .missing
         }
         do {
-            let sanitized = try JSONCParser.preprocess(data: data)
-            guard let root = try JSONSerialization.jsonObject(with: sanitized, options: []) as? [String: Any] else {
+            guard let root = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
                 return .invalid
             }
             return .parsed(root)
@@ -1421,10 +1475,6 @@ enum SurfaceResumeApprovalStore {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let recordsData = try encoder.encode(records)
             let recordsValue = try JSONSerialization.jsonObject(with: recordsData, options: [])
-            guard let recordsJSON = String(data: recordsData, encoding: .utf8) else {
-                return false
-            }
-
             let data: Data
             switch rootLoadResult {
             case .missing:
@@ -1443,24 +1493,14 @@ enum SurfaceResumeApprovalStore {
                 return false
             case .parsed:
                 guard let existingData = fileManager.contents(atPath: fileURL.path),
-                      let decodedSource = try? JSONCParser.source(data: existingData),
-                      let updatedSource = JSONCObjectEditor.setNestedObjectProperty(
-                          parentKey: settingsTerminalSectionKey,
-                          childKey: settingsRecordsKey,
-                          childValueJSON: recordsJSON,
-                          in: decodedSource.text
-                      ) else {
+                      var root = try JSONSerialization.jsonObject(with: existingData, options: []) as? [String: Any] else {
                     return false
                 }
-                guard let updatedData = updatedSource.data(using: decodedSource.encoding) else {
-                    return false
-                }
-                let sanitized = try JSONCParser.preprocess(data: updatedData)
-                guard let root = try JSONSerialization.jsonObject(with: sanitized, options: []) as? [String: Any],
-                      JSONSerialization.isValidJSONObject(root) else {
-                    return false
-                }
-                data = updatedData
+                var terminalSection = root[settingsTerminalSectionKey] as? [String: Any] ?? [:]
+                terminalSection[settingsRecordsKey] = recordsValue
+                root[settingsTerminalSectionKey] = terminalSection
+                guard JSONSerialization.isValidJSONObject(root) else { return false }
+                data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
             }
 
             try fileManager.createDirectory(
@@ -1554,7 +1594,6 @@ struct SessionTerminalPanelSnapshot: Codable, Sendable {
     /// projected request while its coordinator still owns the request.
     var fontSizeChangeTokens: [UUID]?
     var scrollback: String?
-    var agent: SessionRestorableAgentSnapshot?
     var tmuxStartCommand: String?
     var hibernation: SessionAgentHibernationSnapshot?
     var resumeBinding: SurfaceResumeBindingSnapshot?
@@ -1569,16 +1608,12 @@ struct SessionTerminalPanelSnapshot: Codable, Sendable {
     var wasAgentRunning: Bool?
     /// Whether the terminal has received user input. Nil means unknown in older snapshots.
     var hasReceivedExplicitInput: Bool?
-    /// The Claude Code background session this pane was viewing through
-    /// `claude attach`. Restore reattaches it instead of resuming a second writer.
-    var claudeBackgroundViewer: ClaudeBackgroundSessionViewer?
 
     init(
         workingDirectory: String? = nil,
         fontSize: Float? = nil,
         fontSizeChangeTokens: [UUID]? = nil,
         scrollback: String? = nil,
-        agent: SessionRestorableAgentSnapshot? = nil,
         tmuxStartCommand: String? = nil,
         hibernation: SessionAgentHibernationSnapshot? = nil,
         resumeBinding: SurfaceResumeBindingSnapshot? = nil,
@@ -1587,14 +1622,12 @@ struct SessionTerminalPanelSnapshot: Codable, Sendable {
         isRemoteTerminal: Bool? = nil,
         remotePTYSessionID: String? = nil,
         wasAgentRunning: Bool? = nil,
-        hasReceivedExplicitInput: Bool? = nil,
-        claudeBackgroundViewer: ClaudeBackgroundSessionViewer? = nil
+        hasReceivedExplicitInput: Bool? = nil
     ) {
         self.workingDirectory = workingDirectory
         self.fontSize = fontSize
         self.fontSizeChangeTokens = fontSizeChangeTokens
         self.scrollback = scrollback
-        self.agent = agent
         self.tmuxStartCommand = tmuxStartCommand
         self.hibernation = hibernation
         self.resumeBinding = resumeBinding
@@ -1604,7 +1637,6 @@ struct SessionTerminalPanelSnapshot: Codable, Sendable {
         self.remotePTYSessionID = remotePTYSessionID
         self.wasAgentRunning = wasAgentRunning
         self.hasReceivedExplicitInput = hasReceivedExplicitInput
-        self.claudeBackgroundViewer = claudeBackgroundViewer
     }
 }
 
@@ -1753,18 +1785,12 @@ struct SessionPanelSnapshot: Codable, Sendable {
     var isManuallyUnread: Bool
     var hasUnreadIndicator: Bool? = nil
     var restoredUnreadContributesToWorkspace: Bool? = nil
-    var notifications: [SessionNotificationSnapshot]? = nil
     var gitBranch: SessionGitBranchSnapshot?
     var listeningPorts: [Int]
     var ttyName: String?
     var terminal: SessionTerminalPanelSnapshot?
-    var browser: SessionBrowserPanelSnapshot?
     var markdown: SessionMarkdownPanelSnapshot?
     var filePreview: SessionFilePreviewPanelSnapshot?
-    var rightSidebarTool: SessionRightSidebarToolPanelSnapshot?
-    var customSidebar: SessionCustomSidebarPanelSnapshot? = nil
-    var simulator: SessionSimulatorPanelSnapshot? = nil
-    var agentSession: SessionAgentSessionPanelSnapshot? = nil
     var project: SessionProjectPanelSnapshot?
     var workspaceTodo: SessionWorkspaceTodoPanelSnapshot? = nil
     var coderouterGuide: SessionCoderouterGuidePanelSnapshot? = nil
@@ -1839,7 +1865,6 @@ struct SessionWorkspaceSnapshot: Codable, Sendable {
     var groupId: UUID? = nil
     var isManuallyUnread: Bool? = nil
     var hasUnreadIndicator: Bool? = nil
-    var notifications: [SessionNotificationSnapshot]? = nil
     var terminalScrollBarHidden: Bool?
     var currentDirectory: String
     var focusedPanelId: UUID?
@@ -1854,13 +1879,9 @@ struct SessionWorkspaceSnapshot: Codable, Sendable {
     var logEntries: [SessionLogEntrySnapshot]
     var progress: SessionProgressSnapshot?
     var gitBranch: SessionGitBranchSnapshot?
-    var remote: SessionRemoteWorkspaceSnapshot?
     /// cmdr-tui cloud machine binding; absent in manifests written before the Cloud tree and for
     /// workspaces that are not cloud machines.
     var cloudVM: SessionCloudVMBindingSnapshot? = nil
-    /// Remote surfaces this workspace's panes projected (`SurfaceCatalog`); absent for
-    /// workspaces that only ever showed local panes, so older manifests decode unchanged.
-    var surfaceProjections: [SurfaceProjectionRecord]? = nil
     /// The team that owns each Cloud machine this workspace shows, by machine
     /// id. Restore reconnects those panes with that team even when another
     /// team is selected. Absent in manifests written before multi-team Cloud.
@@ -1873,7 +1894,6 @@ struct SessionWorkspaceSnapshot: Codable, Sendable {
     var taskStatusInferredAtOverride: String? = nil
     /// `true` when the workspace opted out of the status feature (None); absent for the default (feature engaged), so old manifests decode unchanged.
     var taskStatusHidden: Bool? = nil
-    var checklist: [SessionChecklistItemSnapshot]? = nil
     var dock: SessionSplitContainerSnapshot? = nil // Missing legacy fields continue to seed from dock.json.
 }
 extension SessionWorkspaceSnapshot: WorkspaceSessionRemoteRestoreSnapshot {}
@@ -1987,7 +2007,6 @@ extension AppSessionSnapshot: SessionSnapshotRepresenting {
                 hasher.combine(workspace.workspaceId)
                 for panel in workspace.panels {
                     hasher.combine(panel.id)
-                    hasher.combine(panel.terminal?.agent?.sessionId)
                     hasher.combine(panel.terminal?.resumeBinding != nil)
                 }
             }
