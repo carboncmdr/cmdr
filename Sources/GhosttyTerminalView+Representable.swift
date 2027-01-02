@@ -1,5 +1,5 @@
 import AppKit
-import CMDRMobileCore
+import CmdrTerminal
 import Bonsplit
 import CmdrTerminal
 import QuartzCore

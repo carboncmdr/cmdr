@@ -1,4 +1,3 @@
-import CmdrAgentChat
 import Foundation
 
 enum TextBoxAgentDetection: CaseIterable {
@@ -92,10 +91,6 @@ enum TextBoxAgentDetection: CaseIterable {
         return isClaude && containsNewline ? "ctrl+enter" : "return"
     }
 
-    static func composedPromptSubmitKey(containsNewline: Bool, agentKind: ChatAgentKind) -> String {
-        agentKind == .claude && containsNewline ? "ctrl+enter" : "return"
-    }
-
     static func boundedLaunchCommandContext(from rawCommand: String) -> String? {
         let command = rawCommand.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !command.isEmpty else { return nil }
@@ -177,12 +172,8 @@ enum TextBoxAgentDetection: CaseIterable {
         environment: [String: String]
     ) -> Bool {
         guard self == .ollama else { return true }
-        return CmdrTaskManagerCodingAgentDefinition.matchingDefinition(
-            processName: arguments.first ?? "",
-            processPath: arguments.first,
-            arguments: arguments,
-            environment: environment
-        )?.id == "ollama"
+        _ = environment
+        return arguments.dropFirst().first == "run"
     }
 
     private func matchesIdentity(_ rawValue: String) -> Bool {
@@ -209,12 +200,8 @@ enum TextBoxAgentDetection: CaseIterable {
         guard !tokens.isEmpty else { return false }
         let resolved = Self.resolvedCommandSegment(tokens)
         guard let executable = resolved.arguments.first else { return false }
-        if let matched = CmdrTaskManagerCodingAgentDefinition.matchingDefinition(
-            processName: executable,
-            processPath: executable,
-            arguments: resolved.arguments,
-            environment: resolved.environment
-        ), launchDefinitionIDs.contains(matched.id) {
+        let basename = (executable as NSString).lastPathComponent.lowercased()
+        if launchDefinitionIDs.contains(basename) || matchesIdentity(basename) {
             return true
         }
 
