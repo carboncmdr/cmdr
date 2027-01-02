@@ -1,5 +1,4 @@
 import CmdrFoundation
-import CmdrBrowser
 import AppKit
 import CmdrSidebarProviderKit
 import SwiftUI
@@ -342,10 +341,5 @@ final class CmdrExtensionSidebarInspectorWindowController {
     }
 }
 
-/// Extension sidebar row web view: completes routed undo/redo chords with the
-/// app's keyboard-layout-aware check.
-private final class ExtensionSidebarWebView: CmdrUndoableWebView {
-    override func isWebContentUndoRedoCommandEquivalent(_ event: NSEvent) -> Bool {
-        event.cmdrIsUndoRedoCommandEquivalent
-    }
-}
+/// Extension sidebar row web view.
+private final class ExtensionSidebarWebView: WKWebView {}

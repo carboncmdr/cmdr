@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import CmdrTerminal
 import CmdrTerminalCore
@@ -238,29 +237,11 @@ extension GhosttyApp {
                     target: target
                 )
                 if case .pasteCloudImages = plan {
-                    // The daemon pastes on the authenticated lease. Complete the
-                    // Ghostty request empty so no Mac path enters manual I/O.
-                    requestTerminalSurface.hostedView.beginImageTransferIndicator(
-                        for: operation,
-                        onCancel: {}
+                    preparedContent.cleanupTransferredTemporaryFiles(
+                        using: terminalPasteboard
                     )
-                    let task = Task { @MainActor in
-                        defer {
-                            requestTerminalSurface.hostedView.endImageTransferIndicator(for: operation)
-                            completeClipboardRequest(with: "")
-                        }
-                        do {
-                            try await requestTerminalSurface.pasteCloudImages(
-                                fileURLs,
-                                operation: operation
-                            )
-                        } catch is CancellationError {
-                            _ = operation.cancel()
-                        } catch {
-                            _ = operation.finish()
-                        }
-                    }
-                    operation.installCancellationHandler { task.cancel() }
+                    _ = operation.finish()
+                    completeClipboardRequest(with: "")
                     return
                 }
 

@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import CmdrSettings
 import Foundation
@@ -274,5 +273,64 @@ final class ManagedPolicyEnforcementObserver {
                 object: nil
             )
         }
+    }
+}
+
+
+/// Whether the embedded browser is available, and the change signal gated UI
+/// observes.
+enum BrowserAvailabilitySettings {
+    static let disabledKey = "browserDisabledOverride"
+    static let didChangeNotification = Notification.Name("cmdr.browserAvailabilityDidChange")
+    static let defaultDisabled = false
+
+    static func isDisabled(defaults: UserDefaults = .standard) -> Bool {
+        // An MDM configuration profile (DisableEmbeddedBrowser) wins over
+        // every user-level source and cannot be overridden from the app.
+        if isManagedByPolicy {
+            return true
+        }
+        if defaults.object(forKey: disabledKey) == nil {
+            return defaultDisabled
+        }
+        return defaults.bool(forKey: disabledKey)
+    }
+
+    static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
+        !isDisabled(defaults: defaults)
+    }
+
+    static func setDisabled(_ disabled: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(disabled, forKey: disabledKey)
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
+    }
+
+    /// Whether the UI should offer a browser-*creating* affordance at all.
+    static func offersBrowserAffordance(isEnabled: Bool) -> Bool {
+        isEnabled
+    }
+
+    /// Whether an MDM profile forces `DisableEmbeddedBrowser`.
+    static var isManagedByPolicy: Bool {
+        ManagedDevicePolicy().isEnforced(.disableEmbeddedBrowser)
+    }
+}
+
+/// MDM master switch for managed relay networking (`DisableIrohNetworking`).
+enum ManagedIrohNetworkingPolicy: Sendable {
+    private static let policy = ManagedDevicePolicy()
+
+    /// Whether a profile forces `DisableIrohNetworking`.
+    static var isDisabled: Bool {
+        policy.isEnforced(.disableIrohNetworking)
+    }
+
+    static var isEnabled: Bool { !isDisabled }
+
+    static var disabledMessage: String {
+        String(
+            localized: "managedPolicy.irohNetworking.disabled",
+            defaultValue: "Cmdr relay networking is disabled by your organization."
+        )
     }
 }

@@ -1,5 +1,4 @@
 import AppKit
-import CmdrExtensionSidebarExamples
 import CmdrFoundation
 import CmdrSettings
 import CmdrSettingsUI
@@ -41,7 +40,7 @@ enum CmdrExtensionSidebarSelection {
     }
 
     static var providers: [any CmdrSidebarProvider] {
-        SidebarExamples.providers
+        []
     }
 
     // MARK: - Custom sidebars (beta)

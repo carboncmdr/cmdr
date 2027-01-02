@@ -1,4 +1,3 @@
-import CMDRDebugLog
 import CmdrTerminal
 import CmdrTerminalCore
 import Foundation
