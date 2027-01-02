@@ -1,4 +1,3 @@
-import CmdrCloud
 import Foundation
 import CmdrTerminalCore
 import Combine
@@ -58,7 +57,6 @@ final class TerminalPanel: Panel, ObservableObject {
 
     @Published private(set) var tmuxLayoutReport: TmuxPaneLayoutReport?
     let shellActivity = TerminalPanelShellActivityModel()
-    let restoreRecovery = AgentRestoreRecoveryPresentation()
     let textBoxState = TerminalPanelTextBoxState()
     @Published var isTextBoxActive: Bool = false
     @Published var textBoxContent: String = ""
@@ -104,20 +102,8 @@ final class TerminalPanel: Panel, ObservableObject {
     /// (hostedView.window == nil) until the user switches workspaces.
     @Published var viewReattachToken: UInt64 = 0
 
-    @Published var agentHibernationPhase: AgentHibernationPanelPhase = .live
-    /// Set when an agent woken from hibernation did not come back; drives
-    /// `AgentWakeFailureBanner`.
-    @Published var agentWakeFailure: AgentWakeFailure?
-    /// Set by the owning workspace while `agentWakeFailure` is shown.
-    var onRequestAgentWakeRetry: (() -> Void)?
-    var onDismissAgentWakeFailure: (() -> Void)?
-    /// A native cloud pane's live attachment state (nil for local terminals).
-    /// Written only by the owning cloud session; the view shows it.
-    var cloudAttachment: CloudTerminalAttachmentStatus?
 
     var onRequestWorkspacePaneFlash: ((WorkspaceAttentionFlashReason) -> Void)?
-    var onRequestAgentHibernationResume: ((Bool) -> Bool)?
-    var onRequestAgentHibernationTerminationRetry: (() -> Void)?
     /// Optional owner hook for a manual mirror that becomes the active pane.
     /// Ordinary terminals leave this unset.
     var onTerminalFocus: (() -> Void)?
@@ -371,9 +357,7 @@ final class TerminalPanel: Panel, ObservableObject {
     }
 
     func handleTextBoxEscape() {
-        if containerAgentLifecycleStateForTextBoxEscape == .running {
-            _ = sendNamedKeyResult(TextBoxTerminalKey.escape.rawValue)
-        }
+        _ = sendNamedKeyResult(TextBoxTerminalKey.escape.rawValue)
         let hadTextBoxView = textBoxInputView != nil
         let didFocusTerminal = focusTerminalSurface(
             respectForeignFirstResponder: false,
@@ -382,13 +366,8 @@ final class TerminalPanel: Panel, ObservableObject {
         shouldHideTextBoxOnNextEscape = isTextBoxActive && (hadTextBoxView || didFocusTerminal)
     }
 
-    private var containerAgentLifecycleStateForTextBoxEscape: AgentHibernationLifecycleState {
-        if let dock = DockSplitStore.liveStore(containingPanel: id) {
-            return dock.agentLifecycleStateForTextBoxEscape(panelId: id)
-        }
-        return surface.owningWorkspace()?
-            .agentLifecycleStateForTextBoxEscape(panelId: id) ?? .unknown
-    }
+    /// Agent hibernation was removed; panels are always live.
+    var isAgentHibernated: Bool { false }
 
     @discardableResult
     func consumeTextBoxHideEscapeIfArmed(in window: NSWindow?) -> Bool {
@@ -613,10 +592,6 @@ final class TerminalPanel: Panel, ObservableObject {
     }
 
     func focus(focusTransactionId: UUID?) {
-        if isAgentHibernated {
-            _ = requestAgentHibernationResume(focus: true)
-            return
-        }
         focusTerminalSurface(
             respectForeignFirstResponder: true,
             focusTransactionId: focusTransactionId
@@ -686,12 +661,6 @@ final class TerminalPanel: Panel, ObservableObject {
 
     func close() {
         isClosingPanel = true
-        GlobalSearchCoordinator.shared.purgePanel(id: id)
-        AgentHibernationController.shared.discardTrackingStateForClosedPanel(
-            workspaceId: workspaceId,
-            panelId: id
-        )
-        discardAgentHibernationPhaseForPermanentClose()
         discardTextBoxContentForClose()
         removeOwnedSessionScrollbackReplayArtifact()
         // Detach from the window portal on real close so stale hosted views
@@ -774,37 +743,16 @@ final class TerminalPanel: Panel, ObservableObject {
     }
 
     func performBindingAction(_ action: String) -> Bool {
-        guard !isAgentHibernated else { return false }
-        return surface.performExplicitInputBindingAction(action)
+        surface.performExplicitInputBindingAction(action)
     }
 
     @discardableResult
     func clearScreenKeepingScrollback() -> Bool {
-        resumeForExplicitInputIfNeeded()
-        return surface.clearScreenKeepingScrollback()
+        surface.clearScreenKeepingScrollback()
     }
 
-    private func resumeForExplicitInputIfNeeded() {
-        guard isAgentHibernated else { return }
-        _ = requestAgentHibernationResume(focus: false)
-    }
-
-    /// A viewer attaching from another device is visiting this terminal, the
-    /// same as selecting its tab here. Resume a hibernated agent so the attach
-    /// mirrors a live runtime instead of a torn-down surface.
-    func resumeAgentHibernationForRemoteAttach() {
-        guard isAgentHibernated else { return }
-        _ = requestAgentHibernationResume(focus: false)
-    }
-
-    @discardableResult
-    private func requestAgentHibernationResume(focus: Bool) -> Bool {
-        guard isAgentHibernated else { return false }
-        if let onRequestAgentHibernationResume {
-            return onRequestAgentHibernationResume(focus)
-        }
-        return prepareAgentHibernationResume().didResume
-    }
+    /// Kept for control-socket compatibility; agent hibernation was removed.
+    func resumeAgentHibernationForRemoteAttach() {}
 
     func hasSelection() -> Bool {
         surface.hasSelection()
@@ -815,8 +763,6 @@ final class TerminalPanel: Panel, ObservableObject {
     }
 
     func triggerFlash(reason: WorkspaceAttentionFlashReason) {
-        guard NotificationPaneFlashSettings.isEnabled() else { return }
-
         let style = GhosttySurfaceScrollView.flashStyle(for: reason)
         let now = ProcessInfo.processInfo.systemUptime
         if case .notification = style,
@@ -824,17 +770,11 @@ final class TerminalPanel: Panel, ObservableObject {
             return
         }
         attentionFlashActiveUntil = now + FocusFlashPattern.current.duration
-
-        switch TmuxOverlayExperimentSettings.target() {
-        case .bonsplitPane:
-            if let onRequestWorkspacePaneFlash {
-                onRequestWorkspacePaneFlash(reason)
-                return
-            }
-            hostedView.triggerFlash(style: style)
-        case .surface, .tmuxActivePane:
-            hostedView.triggerFlash(style: style)
+        if let onRequestWorkspacePaneFlash {
+            onRequestWorkspacePaneFlash(reason)
+            return
         }
+        hostedView.triggerFlash(style: style)
     }
 
     func triggerNotificationDismissFlash() {
@@ -880,9 +820,6 @@ final class TerminalPanel: Panel, ObservableObject {
 
     @discardableResult
     func restoreFocusIntent(_ intent: PanelFocusIntent) -> Bool {
-        if isAgentHibernated {
-            return requestAgentHibernationResume(focus: true)
-        }
         switch intent {
         case .panel:
             focus()
