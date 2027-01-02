@@ -4,9 +4,6 @@
    <FileRef
       location = "group:cmdr.xcodeproj">
    </FileRef>
-   <FileRef
-      location = "group:ios/cmdr-ios.xcodeproj">
-   </FileRef>
    <Group
       location = "container:Packages/Shared"
       name = "Packages (Shared)">
@@ -18,13 +15,6 @@
       </FileRef>
       <FileRef
          location = "group:CmdrTerminalSizing">
-      </FileRef>
-   </Group>
-   <Group
-      location = "container:Packages/iOS"
-      name = "Packages (iOS)">
-      <FileRef
-         location = "container:ios/cmdrPackage">
       </FileRef>
    </Group>
    <Group

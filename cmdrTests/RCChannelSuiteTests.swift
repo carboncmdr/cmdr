@@ -1,4 +1,3 @@
-import CmdrCloud
 import CmdrFoundation
 import Foundation
 import Testing
@@ -12,16 +11,6 @@ import Testing
 /// Swift Testing coverage for the `rc` release channel, kept next to the suites
 /// it extends so the RC cases run under the same traits as their nightly twins.
 extension AuthEnvironmentTests {
-    @Test("rc bundle uses the cmdr-rc callback scheme")
-    func rcBundleUsesRCCallbackScheme() {
-        #expect(
-            AuthEnvironment.callbackScheme(
-                environment: [:],
-                bundleIdentifier: "com.cmdrterm.app.rc",
-                isDebugBuild: false
-            ) == "cmdr-rc"
-        )
-    }
 }
 
 extension CMDRCLIErrorOutputRegressionTests {

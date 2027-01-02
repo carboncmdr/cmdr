@@ -122,63 +122,7 @@ struct KeyboardShortcutModifierHoldHintsSettingsFileTests {
         }
     }
 
-    @Test
-    func malformedNotificationSoundDoesNotSkipPaneFlashColor() throws {
-        let defaults = UserDefaults.standard
-        let paneFlashColorKey = NotificationsCatalogSection().paneFlashColorHex.userDefaultsKey
-        try preservingDefaults(keys: [
-            NotificationSoundSettings.key,
-            paneFlashColorKey,
-            settingsFileBackupsDefaultsKey,
-            importedManagedDefaultsKey,
-        ]) {
-            defaults.set("#112233", forKey: paneFlashColorKey)
 
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try """
-            {
-              "notifications": {
-                "sound": "not-a-system-sound",
-                "paneFlashColor": "#ff69b4"
-              }
-            }
-            """.write(to: settingsFileURL, atomically: true, encoding: .utf8)
-
-            _ = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            #expect(defaults.string(forKey: paneFlashColorKey) == "#FF69B4")
-        }
-    }
-
-    @Test @MainActor
-    func focusControllerSeedsBonsplitHintEligibilityFromDisabledSetting() throws {
-        let defaults = UserDefaults.standard
-        let key = ShortcutHintDebugSettings.showModifierHoldHintsKey
-        try preservingDefaults(keys: [key]) {
-            defaults.set(false, forKey: key)
-
-            let manager = TabManager(autoWelcomeIfNeeded: false)
-            let workspace = manager.addWorkspace(select: true)
-            workspace.bonsplitController.tabShortcutHintsEnabled = true
-
-            _ = MainWindowFocusController(
-                windowId: UUID(),
-                window: nil,
-                tabManager: manager,
-                fileExplorerState: FileExplorerState()
-            )
-
-            #expect(!workspace.bonsplitController.tabShortcutHintsEnabled)
-        }
-    }
 
     private func preservingDefaults(keys: [String], _ body: () throws -> Void) throws {
         let defaults = UserDefaults.standard

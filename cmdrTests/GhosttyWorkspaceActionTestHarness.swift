@@ -41,8 +41,7 @@ final class GhosttyWorkspaceActionTestHarness {
         window.isReleasedWhenClosed = false
         app.registerMainWindow(
             window, windowId: windowID, tabManager: manager,
-            sidebarState: SidebarState(), sidebarSelectionState: SidebarSelectionState(),
-            fileExplorerState: FileExplorerState()
+            sidebarState: SidebarState(), sidebarSelectionState: SidebarSelectionState()
         )
         app.tabManager = manager
     }

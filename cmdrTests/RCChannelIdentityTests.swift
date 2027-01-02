@@ -1,6 +1,5 @@
 import CmdrFoundation
 import CmdrSettings
-import CmdrUpdater
 import Foundation
 import XCTest
 
@@ -83,15 +82,6 @@ final class RCChannelIdentityTests: XCTestCase {
         )
     }
 
-    func testResolvedFeedDetectsRCFromInfoFeedURL() {
-        let resolved = UpdateFeedResolver(hostArchitecture: .arm64).resolve(
-            infoFeedURL: "https://files.cmdr.com/rc/appcast.xml"
-        )
-        XCTAssertEqual(resolved.url, "https://files.cmdr.com/rc/appcast-arm64.xml")
-        XCTAssertEqual(resolved.channel, .rc)
-        XCTAssertFalse(resolved.isNightly)
-        XCTAssertFalse(resolved.usedFallback)
-    }
 }
 
 extension GhosttyConfigPathResolverTests {

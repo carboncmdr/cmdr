@@ -30,7 +30,7 @@ PRODUCTS_PREFIX = "app-host-products-v1-"
 TEST_TARGET = "cmdrTests"
 # Paths no target of the app host reads: cmdr.xcodeproj references none of
 # them. Narrower than e2e_warm_derived_data.py's list, which may skip bundled
-# resources (skills/cmdr-cua, Resources/*.md) because it rebuilds the app;
+# resources (Resources/*.md) because it rebuilds the app;
 # a rerun keeps CI's app as it is.
 OUTSIDE_THE_APP = (TEST_ROOT, "cmdrUITests/", ".github/", "docs/", "scripts/ci/", "tests/", "web/")
 SELECTOR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*(\(\))?)?)?$")

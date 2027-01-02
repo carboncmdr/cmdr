@@ -49,68 +49,6 @@ struct AppDelegateMoveTabToNewWorkspaceTests {
         #expect(result.paneId == destinationWorkspace.paneId(forPanelId: movedPanel.id)?.id)
     }
 
-    @Test
-    func moveSurfaceToNewWorkspaceFlushesPendingTitleBeforeDerivingDestinationTitle() async throws {
-        let suiteName = "AppDelegateMoveSurfaceTitle.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let settings = UserDefaultsSettingsClient(defaults: defaults)
-        let catalog = SettingCatalog()
-        settings.set(true, for: catalog.terminal.titleUpdateCoalescingEnabled)
-        settings.set(500, for: catalog.terminal.titleUpdateCoalescingMilliseconds)
-
-        let scheduler = ManualCoalescerScheduler()
-        let manager = TabManager(
-            panelTitleUpdateCoalescer: NotificationBurstCoalescer(
-                schedule: scheduler.schedule(delay:action:)
-            ),
-            settings: settings
-        )
-        let app = AppDelegate()
-        let windowId = UUID()
-        app.registerMainWindowContextForTesting(windowId: windowId, tabManager: manager)
-        defer { app.unregisterMainWindowContextForTesting(windowId: windowId) }
-
-        let workspace = try XCTUnwrap(manager.selectedWorkspace)
-        let paneId = try XCTUnwrap(workspace.bonsplitController.allPaneIds.first)
-        let remainingPanelId = try XCTUnwrap(workspace.focusedPanelId)
-        let movedPanel = try XCTUnwrap(workspace.newTerminalSurface(inPane: paneId, focus: false))
-        let movedTitle = "Moved Surface Title - grok"
-
-        NotificationCenter.default.post(
-            name: .ghosttyDidSetTitle,
-            object: workspace.terminalPanel(for: movedPanel.id)?.surface,
-            userInfo: [
-                GhosttyNotificationKey.tabId: workspace.id,
-                GhosttyNotificationKey.surfaceId: movedPanel.id,
-                GhosttyNotificationKey.title: movedTitle
-            ]
-        )
-
-        await drainMainQueue()
-        #expect(scheduler.delays == [0.5])
-        #expect(workspace.panelTitles[movedPanel.id] != movedTitle)
-        #expect(workspace.title != movedTitle)
-
-        let result = try XCTUnwrap(app.moveSurfaceToNewWorkspace(
-            panelId: movedPanel.id,
-            focus: false,
-            focusWindow: false
-        ))
-        let destinationWorkspace = try XCTUnwrap(manager.tabs.first { $0.id == result.destinationWorkspaceId })
-
-        #expect(workspace.panels[movedPanel.id] == nil)
-        #expect(workspace.panels[remainingPanelId] != nil)
-        #expect(destinationWorkspace.customTitle == nil)
-        #expect(destinationWorkspace.title == movedTitle)
-        #expect(destinationWorkspace.panelTitle(panelId: movedPanel.id) == movedTitle)
-
-        scheduler.fire(at: 0)
-        #expect(destinationWorkspace.title == movedTitle)
-        #expect(destinationWorkspace.panelTitle(panelId: movedPanel.id) == movedTitle)
-    }
 
     @Test
     func moveSurfaceToNewWorkspacePreservesTerminalTextBoxStateWhenDefaultsEnabled() throws {
@@ -161,40 +99,6 @@ struct AppDelegateMoveTabToNewWorkspaceTests {
         #expect(destinationPanel.preferredFocusIntentForActivation() != .terminal(.textBoxInput))
     }
 
-    @Test
-    func moveBrowserBonsplitTabToNewWorkspaceRequestsAddressBarFocus() throws {
-        let app = AppDelegate()
-        let windowId = UUID()
-        let manager = TabManager()
-        app.registerMainWindowContextForTesting(windowId: windowId, tabManager: manager)
-        defer { app.unregisterMainWindowContextForTesting(windowId: windowId) }
-
-        let sourceWorkspace = try XCTUnwrap(manager.selectedWorkspace)
-        let sourcePaneId = try XCTUnwrap(sourceWorkspace.bonsplitController.allPaneIds.first)
-        let browserPanel = try XCTUnwrap(
-            sourceWorkspace.newBrowserSurface(
-                inPane: sourcePaneId,
-                url: try XCTUnwrap(URL(string: "https://example.com")),
-                focus: false
-            )
-        )
-        let browserTabId = try XCTUnwrap(sourceWorkspace.surfaceIdFromPanelId(browserPanel.id)?.uuid)
-        browserPanel.noteWebViewFocused()
-        #expect(browserPanel.preferredFocusIntentForActivation() == .browser(.webView))
-
-        let result = try XCTUnwrap(app.moveBonsplitTabToNewWorkspace(
-            tabId: browserTabId,
-            focus: true,
-            focusWindow: false
-        ))
-
-        let destinationWorkspace = try XCTUnwrap(manager.tabs.first { $0.id == result.destinationWorkspaceId })
-        let movedBrowserPanel = try XCTUnwrap(destinationWorkspace.panels[browserPanel.id] as? BrowserPanel)
-        #expect(destinationWorkspace.panels.count == 1)
-        #expect(!destinationWorkspace.panels.values.contains { $0 is TerminalPanel })
-        #expect(destinationWorkspace.focusedPanelId == movedBrowserPanel.id)
-        #expect(movedBrowserPanel.preferredFocusIntentForActivation() == .browser(.addressBar))
-    }
 
     @Test
     func moveSurfaceToNewWorkspaceRejectsOnlyPanel() throws {
@@ -456,32 +360,4 @@ struct AppDelegateMoveTabToNewWorkspaceTests {
         }
     }
 
-    private final class ManualCoalescerScheduler {
-        private struct PendingFlush {
-            var isCancelled = false
-            let action: @MainActor () -> Void
-        }
-
-        private var pendingFlushes: [PendingFlush] = []
-        private(set) var delays: [TimeInterval] = []
-
-        @MainActor
-        func schedule(
-            delay: TimeInterval,
-            action: @escaping @MainActor () -> Void
-        ) -> NotificationBurstCoalescer.Cancellation {
-            let index = pendingFlushes.count
-            delays.append(delay)
-            pendingFlushes.append(PendingFlush(action: action))
-            return { [weak self] in
-                self?.pendingFlushes[index].isCancelled = true
-            }
-        }
-
-        @MainActor
-        func fire(at index: Int) {
-            guard pendingFlushes.indices.contains(index), !pendingFlushes[index].isCancelled else { return }
-            pendingFlushes[index].action()
-        }
-    }
 }

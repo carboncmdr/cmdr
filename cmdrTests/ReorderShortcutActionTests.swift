@@ -1,5 +1,4 @@
 import Bonsplit
-import CmdrCanvasUI
 import CmdrSettings
 import Foundation
 import Testing
@@ -10,19 +9,6 @@ import Testing
 @testable import cmdr
 #endif
 
-@MainActor
-private final class ReorderCanvasViewportSpy: CanvasViewportControlling {
-    var modelDidChangeCount = 0
-    var currentMagnification: CGFloat = 1
-    var currentCenterInCanvas: CGPoint = .zero
-
-    func revealPane(_ panelId: UUID, animated: Bool) {}
-    func toggleOverview() {}
-    func zoom(by factor: CGFloat) {}
-    func resetZoom() {}
-    func setViewport(center: CGPoint, magnification: CGFloat?) {}
-    func modelDidChangeExternally(animated: Bool) { modelDidChangeCount += 1 }
-}
 
 @MainActor
 @Suite("Reorder shortcut actions", .serialized)
@@ -64,42 +50,6 @@ struct ReorderShortcutActionTests {
         #expect(panelOrder(in: workspace, paneId: paneId) == [panelId])
     }
 
-    @Test func selectedCanvasSurfaceMovesWithinVisiblePaneWithoutMutatingSplitOrder() throws {
-        let workspace = Workspace()
-        let firstPanelId = try #require(workspace.focusedPanelId)
-        let splitPaneId = try #require(workspace.paneId(forPanelId: firstPanelId))
-        let secondPanel = try #require(workspace.newTerminalSurface(inPane: splitPaneId, focus: false))
-        let thirdPanel = try #require(workspace.newTerminalSurface(inPane: splitPaneId, focus: false))
-        let splitOrder = panelOrder(in: workspace, paneId: splitPaneId)
-        try #require(splitOrder.first == firstPanelId)
-
-        workspace.canvasModel.syncPanes(panelIds: splitOrder, focusedPanelId: firstPanelId)
-        #expect(workspace.canvasModel.joinPanel(secondPanel.id, withPaneContaining: firstPanelId))
-        #expect(workspace.canvasModel.joinPanel(thirdPanel.id, withPaneContaining: firstPanelId))
-        workspace.setLayoutMode(.canvas)
-        workspace.focusPanel(firstPanelId)
-        let canvasPaneId = try #require(workspace.canvasModel.paneID(containing: firstPanelId))
-        let canvasOrder = try #require(
-            workspace.canvasModel.layout.panelIds(in: canvasPaneId)?.map(\.rawValue)
-        )
-        try #require(canvasOrder.first == firstPanelId)
-        let remainingCanvasPanelIds = canvasOrder.filter { $0 != firstPanelId }
-        try #require(remainingCanvasPanelIds.count == 2)
-        let viewport = ReorderCanvasViewportSpy()
-        workspace.canvasModel.viewport = viewport
-
-        #expect(workspace.moveSelectedSurface(by: -1))
-        #expect(viewport.modelDidChangeCount == 0)
-
-        #expect(workspace.moveSelectedSurface(by: 1))
-        #expect(viewport.modelDidChangeCount == 1)
-        #expect(
-            workspace.canvasModel.layout.panelIds(in: canvasPaneId)?.map(\.rawValue) ==
-                [remainingCanvasPanelIds[0], firstPanelId, remainingCanvasPanelIds[1]]
-        )
-        #expect(workspace.focusedPanelId == firstPanelId)
-        #expect(panelOrder(in: workspace, paneId: splitPaneId) == splitOrder)
-    }
 
     @Test func selectedWorkspaceMovesWithinItsPinTierAndStaysSelected() {
         let manager = TabManager()

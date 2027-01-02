@@ -1,7 +1,6 @@
 import Bonsplit
 import Foundation
 import Testing
-import CMDRAgentLaunch
 import CmdrTerminalCore
 
 #if canImport(cmdr_DEV)
@@ -174,61 +173,8 @@ struct WorkspacePromptSubmitTests {
         #expect(CmdrEventBus.shared.latestSequence == sequenceBeforeSubmit)
     }
 
-    @Test func testFeedPromptSubmitEventExtractsToolInputMessage() throws {
-        let manager = TabManager()
-        let first = manager.tabs[0]
-        let second = manager.addWorkspace(select: false, placementOverride: .end)
 
-        let event = WorkstreamEvent(
-            sessionId: "opencode-session",
-            hookEventName: .userPromptSubmit,
-            source: "opencode",
-            workspaceId: second.id.uuidString,
-            toolInputJSON: #"{"prompt":"  shipped from feed\npath  "}"#,
-            context: WorkstreamContext(lastUserMessage: "fallback message")
-        )
 
-        let outcome = try #require(
-            manager.handlePromptSubmit(
-                workspaceId: second.id,
-                message: event.submittedPromptMessage,
-                iMessageModeEnabled: true
-            )
-        )
-
-        #expect(outcome.messageRecorded)
-        #expect(outcome.reordered)
-        #expect(manager.tabs.map(\.id) == [second.id, first.id])
-        #expect(second.latestConversationMessage == "shipped from feed path")
-    }
-
-    @Test func testSubmittedPromptLengthReportsTheWholePromptNotTheCap() {
-        // The CLI caps message keys at 240 characters (239 plus U+2026) and
-        // publishes the submitted length beside the truncated value.
-        let truncated = String(repeating: "x", count: 239) + "\u{2026}"
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .userPromptSubmit,
-            source: "claude",
-            workspaceId: UUID().uuidString,
-            extraFieldsJSON: #"{"prompt":"\#(truncated)","prompt_length":1000}"#
-        )
-
-        #expect(event.submittedPromptMessage?.count == 240)
-        #expect(event.submittedPromptLength == 1000)
-    }
-
-    @Test func testSubmittedPromptLengthIsNilWhenTheProducerDidNotReportIt() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .userPromptSubmit,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            extraFieldsJSON: #"{"prompt":"short prompt"}"#
-        )
-
-        #expect(event.submittedPromptLength == nil)
-    }
 
     @Test func testPromptSubmitEventPublishesTheSubmittedLengthOverThePreviewLength() throws {
         CmdrEventBus.shared.resetForTesting()
@@ -282,66 +228,10 @@ struct WorkspacePromptSubmitTests {
         #expect(payload["message_length"] as? Int == 7)
     }
 
-    @Test func testFeedPromptSubmitEventFallsBackToContextMessage() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .userPromptSubmit,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            context: WorkstreamContext(lastUserMessage: "from context")
-        )
 
-        #expect(event.submittedPromptMessage == "from context")
-    }
 
-    @Test func testFeedPromptSubmitSkipsBlankContextBeforeExtraFields() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .userPromptSubmit,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            context: WorkstreamContext(lastUserMessage: " \n "),
-            extraFieldsJSON: #"{"message":"from extra fields"}"#
-        )
 
-        #expect(event.submittedPromptMessage == "from extra fields")
-    }
 
-    @Test func testFeedStopEventExtractsAssistantFinalMessageFromContext() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .stop,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            context: WorkstreamContext(assistantPreamble: "  finished\n\nthis  ")
-        )
-
-        #expect(event.assistantFinalMessage == "finished this")
-    }
-
-    @Test func testFeedStopEventExtractsAssistantFinalMessageFromExtraFields() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .stop,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            extraFieldsJSON: #"{"last_assistant_message":"  done\nfrom extra fields  "}"#
-        )
-
-        #expect(event.assistantFinalMessage == "done from extra fields")
-    }
-
-    @Test func testFeedSubagentStopDoesNotExtractParentAssistantFinalMessage() {
-        let event = WorkstreamEvent(
-            sessionId: "agent-session",
-            hookEventName: .subagentStop,
-            source: "codex",
-            workspaceId: UUID().uuidString,
-            context: WorkstreamContext(assistantPreamble: "subagent finished")
-        )
-
-        #expect(event.assistantFinalMessage == nil)
-    }
 
     @Test func testBlankSubmittedMessageDoesNotClearRecordedPreview() {
         let workspace = Workspace()
@@ -363,119 +253,12 @@ struct WorkspacePromptSubmitTests {
         #expect(IMessageModeSettings.isEnabled(defaults: defaults))
     }
 
-    @Test func testPromptScrollMarkerCapturesLiveBottom() throws {
-        let geometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 120, offset: 37, len: 20),
-            rowSpaceRevision: 7
-        )
-
-        let marker = try #require(TerminalPromptScrollMarker(geometry: geometry))
-
-        #expect(marker.topRow == 100)
-        #expect(marker.rowSpaceRevision == 7)
-    }
-
-    @Test func testPromptScrollMarkerTracksItsRowAsOutputAppends() throws {
-        let marker = try #require(TerminalPromptScrollMarker(
-            geometry: NotificationScrollRestoreGeometry(
-                scrollbar: GhosttyScrollbar(total: 120, offset: 100, len: 20),
-                rowSpaceRevision: 7
-            )
-        ))
-        let currentGeometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 220, offset: 200, len: 20),
-            rowSpaceRevision: 7
-        )
-
-        let fraction = try #require(marker.trackFraction(in: currentGeometry))
-
-        #expect(abs(fraction - 0.5) < 0.0001)
-    }
-
-    @Test func testPromptScrollMarkerExpiresWhenGhosttyRenumbersRows() throws {
-        let marker = try #require(TerminalPromptScrollMarker(
-            geometry: NotificationScrollRestoreGeometry(
-                scrollbar: GhosttyScrollbar(total: 120, offset: 100, len: 20),
-                rowSpaceRevision: 7
-            )
-        ))
-        let renumberedGeometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 120, offset: 100, len: 20),
-            rowSpaceRevision: 8
-        )
-
-        #expect(marker.trackFraction(in: renumberedGeometry) == nil)
-    }
-
-    @Test func testPromptScrollMarkerRecordedBeforeScrollbackAppearsStaysAtStart() throws {
-        let marker = try #require(TerminalPromptScrollMarker(
-            geometry: NotificationScrollRestoreGeometry(
-                scrollbar: GhosttyScrollbar(total: 20, offset: 0, len: 40),
-                rowSpaceRevision: 3
-            )
-        ))
-        let currentGeometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 80, offset: 60, len: 20),
-            rowSpaceRevision: 3
-        )
-
-        #expect(marker.topRow == 0)
-        #expect(marker.trackFraction(in: currentGeometry) == 0)
-    }
 
 
-    @Test func testPromptScrollMarkerActivationJumpsToCapturedRow() throws {
-        let initialGeometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 100, offset: 80, len: 20),
-            rowSpaceRevision: 1
-        )
-        let marker = try #require(TerminalPromptScrollMarker(geometry: initialGeometry))
-        let surfaceView = NotificationRecoveryRecordingSurfaceView(frame: .zero)
-        surfaceView.setAuthoritativeScrollbar(
-            initialGeometry.scrollbar,
-            rowSpaceRevision: initialGeometry.rowSpaceRevision
-        )
-        let hostedView = GhosttySurfaceScrollView(surfaceView: surfaceView)
-        let promptScrollView = try #require(
-            hostedView.subviews.compactMap { $0 as? GhosttyScrollView }.first
-        )
 
-        hostedView.recordPromptScrollMarker()
-        surfaceView.setAuthoritativeScrollbar(
-            GhosttyScrollbar(total: 180, offset: 160, len: 20),
-            rowSpaceRevision: 1
-        )
 
-        #expect(promptScrollView.activatePromptScrollMarker(marker))
-        #expect(surfaceView.performedRows == [80])
-        #expect(surfaceView.attemptedRowSpaceRevisions == [1])
-    }
 
-    @Test func testPromptScrollMarkerActivationRejectsRenumberedScrollback() throws {
-        let initialGeometry = NotificationScrollRestoreGeometry(
-            scrollbar: GhosttyScrollbar(total: 100, offset: 80, len: 20),
-            rowSpaceRevision: 1
-        )
-        let marker = try #require(TerminalPromptScrollMarker(geometry: initialGeometry))
-        let surfaceView = NotificationRecoveryRecordingSurfaceView(frame: .zero)
-        surfaceView.setAuthoritativeScrollbar(
-            initialGeometry.scrollbar,
-            rowSpaceRevision: initialGeometry.rowSpaceRevision
-        )
-        let hostedView = GhosttySurfaceScrollView(surfaceView: surfaceView)
-        let promptScrollView = try #require(
-            hostedView.subviews.compactMap { $0 as? GhosttyScrollView }.first
-        )
 
-        hostedView.recordPromptScrollMarker()
-        surfaceView.setAuthoritativeScrollbar(
-            GhosttyScrollbar(total: 180, offset: 160, len: 20),
-            rowSpaceRevision: 2
-        )
-
-        #expect(!promptScrollView.activatePromptScrollMarker(marker))
-        #expect(surfaceView.performedRows.isEmpty)
-    }
 
     @Test func testSubmittedMessageWithoutPanelIdLeavesPanelPromptsEmpty() {
         let workspace = Workspace()

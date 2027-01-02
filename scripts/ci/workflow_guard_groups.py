@@ -25,7 +25,7 @@ import workload_entrypoints
 GUARD_WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci-guards.yml"
 GUARD_JOB = "workflow-guard-tests"
 # A path a step runs directly, such as `python3 tests/x.py` or `./scripts/y.sh`.
-DIRECT_PATH = re.compile(r"(?:\./)?((?:tests(?:_v2)?|scripts|ios/tests)/[A-Za-z0-9_./-]+)")
+DIRECT_PATH = re.compile(r"(?:\./)?((?:tests(?:_v2)?|scripts)/[A-Za-z0-9_./-]+)")
 GROUP_CONDITION = re.compile(r"\$\{\{\s*matrix\.group\s*==\s*'([^']+)'\s*(?:&&\s*steps\.fast-guard\.outputs\.skip\s*!=\s*'true'\s*)?\}\}")
 # A guard job gates itself on the route that selects it, so the workflow also
 # names which route owns which job.
@@ -73,8 +73,6 @@ PATH_OWNERS = {
     ".github/workflows/web-complexity-trusted.yml": frozenset(("ci",)),
     ".github/workflows/cmdr-next-pr-merge-tree.yml": frozenset(("ci",)),
     "scripts/ci/publish_pr_merge_tree.py": frozenset(("ci",)),
-    ".github/workflows/iroh-v2-production-drift.yml": frozenset(("ci",)),
-    "tests/test_iroh_drift_issue.py": frozenset(("ci",)),
     ".github/workflows/feature-flag-review-drift.yml": frozenset(("ci",)),
     "tests/test_feature_flag_review_drift_issue.py": frozenset(("ci",)),
     ".github/review-fabric-policy.json": frozenset(("preflight",)),
@@ -83,8 +81,6 @@ PATH_OWNERS = {
     ".github/workflows/ios-testflight.yml": frozenset(("preflight", "ci", "release-ios")),
     "agent-chat/test/claude-environment.test.ts": frozenset(("preflight-agent-chat",)),
     "ghostty": frozenset(("release-tooling",)),
-    "ios/scripts/fetch-testflight-notes-history.sh": frozenset(("release-ios",)),
-    "ios/scripts/upload-testflight.sh": frozenset(("release-ios",)),
     # validate_test_execution_registry.py reads the recipe for the tests it runs.
     "scripts/verify-local.py": frozenset(("preflight", "ci")),
     # test_lint_feature_flags_scope.py reads its parser and registry discovery.
@@ -130,7 +126,6 @@ PATH_OWNERS = {
     "scripts/ci/run_ci_guards.py": frozenset(("ci",)),
     "scripts/ci/guards-local.sh": frozenset(("ci",)),
 
-    "scripts/ci/ios_upload_batch_decision.py": frozenset(("release-ios",)),
     "scripts/ci/peer_product_source.py": frozenset(("preflight",)),
     "scripts/ci/drop-previous-nightlies-with-other-sparkle-key.sh": frozenset(("release-notary",)),
     "scripts/ci/nightly-sparkle-key.sh": frozenset(("release-notary",)),
@@ -147,10 +142,6 @@ PATH_OWNERS = {
     "scripts/ci/run_with_timeout.py": frozenset(("app-host-execution", "app-host-watchdog")),
     # test_ci_xcodebuild_noninteractive_helper.py loads it by path.
     "scripts/ci/xcodebuild_noninteractive.py": frozenset(("app-host-watchdog",)),
-    # lint-ios-conventions-diff.sh runs lint-ios-package-conventions.sh, which
-    # runs the namespace linter, which imports the source mask.
-    "scripts/lint_swift_namespaces.py": frozenset(("release-ios",)),
-    "scripts/swift_source_mask.py": frozenset(("release-ios",)),
     # test_ci_reusable_workflow_permissions.py loads it; cmdr.ci.guard runs that.
     "scripts/ci/check_reusable_workflow_permissions.py": frozenset(("ci",)),
     "scripts/ci/require_swift_test_execution.py": frozenset(("app-host-execution",)),
@@ -177,10 +168,6 @@ PATH_OWNERS = {
     "scripts/ci/package_interface_fingerprint.py": frozenset(("ci",)),
     "scripts/ci/swift_incremental_diagnostics.py": frozenset(("preflight",)),
     "scripts/ci/test_execution_registry.py": frozenset(("preflight",)),
-    "skills/cmdr-cloud-vm/SKILL.md": frozenset(("preflight",)),
-    "skills/cmdr-cloud-vm/references/agent-workflows.md": frozenset(("preflight",)),
-    "skills/cmdr-cloud-vm/references/commands.md": frozenset(("preflight",)),
-    "skills/cmdr-cloud-vm/references/guest.md": frozenset(("preflight",)),
     "tests/test-execution.toml": frozenset(("preflight",)),
 }
 
@@ -211,7 +198,7 @@ def _determinism_scan(path: str) -> bool:
     if not path.endswith(DETERMINISM_SUFFIXES):
         return False
     if path.startswith(("cmdrTests/", "cmdrCLITests/", "cmdrCLITestSupport/",
-                        "cmdrUITests/", "ios/cmdrUITests/",
+                        "cmdrUITests/",
                         "tests/", "tests_v2/", "web/tests/", "webviews/test/")):
         return True
     return path.startswith("Packages/") and "/Tests/" in path

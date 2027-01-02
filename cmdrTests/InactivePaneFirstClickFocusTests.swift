@@ -1,5 +1,4 @@
 import XCTest
-import CmdrBrowser
 import AppKit
 import WebKit
 
@@ -55,19 +54,5 @@ final class InactivePaneFirstClickFocusTests: XCTestCase {
         XCTAssertFalse(view.acceptsFirstMouse(for: nil))
     }
 
-    func testMarkdownWebViewAcceptsFirstMouseWhenSettingEnabled() {
-        UserDefaults.standard.set(true, forKey: settingsKey)
 
-        let view = MarkdownWebView(frame: .zero, configuration: WKWebViewConfiguration())
-
-        XCTAssertTrue(view.acceptsFirstMouse(for: nil))
-    }
-
-    func testMarkdownWebViewRejectsFirstMouseWhenSettingDisabled() {
-        UserDefaults.standard.set(false, forKey: settingsKey)
-
-        let view = MarkdownWebView(frame: .zero, configuration: WKWebViewConfiguration())
-
-        XCTAssertFalse(view.acceptsFirstMouse(for: nil))
-    }
 }

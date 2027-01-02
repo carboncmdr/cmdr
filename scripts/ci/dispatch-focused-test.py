@@ -987,7 +987,7 @@ def main() -> int:
         "--scenario",
         type=Path,
         help="JSON dogfood tour for cmdrUITests/DogfoodScenarioUITests (the default test with this flag); "
-        "see skills/cmdr-testing/references/dogfood-scenarios.md. Combine with --frames to get its screenshots",
+        "combine with --frames to get its screenshots",
     )
     parser.add_argument("--timeout", type=positive_integer, default=120, help="per-test timeout in seconds (default: 120)")
     parser.add_argument("--job-timeout", type=positive_integer, default=45, help="job timeout in minutes, including compilation (default: 45)")

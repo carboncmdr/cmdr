@@ -3,7 +3,6 @@ import Testing
 import CmdrSettingsUI
 import CmdrSidebarProviderKit
 import CmdrSettings
-import CmdrSwiftRenderUI
 
 #if canImport(cmdr_DEV)
 @testable import cmdr_DEV
@@ -390,94 +389,7 @@ struct SidebarProviderMenuRegressionTests {
         #expect(isDirectory.boolValue)
     }
 
-    @Test
-    func customSidebarOnboardingCreatesValidatedStarterAndDiscoversIt() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cmdr-sidebar-onboarding-create-\(UUID().uuidString)", isDirectory: true)
-        let directory = root.appendingPathComponent("sidebars", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
 
-        let template = try #require(CustomSidebarOnboardingAssets().starterTemplate())
-        let first = CmdrExtensionSidebarSelection.writeCustomSidebar(
-            named: "my-sidebar.swift",
-            fileExtension: template.fileExtension,
-            source: template.source,
-            uniquingIfNeeded: false,
-            sidebarsDirectory: directory
-        )
-        guard case let .created(name, fileURL) = first else {
-            Issue.record("Expected starter creation, got \(first)")
-            return
-        }
-
-        #expect(name == "my-sidebar")
-        #expect(fileURL.lastPathComponent == "my-sidebar.swift")
-        #expect(CustomSidebarValidator().validate(fileURL: fileURL).errorMessage == nil)
-        #expect(
-            CmdrExtensionSidebarSelection.discoveredCustomSidebarNames(sidebarsDirectory: directory)
-                == ["my-sidebar"]
-        )
-
-        #expect(
-            CmdrExtensionSidebarSelection.writeCustomSidebar(
-                named: "my-sidebar",
-                fileExtension: template.fileExtension,
-                source: template.source,
-                uniquingIfNeeded: false,
-                sidebarsDirectory: directory
-            ) == .alreadyExists
-        )
-        #expect(
-            CmdrExtensionSidebarSelection.writeCustomSidebar(
-                named: "../escape",
-                fileExtension: template.fileExtension,
-                source: template.source,
-                uniquingIfNeeded: false,
-                sidebarsDirectory: directory
-            ) == .invalidName
-        )
-        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("escape.swift").path))
-    }
-
-    @Test
-    func customSidebarOnboardingCopiesBundledExampleWithoutOverwriting() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cmdr-sidebar-onboarding-example-\(UUID().uuidString)", isDirectory: true)
-        let directory = root.appendingPathComponent("sidebars", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let template = try #require(CustomSidebarOnboardingAssets().exampleTemplate(id: "agents-board"))
-        let first = CmdrExtensionSidebarSelection.writeCustomSidebar(
-            named: template.suggestedName,
-            fileExtension: template.fileExtension,
-            source: template.source,
-            uniquingIfNeeded: true,
-            sidebarsDirectory: directory
-        )
-        let second = CmdrExtensionSidebarSelection.writeCustomSidebar(
-            named: template.suggestedName,
-            fileExtension: template.fileExtension,
-            source: template.source,
-            uniquingIfNeeded: true,
-            sidebarsDirectory: directory
-        )
-
-        guard case let .created(firstName, firstURL) = first,
-              case let .created(secondName, secondURL) = second else {
-            Issue.record("Expected two example copies, got \(first) and \(second)")
-            return
-        }
-
-        #expect(firstName == "agents-board")
-        #expect(secondName == "agents-board-2")
-        #expect(firstURL != secondURL)
-        #expect(CustomSidebarValidator().validate(fileURL: firstURL).errorMessage == nil)
-        #expect(CustomSidebarValidator().validate(fileURL: secondURL).errorMessage == nil)
-        #expect(
-            CmdrExtensionSidebarSelection.discoveredCustomSidebarNames(sidebarsDirectory: directory)
-                == ["agents-board", "agents-board-2"]
-        )
-    }
 
     @Test(arguments: [false, true])
     func customSidebarCreationPreservesCaseCollisions(uniquing: Bool) throws {

@@ -1,6 +1,4 @@
 import AppKit
-import CmdrNotifications
-import CmdrUpdater
 import Observation
 import SwiftUI
 import Testing
@@ -56,70 +54,6 @@ struct SidebarSnapshotOwnerTests {
         #expect(cache.revision == revision)
     }
 
-    @Test(arguments: [true, false])
-    func mountedSidebarUsesOneOwnerAcrossUpdatesAndWorkspaceRemoval(appKit: Bool) async throws {
-        _ = NSApplication.shared
-        let suiteName = "SidebarSnapshotOwnerTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set(CmdrExtensionSidebarSelection.defaultProviderId, forKey: CmdrExtensionSidebarSelection.defaultsKey)
-        let flags = CmdrFeatureFlags(defaults: defaults, remoteFlagValueProvider: { _ in nil })
-        flags.setOverride(appKit, for: CmdrFeatureFlags.appKitSidebarListFlag)
-        let cache = SidebarRowSnapshotCache()
-        let manager = TabManager(autoWelcomeIfNeeded: false)
-        let initialCoalescing = WindowTerminalPortal.usesCoalescedAnchorFailsafe
-        defer { WindowTerminalPortal.usesCoalescedAnchorFailsafe = initialCoalescing }
-        let root = VerticalTabsSidebar(
-            updateViewModel: UpdateStateModel(),
-            fileExplorerState: FileExplorerState(),
-            sessionIndexStore: SessionIndexStore(),
-            featureFlags: flags,
-            sidebarUnread: SidebarUnreadModel(),
-            titlebarControlsLayoutModel: TitlebarControlsLayoutModel(),
-            windowId: UUID(),
-            onSendFeedback: {}, onToggleSidebar: {}, onNewTab: {},
-            observedWindowReference: WeakWindowReference(),
-            chromeBackgroundColor: .black,
-            selection: .constant(.tabs),
-            selectedTabIds: .constant([]),
-            lastSidebarSelectionIndex: .constant(nil),
-            sidebarRenderWorkerClient: .constant(nil),
-            workspaceSnapshotCache: cache
-        )
-        .environmentObject(manager)
-        .environmentObject(CmdrConfigStore())
-        .environmentObject(TerminalNotificationStore.shared)
-        .environmentObject(SidebarState())
-        .environmentObject(SidebarSelectionState())
-        .defaultAppStorage(defaults)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 280, height: 640),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: root)
-        defer { window.contentView = nil; window.close() }
-        #expect(await converge(window) { Set(cache.snapshotsById.keys) == Set(manager.tabs.map(\.id)) })
-        for cycle in 0..<5 {
-            let workspace = manager.addWorkspace(
-                initialSurface: .cloudVMLoading, select: false,
-                autoWelcomeIfNeeded: false, autoRefreshMetadata: false
-            )
-            #expect(await converge(window) { cache.value(for: workspace.id) != nil })
-            workspace.setCustomTitle("Updated \(cycle)")
-            // Membership reconciliation must preserve an already queued title update.
-            let sibling = manager.addWorkspace(
-                initialSurface: .cloudVMLoading, select: false,
-                autoWelcomeIfNeeded: false, autoRefreshMetadata: false
-            )
-            #expect(await converge(window) { cache.value(for: workspace.id)?.title == "Updated \(cycle)" })
-            manager.closeWorkspace(sibling, recordHistory: false)
-            manager.closeWorkspace(workspace, recordHistory: false)
-            #expect(await converge(window) { cache.value(for: workspace.id) == nil })
-            #expect(Set(cache.snapshotsById.keys) == Set(manager.tabs.map(\.id)))
-        }
-        print("SIDEBAR_SNAPSHOT_LIFETIME renderer=\(appKit ? "appkit" : "swiftui") cycles=5 retained=\(cache.snapshotsById.count) live=\(manager.tabs.count)")
-    }
 
     private func converge(_ window: NSWindow, until condition: () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))

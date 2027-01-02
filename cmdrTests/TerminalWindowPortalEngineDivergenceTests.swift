@@ -152,52 +152,6 @@ extension TerminalWindowPortalLifecycleTests {
         withExtendedLifetime(hosted) {}
     }
 
-    /// The deferred-hop follow-up under an interactive flag: a non-immediate
-    /// request folded into a flushed pass gets one follow-up to honor its
-    /// extra-hop contract. While an interactive flag holds (live resize,
-    /// pointer drag), every pass flushes — the follow-up chain must still
-    /// terminate on static geometry, not run one full sync per runloop turn
-    /// for the whole gesture.
-    @MainActor
-    func testInteractiveFlagWithStaticGeometryDoesNotChainSyncPasses() throws {
-        let window = makeTestWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 340)
-        )
-        defer {
-            TerminalWindowPortalRegistry.isPointerDragActiveForTesting = false
-            NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
-            window.orderOut(nil)
-        }
-        guard let contentView = window.contentView else {
-            XCTFail("Expected content view")
-            return
-        }
-        let anchor = NSView(frame: NSRect(x: 8, y: 8, width: 240, height: 160))
-        contentView.addSubview(anchor)
-        let hosted = GhosttySurfaceScrollView(
-            surfaceView: GhosttyNSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
-        )
-        realizeWindowLayout(window)
-        TerminalWindowPortalRegistry.bind(hostedView: hosted, to: anchor, visibleInUI: true)
-        drainMainQueue()
-        drainMainQueue()
-
-        TerminalWindowPortalRegistry.isPointerDragActiveForTesting = true
-        let baseline = RemoteTmuxSizingDiagnostics.externalGeometrySyncPassCount
-        TerminalWindowPortalRegistry.scheduleExternalGeometrySynchronize(
-            for: window, forceImmediate: false
-        )
-        for _ in 0..<12 {
-            drainMainQueue()
-        }
-        let executed = RemoteTmuxSizingDiagnostics.externalGeometrySyncPassCount - baseline
-        XCTAssertLessThanOrEqual(
-            executed, 4,
-            "one deferred request under a held interactive flag ran \(executed) sync passes "
-                + "across 12 static-geometry turns — the follow-up chain is a per-turn busy loop"
-        )
-        withExtendedLifetime(hosted) {}
-    }
 
     /// The unit-test window carries no NSHostingView, so nothing activates
     /// the window's layout engine on its own and translated-autoresizing

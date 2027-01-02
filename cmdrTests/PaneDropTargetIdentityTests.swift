@@ -52,19 +52,6 @@ struct PaneDropTargetIdentityTests {
         func resetSpringLoading() {}
     }
 
-    private func browserOverlay(in slot: WindowBrowserSlotView) -> NSView? {
-        // Browser drop overlays are drawn in the slot's parent container so they
-        // can cover the slot without being clipped by its bounds.
-        let roots: [NSView] = [slot] + (slot.superview.map { [$0] } ?? [])
-        var pending = roots.flatMap(\.subviews)
-        while let view = pending.popLast() {
-            if String(describing: type(of: view)).contains("BrowserDropZoneOverlayView") {
-                return view
-            }
-            pending.append(contentsOf: view.subviews)
-        }
-        return nil
-    }
 
     @Test("A reparented overlay snaps in its new coordinate space")
     func reparentedOverlaySnapsToNewOwner() throws {
@@ -144,33 +131,6 @@ struct PaneDropTargetIdentityTests {
         #expect(state.isHidden)
     }
 
-    @Test("Browser pane context changes clear the old preview")
-    func browserContextChangeClearsPreview() throws {
-        let slot = WindowBrowserSlotView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 240, height: 120),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        defer { window.orderOut(nil) }
-        window.contentView = slot
-        slot.setPaneDropContext(BrowserPaneDropContext(
-            workspaceId: UUID(),
-            panelId: UUID(),
-            paneId: PaneID()
-        ))
-        slot.setPortalDragDropZone(.right)
-        #expect(browserOverlay(in: slot)?.isHidden == false)
-
-        slot.setPaneDropContext(BrowserPaneDropContext(
-            workspaceId: UUID(),
-            panelId: UUID(),
-            paneId: PaneID()
-        ))
-
-        #expect(browserOverlay(in: slot)?.isHidden == true)
-    }
 
     @Test("Leaving a pane hides its drag preview immediately")
     func paneDragExitHidesImmediately() throws {
@@ -191,67 +151,4 @@ struct PaneDropTargetIdentityTests {
         #expect(state.isHidden)
     }
 
-    @Test("Browser pane drag exit hides its preview immediately")
-    func browserPaneDragExitHidesImmediately() async throws {
-        try await AppContextSerialGate.withExclusiveAppContext {
-            let previousAppDelegate = AppDelegate.shared
-            let appDelegate = AppDelegate()
-            AppDelegate.shared = appDelegate
-            let manager = TabManager(autoWelcomeIfNeeded: false)
-            appDelegate.tabManager = manager
-            let windowId = appDelegate.registerMainWindowContextForTesting(tabManager: manager)
-            defer {
-                appDelegate.unregisterMainWindowContextForTesting(windowId: windowId)
-                manager.tabs.forEach { $0.teardownAllPanels() }
-                AppDelegate.shared = previousAppDelegate
-            }
-            let workspace = try #require(manager.tabs.first)
-            let panel = try #require(workspace.panels.values.first)
-            let pane = try #require(workspace.paneId(forPanelId: panel.id))
-            let container = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
-            let window = NSWindow(
-                contentRect: container.bounds,
-                styleMask: [.borderless],
-                backing: .buffered,
-                defer: false
-            )
-            defer { window.orderOut(nil) }
-            window.contentView = container
-            let slot = WindowBrowserSlotView(frame: container.bounds)
-            container.addSubview(slot)
-            slot.setPaneDropContext(BrowserPaneDropContext(
-                workspaceId: workspace.id,
-                panelId: panel.id,
-                paneId: pane
-            ))
-            slot.layoutSubtreeIfNeeded()
-            let target = try #require(slot.paneDropTargetForDrop(at: NSPoint(x: 120, y: 60)))
-            let pasteboard = NSPasteboard(name: NSPasteboard.Name("cmdr.test.browser-pane-exit.\(UUID().uuidString)"))
-            pasteboard.clearContents()
-            defer { pasteboard.releaseGlobally() }
-            let dragId = UUID()
-            _ = FilePreviewDragRegistry.shared.register(
-                FilePreviewDragEntry(filePath: "/tmp/drop-exit.txt", displayTitle: "drop-exit.txt"),
-                id: dragId
-            )
-            defer { FilePreviewDragRegistry.shared.discard(id: dragId) }
-            let registration = try #require(appDelegate.tabDragTransferRegistry.register(
-                TabDragTransfer(
-                    tab: Tab(id: TabID(uuid: dragId), title: "drop-exit.txt", kind: "filePreview"),
-                    sourcePaneId: PaneID()
-                )
-            ))
-            defer { appDelegate.tabDragTransferRegistry.end(registration) }
-            #expect(registration.write(to: pasteboard))
-            pasteboard.setString("file-preview", forType: DragOverlayRoutingPolicy.filePreviewTransferType)
-            let dropPoint = slot.convert(NSPoint(x: 120, y: 60), to: nil)
-            let dragInfo = MockDraggingInfo(window: window, location: dropPoint, pasteboard: pasteboard)
-
-            #expect(target.draggingEntered(dragInfo) == .move)
-            #expect(browserOverlay(in: slot)?.isHidden == false)
-            target.draggingExited(dragInfo)
-
-            #expect(browserOverlay(in: slot)?.isHidden == true)
-        }
-    }
 }

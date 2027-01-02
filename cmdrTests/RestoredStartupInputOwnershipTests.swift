@@ -18,75 +18,9 @@ import Testing
 struct RestoredStartupInputOwnershipTests {
     private let selector = " cmdr restore antigravity 6e8458c7-7970-41e0-8d3e-00beda48097b\n"
 
-    private func awaitingCoordinator(panelId: UUID) -> RestoredAgentLifecycleCoordinator {
-        let coordinator = RestoredAgentLifecycleCoordinator(dateProvider: { 1_788_868_000 })
-        coordinator.seedSessionRestore(
-            panelId: panelId,
-            snapshot: nil,
-            manualResumeAvailable: false,
-            willRunStartupInput: true,
-            resumeWorkingDirectory: nil
-        )
-        coordinator.registerStartupInput(selector, panelId: panelId)
-        return coordinator
-    }
 
-    @Test("Manual and unrestored launches never own startup input")
-    func onlyAwaitingLaunchesOwnStartupInput() {
-        let panelId = UUID()
-        let coordinator = RestoredAgentLifecycleCoordinator(dateProvider: { 1_788_868_000 })
-        coordinator.registerStartupInput(selector, panelId: panelId)
-        #expect(!coordinator.awaitsStartupInput(panelId: panelId))
 
-        coordinator.seedSessionRestore(
-            panelId: panelId,
-            snapshot: nil,
-            manualResumeAvailable: true,
-            willRunStartupInput: false,
-            resumeWorkingDirectory: nil
-        )
-        #expect(!coordinator.awaitsStartupInput(panelId: panelId))
-    }
 
-    @Test("A Workspace/Dock transfer carries the retained input only while the launch still awaits it")
-    func transferCarriesInputWhileAwaiting() {
-        let panelId = UUID()
-        let source = awaitingCoordinator(panelId: panelId)
-        let destination = RestoredAgentLifecycleCoordinator(dateProvider: { 1_788_868_000 })
-
-        destination.seedTransferredState(
-            panelId: panelId,
-            snapshot: nil,
-            resumeState: .awaitingAutoResumeCommand,
-            completedGeneration: nil,
-            resumeWorkingDirectory: nil,
-            startupInput: source.startupInput(panelId: panelId)
-        )
-        #expect(destination.awaitsStartupInput(panelId: panelId))
-        #expect(destination.startupInput(panelId: panelId) == selector)
-
-        // Once the command ran before the move, the destination owns no input.
-        let settled = RestoredAgentLifecycleCoordinator(dateProvider: { 1_788_868_000 })
-        settled.seedTransferredState(
-            panelId: panelId,
-            snapshot: nil,
-            resumeState: .autoResumeCommandRunning,
-            completedGeneration: nil,
-            resumeWorkingDirectory: nil,
-            startupInput: selector
-        )
-        #expect(!settled.awaitsStartupInput(panelId: panelId))
-        #expect(settled.startupInput(panelId: panelId) == nil)
-    }
-
-    @Test("Tearing down the restore forgets the retained input")
-    func clearSessionRestoreForgetsInput() {
-        let panelId = UUID()
-        let coordinator = awaitingCoordinator(panelId: panelId)
-        coordinator.clearSessionRestore(panelId: panelId)
-        #expect(!coordinator.awaitsStartupInput(panelId: panelId))
-        #expect(coordinator.startupInput(panelId: panelId) == nil)
-    }
 
     @Test("A prompt retains restore ownership until command acknowledgement")
     func workspaceIdlePromptRetainsRestoreOwnership() async throws {
@@ -206,50 +140,7 @@ struct RestoredStartupInputOwnershipTests {
         #expect(workspace.restoredAgentResumeStatesByPanelId[panelId] == .awaitingAutoResumeCommand)
     }
 
-    @Test("A Dock transfer retains unacknowledged restore ownership")
-    func dockIdleTransferRetainsRestoreOwnership() async throws {
-        let sourceWorkspaceId = UUID()
-        let panel = TerminalPanel(workspaceId: sourceWorkspaceId)
-        let store = DockSplitStore(workspaceId: UUID(), baseDirectoryProvider: { nil })
-        defer { store.closeAllPanels() }
-        let rootPane = try #require(store.bonsplitController.allPaneIds.first)
 
-        let attached = store.attachDetachedSurface(
-            awaitingTransfer(panel: panel, sourceWorkspaceId: sourceWorkspaceId),
-            inPane: rootPane,
-            focus: false
-        )
-
-        #expect(attached == panel.id)
-        #expect(panel.shellActivity.state == .promptIdle)
-        #expect(store.restoredAgentLifecycle.awaitsStartupInput(panelId: panel.id))
-        #expect(store.restoredAgentLifecycle.resumeStatesByPanelId[panel.id] == .awaitingAutoResumeCommand)
-    }
-
-    @Test("Detaching from a Dock carries the retained selector to the next owner")
-    func dockDetachCarriesStartupInput() throws {
-        let sourceWorkspaceId = UUID()
-        let panel = TerminalPanel(workspaceId: sourceWorkspaceId)
-        let store = DockSplitStore(workspaceId: UUID(), baseDirectoryProvider: { nil })
-        defer { store.closeAllPanels() }
-        let rootPane = try #require(store.bonsplitController.allPaneIds.first)
-        _ = store.attachDetachedSurface(
-            awaitingTransfer(
-                panel: panel,
-                sourceWorkspaceId: sourceWorkspaceId,
-                shellActivityState: nil
-            ),
-            inPane: rootPane,
-            focus: false
-        )
-        #expect(store.restoredAgentLifecycle.awaitsStartupInput(panelId: panel.id))
-
-        let detached = try #require(store.detachSurface(panelId: panel.id))
-        defer { panel.close() }
-
-        #expect(detached.restorableAgentResumeState == .awaitingAutoResumeCommand)
-        #expect(detached.restoredStartupInput == selector)
-    }
 }
 
 @MainActor

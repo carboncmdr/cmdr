@@ -66,7 +66,6 @@ from typing import Iterable, Optional
 DEFAULT_ROOTS: tuple[str, ...] = (
     "cmdrTests",
     "cmdrUITests",
-    "ios/cmdrUITests",
     "Packages",
     "tests",
     "tests_v2",

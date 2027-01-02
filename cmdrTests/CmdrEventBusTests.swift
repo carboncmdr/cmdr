@@ -1,5 +1,4 @@
 import XCTest
-import CMDRAgentLaunch
 import CmdrSidebar
 import Darwin
 
@@ -558,132 +557,8 @@ final class CmdrEventBusTests: XCTestCase {
         XCTAssertTrue(CmdrEventBus.shared.retainedSnapshot().isEmpty)
     }
 
-    func testNotificationReplacementPublishesRemovedThenCreatedWithReplacedIds() throws {
-        let bus = CmdrEventBus(retainedEventLimit: 8)
-        let workspaceId = UUID()
-        let surfaceId = UUID()
-        let oldNotification = TerminalNotification(
-            id: UUID(),
-            tabId: workspaceId,
-            surfaceId: surfaceId,
-            title: "Old",
-            subtitle: "",
-            body: "Done",
-            createdAt: Date(),
-            isRead: false
-        )
-        let newNotification = TerminalNotification(
-            id: UUID(),
-            tabId: workspaceId,
-            surfaceId: surfaceId,
-            title: "New",
-            subtitle: "",
-            body: "Done",
-            createdAt: Date(),
-            isRead: false
-        )
 
-        bus.publishNotificationChanges(oldValue: [oldNotification], newValue: [newNotification])
 
-        let events = bus.retainedSnapshot()
-        XCTAssertEqual(events.compactMap { $0["name"] as? String }, ["notification.removed", "notification.created"])
-        let removedPayload = try XCTUnwrap(events.first?["payload"] as? [String: Any])
-        XCTAssertTrue(removedPayload["title"] is NSNull)
-        XCTAssertTrue(removedPayload["subtitle"] is NSNull)
-        XCTAssertTrue(removedPayload["body"] is NSNull)
-        XCTAssertEqual(removedPayload["title_length"] as? Int, 3)
-        XCTAssertEqual(removedPayload["body_length"] as? Int, 4)
-        XCTAssertEqual(removedPayload["redacted_fields"] as? [String], ["title", "subtitle", "body"])
-        let createdPayload = try XCTUnwrap(events.last?["payload"] as? [String: Any])
-        XCTAssertTrue(createdPayload["title"] is NSNull)
-        XCTAssertTrue(createdPayload["subtitle"] is NSNull)
-        XCTAssertTrue(createdPayload["body"] is NSNull)
-        XCTAssertEqual(createdPayload["title_length"] as? Int, 3)
-        XCTAssertEqual(createdPayload["body_length"] as? Int, 4)
-        XCTAssertEqual(createdPayload["redacted_fields"] as? [String], ["title", "subtitle", "body"])
-        let replacedIds = try XCTUnwrap(createdPayload["replaced_notification_ids"] as? [String])
-        XCTAssertEqual(replacedIds, [oldNotification.id.uuidString])
-    }
-
-    func testNotificationRemovalDeduplicatesDuplicateOldIds() throws {
-        let bus = CmdrEventBus(retainedEventLimit: 8)
-        let workspaceId = UUID()
-        let surfaceId = UUID()
-        let notificationId = UUID()
-        let firstNotification = TerminalNotification(
-            id: notificationId,
-            tabId: workspaceId,
-            surfaceId: surfaceId,
-            title: "First",
-            subtitle: "",
-            body: "Done",
-            createdAt: Date(),
-            isRead: false
-        )
-        let duplicateNotification = TerminalNotification(
-            id: notificationId,
-            tabId: workspaceId,
-            surfaceId: surfaceId,
-            title: "Duplicate",
-            subtitle: "",
-            body: "Done",
-            createdAt: Date(),
-            isRead: false
-        )
-
-        bus.publishNotificationChanges(
-            oldValue: [firstNotification, duplicateNotification],
-            newValue: []
-        )
-
-        XCTAssertEqual(
-            bus.retainedSnapshot().compactMap { $0["name"] as? String },
-            ["notification.removed"]
-        )
-    }
-
-    @MainActor
-    func testBulkNotificationClearPublishesClearedWithoutRemovedDuplicates() throws {
-        let store = TerminalNotificationStore.shared
-        let workspaceId = UUID()
-        let notifications = [
-            TerminalNotification(
-                id: UUID(),
-                tabId: workspaceId,
-                surfaceId: nil,
-                title: "First",
-                subtitle: "",
-                body: "",
-                createdAt: Date(),
-                isRead: false
-            ),
-            TerminalNotification(
-                id: UUID(),
-                tabId: workspaceId,
-                surfaceId: nil,
-                title: "Second",
-                subtitle: "",
-                body: "",
-                createdAt: Date(),
-                isRead: false
-            )
-        ]
-        defer {
-            store.replaceNotificationsForTesting([])
-            CmdrEventBus.shared.resetForTesting()
-        }
-
-        store.replaceNotificationsForTesting(notifications)
-        CmdrEventBus.shared.resetForTesting()
-        store.clearNotifications(forTabId: workspaceId, discardQueuedNotifications: false)
-        CmdrEventBus.shared.flushEventLogForTesting()
-
-        let events = CmdrEventBus.shared.retainedSnapshot()
-        XCTAssertEqual(events.compactMap { $0["name"] as? String }, ["notification.cleared"])
-        let payload = try XCTUnwrap(events.first?["payload"] as? [String: Any])
-        XCTAssertEqual(Set(payload["notification_ids"] as? [String] ?? []), Set(notifications.map { $0.id.uuidString }))
-        XCTAssertEqual(payload["count"] as? Int, 2)
-    }
 
     func testNotificationSocketParamsRedactTextFields() throws {
         let redacted = CmdrSocketEventMapper.redactedNotificationParams([
@@ -730,66 +605,7 @@ final class CmdrEventBusTests: XCTestCase {
         XCTAssertTrue(CmdrEventBus.shared.retainedSnapshot().isEmpty)
     }
 
-    func testWorkstreamPayloadRedactsSensitiveFields() throws {
-        let event = WorkstreamEvent(
-            sessionId: "session",
-            hookEventName: .preToolUse,
-            source: "claude",
-            workspaceId: "workspace",
-            cwd: "/tmp/workspace",
-            toolName: "Bash",
-            toolInputJSON: #"{"command":"echo secret"}"#,
-            context: WorkstreamContext(
-                lastUserMessage: "secret prompt",
-                assistantPreamble: "secret answer"
-            ),
-            requestId: "request",
-            ppid: 42,
-            receivedAt: Date(timeIntervalSince1970: 0),
-            extraFieldsJSON: #"{"message":"secret extra","result":"secret output"}"#
-        )
 
-        let payload = CmdrEventBus.workstreamPayload(event)
-
-        XCTAssertEqual(payload["session_id"] as? String, "session")
-        XCTAssertEqual(payload["hook_event_name"] as? String, "PreToolUse")
-        XCTAssertEqual(payload["tool_name"] as? String, "Bash")
-        XCTAssertTrue(payload["tool_input"] is NSNull)
-        XCTAssertTrue(payload["context"] is NSNull)
-        XCTAssertTrue(payload["extra_fields"] is NSNull)
-        XCTAssertEqual(payload["tool_input_length"] as? Int, 25)
-        XCTAssertNotNil(payload["context_length"] as? Int)
-        XCTAssertEqual(payload["extra_fields_length"] as? Int, 51)
-        XCTAssertEqual(payload["redacted_fields"] as? [String], ["tool_input", "context", "extra_fields"])
-
-        let line = try XCTUnwrap(CmdrEventBus.encodeLine(["payload": payload]))
-        XCTAssertFalse(line.contains("secret"))
-    }
-
-    func testPublishWorkstreamEventPreservesSurfaceId() throws {
-        let bus = CmdrEventBus(retainedEventLimit: 4)
-        let event = WorkstreamEvent(
-            sessionId: "session",
-            hookEventName: .stop,
-            source: "codex",
-            workspaceId: "workspace",
-            surfaceId: "surface"
-        )
-
-        bus.publishWorkstreamEvent(event, phase: "received")
-
-        let published = bus.retainedSnapshot()
-        XCTAssertEqual(published.count, 2)
-        XCTAssertEqual(published.compactMap { $0["name"] as? String }, [
-            "agent.hook.Stop",
-            "feed.item.received",
-        ])
-        for publishedEvent in published {
-            XCTAssertEqual(publishedEvent["surface_id"] as? String, "surface")
-            let payload = try XCTUnwrap(publishedEvent["payload"] as? [String: Any])
-            XCTAssertEqual(payload["surface_id"] as? String, "surface")
-        }
-    }
 
     func testPublishAppendsDurableEventLog() async throws {
         let directory = FileManager.default.temporaryDirectory

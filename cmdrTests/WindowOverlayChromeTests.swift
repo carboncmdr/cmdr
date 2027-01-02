@@ -1,8 +1,6 @@
 import AppKit
-import CmdrBrowser
 import Bonsplit
 import CmdrAppKitSupportUI
-import CmdrCommandPalette
 import Foundation
 import SwiftUI
 import Testing
@@ -17,187 +15,10 @@ import WebKit
 @MainActor
 @Suite(.serialized)
 struct WindowOverlayChromeTests {
-    @Test("Window hit testing reaches browser children across portal reopen and overlay dismissal")
-    func windowHitTestingReachesBrowserContent() throws {
-        let window = makeWindow(withBrowserHost: true)
-        defer { window.orderOut(nil) }
-        let content = try #require(window.contentView)
-        let anchor = try #require(find("overlay.browser", in: content))
-        let browser = WindowBrowserPortal(window: window)
-        defer { browser.tearDown() }
 
-        for _ in 0..<3 {
-            let webView = CmdrWebView(frame: .zero, configuration: WKWebViewConfiguration(), host: CmdrWebViewAppHost())
-            browser.bind(webView: webView, to: anchor, visibleInUI: true)
-            content.layoutSubtreeIfNeeded()
-            browser.synchronizeWebViewForAnchor(anchor)
-            let slot = try #require(webView.cmdrBrowserViewportPresentationView.superview as? WindowBrowserSlotView)
-            let point = webView.convert(NSPoint(x: webView.bounds.midX, y: webView.bounds.midY), to: nil)
 
-            let zones: [DropZone?] = [nil, .center, nil]
-            for zone in zones {
-                slot.setDropZoneOverlay(zone: zone)
-                let hit = try #require(content.cmdrHitTest(windowPoint: point))
-                #expect(hit === webView || hit.isDescendant(of: webView))
-            }
 
-            browser.detachWebView(withId: ObjectIdentifier(webView))
-            let hitAfterClose = content.cmdrHitTest(windowPoint: point)
-            #expect(hitAfterClose !== slot)
-            #expect(hitAfterClose?.isDescendant(of: slot) != true)
-        }
 
-        for identifier in ["overlay.sidebar", "overlay.tabs", "overlay.terminal"] {
-            let chrome = try #require(find(identifier, in: content))
-            let point = chrome.convert(NSPoint(x: chrome.bounds.midX, y: chrome.bounds.midY), to: nil)
-            #expect(content.cmdrHitTest(windowPoint: point) === chrome)
-        }
-    }
-
-    @Test("Installing native portals preserves the SwiftUI chrome root and layout contract")
-    func portalsPreserveContentOwnership() throws {
-        let window = makeWindow(withBrowserHost: true)
-        defer { window.orderOut(nil) }
-        let content = try #require(window.contentView)
-        let parent = content.superview
-        let autoresizing = content.autoresizingMask
-        let translates = content.translatesAutoresizingMaskIntoConstraints
-        let sidebar = try #require(find("overlay.sidebar", in: content))
-        let tabs = try #require(find("overlay.tabs", in: content))
-        let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
-        let tabsFrame = tabs.convert(tabs.bounds, to: nil)
-        let terminal = WindowTerminalPortal(window: window)
-        let browser = WindowBrowserPortal(window: window)
-        defer { browser.tearDown(); terminal.tearDown() }
-
-        for _ in 0..<3 {
-            _ = terminal.viewAtWindowPoint(.zero)
-            _ = browser.webViewAtWindowPoint(.zero)
-            content.layoutSubtreeIfNeeded()
-        }
-
-        #expect(window.contentView === content)
-        #expect(content.superview === parent)
-        #expect(content.translatesAutoresizingMaskIntoConstraints == translates)
-        #expect(content.autoresizingMask == autoresizing)
-        #expect(sidebar.convert(sidebar.bounds, to: nil) == sidebarFrame)
-        #expect(tabs.convert(tabs.bounds, to: nil) == tabsFrame)
-        #expect(sidebarFrame.width == 240)
-        #expect(tabsFrame.height == 28)
-    }
-
-    @Test("Browser content stays inside the content hierarchy without covering either chrome strip")
-    func browserAndTerminalRespectChrome() throws {
-        // Swift Testing starts parameterized cases concurrently even inside
-        // this serialized suite. Each case temporarily changes process-wide
-        // window backdrop defaults, so exercise the two settings sequentially.
-        for useGlass in [false, true] {
-            try exerciseBrowserAndTerminalRespectChrome(useGlass: useGlass)
-        }
-    }
-
-    private func exerciseBrowserAndTerminalRespectChrome(useGlass: Bool) throws {
-        // A terminal surface re-applies the configured window backdrop when it
-        // mounts (`GhosttyNSView.viewDidMoveToWindow` →
-        // `applyWindowBackgroundIfActive`). With glass off in settings, that
-        // mount removes the native glass root on macOS 26, where
-        // `NSGlassEffectView` exists. Configure glass in settings so the
-        // surface keeps the glass root the test installed. That leaves the
-        // portals as the only thing that could replace it.
-        let defaults = UserDefaults.standard
-        let savedBlendMode = defaults.object(forKey: "sidebarBlendMode")
-        let savedGlassEnabled = defaults.object(forKey: "bgGlassEnabled")
-        defer {
-            defaults.set(savedBlendMode, forKey: "sidebarBlendMode")
-            defaults.set(savedGlassEnabled, forKey: "bgGlassEnabled")
-        }
-        defaults.set(useGlass ? "behindWindow" : "withinWindow", forKey: "sidebarBlendMode")
-        defaults.set(useGlass, forKey: "bgGlassEnabled")
-
-        let window = makeWindow(withBrowserHost: true)
-        defer { window.orderOut(nil) }
-        let content = try #require(window.contentView)
-        let browserAnchor = try #require(find("overlay.browser", in: content))
-        let terminalAnchor = try #require(find("overlay.terminal", in: content))
-        let glassEffect = WindowGlassEffect()
-        // With the host's Reduce Transparency on, the app resolves the opaque
-        // window fill whatever the glass settings say, so the terminal mount
-        // removes any glass root. Install the root the app itself would keep.
-        let installsGlass = useGlass && !DisplayAccessibilityOptions.current.reduceTransparency
-        if installsGlass {
-            glassEffect.apply(to: window)
-        }
-        let windowRoot = try #require(window.contentView)
-        let backdropKeepsGlassRoot = installsGlass && glassEffect.isAvailable
-        if backdropKeepsGlassRoot {
-            #expect(windowRoot !== content)
-            #expect(glassEffect.originalContentView(for: window) === content)
-        } else {
-            #expect(windowRoot === content)
-        }
-        let browser = WindowBrowserPortal(window: window)
-        let terminal = WindowTerminalPortal(window: window)
-        defer { browser.tearDown(); terminal.tearDown() }
-        let webView = CmdrWebView(frame: .zero, configuration: WKWebViewConfiguration(), host: CmdrWebViewAppHost())
-        let terminalView = GhosttySurfaceScrollView(surfaceView: GhosttyNSView(frame: .zero))
-        browser.bind(webView: webView, to: browserAnchor, visibleInUI: true)
-        terminal.bind(hostedView: terminalView, to: terminalAnchor, visibleInUI: true)
-
-        for size in [NSSize(width: 1000, height: 700), NSSize(width: 1400, height: 900)] {
-            window.setContentSize(size)
-            content.layoutSubtreeIfNeeded()
-            browser.synchronizeWebViewForAnchor(browserAnchor)
-            terminal.synchronizeHostedViewForAnchor(terminalAnchor)
-            let root = try #require(window.contentView)
-            #expect(
-                root === (backdropKeepsGlassRoot ? windowRoot : content),
-                "Portals must preserve the active backdrop root while terminal content binds."
-            )
-            #expect(webView.window === window)
-            let browserFrame = browserAnchor.convert(browserAnchor.bounds, to: nil)
-            let browserPoint = NSPoint(x: browserFrame.midX, y: browserFrame.midY)
-            #expect(browserFrame.width > 100 && browserFrame.height > 100)
-            #expect(browser.webViewAtWindowPoint(browserPoint) === webView)
-            #expect(terminal.viewAtWindowPoint(browserPoint) == nil)
-            let terminalFrame = terminalAnchor.convert(terminalAnchor.bounds, to: nil)
-            let terminalPoint = NSPoint(x: terminalFrame.midX, y: terminalFrame.midY)
-            let terminalHit = try #require(terminal.viewAtWindowPoint(terminalPoint))
-            #expect(terminalHit.isDescendant(of: terminalView))
-            #expect(browser.webViewAtWindowPoint(terminalPoint) == nil)
-            for identifier in ["overlay.sidebar", "overlay.tabs"] {
-                let chrome = try #require(find(identifier, in: content))
-                let chromeFrame = chrome.convert(chrome.bounds, to: nil)
-                #expect(chromeFrame.width > 0)
-                #expect(chromeFrame.height > 0)
-            }
-        }
-    }
-
-    @Test("Native browser hit testing converts flipped parent coordinates exactly once")
-    func flippedContentPointerRouting() throws {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false
-        )
-        defer { window.orderOut(nil) }
-        let content = FlippedContentView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
-        window.contentView = content
-        let host = WindowBrowserHostView(frame: NSRect(x: 30, y: 40, width: 400, height: 240))
-        content.addSubview(host)
-        let button = NSButton(frame: NSRect(x: 50, y: 160, width: 80, height: 30))
-        host.addSubview(button)
-        let point = NSPoint(x: button.frame.midX, y: button.frame.midY)
-        let event = try #require(NSEvent.mouseEvent(
-            with: .mouseMoved, location: host.convert(point, to: nil), modifierFlags: [],
-            timestamp: 0, windowNumber: window.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 0, pressure: 0
-        ))
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
-
-        #expect(host.performHitTest(at: point, currentEvent: event, dragPasteboard: pasteboard) === button)
-        #expect(host.cmdrHitTest(windowPoint: event.locationInWindow) === button)
-    }
 
     @Test("Pane swap selection keeps source distinct and commits the hovered target")
     func paneSwapSelectionCommitsDistinctHoveredTarget() {
@@ -240,33 +61,6 @@ struct WindowOverlayChromeTests {
         #expect(state.targetPaneID == nil)
     }
 
-    @Test("Swap With Session command is terminal-pane scoped and dismisses before selection")
-    func swapWithSessionCommandPaletteContract() throws {
-        let contribution = try #require(
-            ContentView.commandPaletteViewCommandContributions().first {
-                $0.commandId == "palette.swapWithSession"
-            }
-        )
-
-        var terminalPane = CommandPaletteContextSnapshot()
-        terminalPane.setBool(CommandPaletteContextKeys.panelIsTerminal, true)
-        terminalPane.setBool(CommandPaletteContextKeys.panelHasPane, true)
-        #expect(contribution.when(terminalPane))
-
-        var terminalWithoutPane = CommandPaletteContextSnapshot()
-        terminalWithoutPane.setBool(CommandPaletteContextKeys.panelIsTerminal, true)
-        #expect(!contribution.when(terminalWithoutPane))
-
-        var nonTerminalPane = CommandPaletteContextSnapshot()
-        nonTerminalPane.setBool(CommandPaletteContextKeys.panelHasPane, true)
-        #expect(!contribution.when(nonTerminalPane))
-
-        #expect(
-            ContentView.commandPaletteShouldDismissBeforeRun(
-                forCommandId: "palette.swapWithSession"
-            )
-        )
-    }
 
     private func makeWindow() -> NSWindow {
         makeWindow(withBrowserHost: false)

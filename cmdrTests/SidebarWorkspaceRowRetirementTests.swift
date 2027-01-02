@@ -39,33 +39,6 @@ struct SidebarWorkspaceRowRetirementTests {
         #expect(!accessibilityLink.accessibilityPerformPress())
     }
 
-    @Test
-    func tableRetirementClosesStatusPopover() async throws {
-        let model = SidebarWorkspaceRowSuspensionTests.makeModel(manualTaskStatus: .working)
-        let mounted = try await mount(
-            model: model,
-            actions: SidebarWorkspaceRowSuspensionTests.makeActions(model: model)
-        )
-        defer { mounted.window.close() }
-        let glyph = try #require(
-            descendants(of: mounted.cell)
-                .compactMap { $0 as? SidebarRowTaskStatusGlyphButton }
-                .first { !$0.isHidden }
-        )
-        let existingWindowIds = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
-        #expect(glyph.accessibilityPerformPress())
-        let popoverWindow = try #require(
-            NSApplication.shared.windows.first {
-                !existingWindowIds.contains(ObjectIdentifier($0)) && $0.isVisible
-            }
-        )
-
-        let popoverCloseWaiter = SidebarPopoverCloseWaiter(window: popoverWindow)
-        await removeMountedRow(mounted)
-        await popoverCloseWaiter.wait()
-
-        #expect(!popoverWindow.isVisible)
-    }
 
     @Test
     func tableRetirementClosesChecklistPopover() async throws {
@@ -95,110 +68,7 @@ struct SidebarWorkspaceRowRetirementTests {
         #expect(!popoverWindow.isVisible)
     }
 
-    @Test
-    func retiredTrackingMenuDoesNotBlockHoveringReplacementRow() async throws {
-        let model = SidebarWorkspaceRowSuspensionTests.makeModel()
-        let mounted = try await mount(
-            model: model,
-            actions: SidebarWorkspaceRowSuspensionTests.makeActions(model: model)
-        )
-        defer { mounted.window.close() }
-        let event = try #require(NSEvent.mouseEvent(
-            with: .rightMouseDown,
-            location: .zero,
-            modifierFlags: [],
-            timestamp: 0,
-            windowNumber: mounted.window.windowNumber,
-            context: nil,
-            eventNumber: 0,
-            clickCount: 1,
-            pressure: 1
-        ))
-        let menu = try #require(mounted.cell.menu(for: event) as? SidebarRowTrackedMenu)
-        menu.menuWillOpen(menu)
 
-        await removeMountedRow(mounted)
-        menu.menuDidClose(menu)
-
-        let replacement = SidebarWorkspaceRowSuspensionTests.makeModel()
-        mounted.controller.apply(
-            rows: [makeRowConfiguration(
-                model: replacement,
-                actions: SidebarWorkspaceRowSuspensionTests.makeActions(model: replacement)
-            )],
-            actions: mounted.tableActions,
-            workspaceIds: [replacement.workspaceId],
-            selectedWorkspaceId: nil,
-            selectedScrollTargetWorkspaceId: nil
-        )
-        await flushStagedTableMutations()
-        mounted.container.layoutSubtreeIfNeeded()
-        mounted.container.tableView.layoutSubtreeIfNeeded()
-
-        let replacementCell = try #require(
-            mounted.container.tableView.view(atColumn: 0, row: 0, makeIfNecessary: false)
-                as? SidebarWorkspaceRowTableCellView
-        )
-        var applies = 0
-        replacementCell.applyModelProbeForTesting = { _ in applies += 1 }
-        let rowRect = mounted.container.tableView.rect(ofRow: 0)
-        let windowPoint = mounted.container.tableView.convert(
-            NSPoint(x: rowRect.midX, y: rowRect.midY),
-            to: nil
-        )
-        mounted.container.tableView.setPointerWindowLocation(windowPoint)
-
-        #expect(applies > 0, "A retired menu must not suppress hover on replacement rows.")
-    }
-
-    /// Closing one workspace must not rebuild the other rows: reloadData
-    /// retired every visible cell, committing rename/checklist drafts and
-    /// closing popovers on unrelated rows.
-    @Test
-    func closingOneWorkspaceKeepsSurvivingRowCells() async throws {
-        let models = (0..<3).map { _ in SidebarWorkspaceRowSuspensionTests.makeModel() }
-        let rows = models.map {
-            makeRowConfiguration(model: $0, actions: SidebarWorkspaceRowSuspensionTests.makeActions(model: $0))
-        }
-        let controller = SidebarWorkspaceTableController()
-        let container = controller.makeContainerView()
-        let tableActions = makeTableActions()
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 480),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = container
-        window.orderFront(nil)
-        defer { window.close() }
-
-        func apply(_ rows: [SidebarWorkspaceTableRowConfiguration]) async {
-            controller.apply(
-                rows: rows,
-                actions: tableActions,
-                workspaceIds: rows.compactMap { $0.appKitWorkspaceRowModel?.workspaceId },
-                selectedWorkspaceId: nil,
-                selectedScrollTargetWorkspaceId: nil
-            )
-            await flushStagedTableMutations()
-            container.layoutSubtreeIfNeeded()
-            container.tableView.layoutSubtreeIfNeeded()
-        }
-        func cell(at row: Int) -> NSView? {
-            container.tableView.view(atColumn: 0, row: row, makeIfNecessary: false)
-        }
-
-        await apply(rows)
-        let first = try #require(cell(at: 0))
-        let third = try #require(cell(at: 2))
-
-        await apply([rows[0], rows[2]])
-
-        #expect(container.tableView.numberOfRows == 2)
-        #expect(cell(at: 0) === first)
-        #expect(cell(at: 1) === third)
-    }
 
     @Test
     func rowEditClassifiesOnlyOrderPreservingDropsAndAdds() {
@@ -213,62 +83,7 @@ struct SidebarWorkspaceRowRetirementTests {
         #expect(SidebarWorkspaceTableRowEdit(from: [1, 1, 2], to: [1, 2]) == nil)
     }
 
-    private func mount(
-        model: SidebarWorkspaceRowModel,
-        actions: SidebarAppKitRowActions
-    ) async throws -> (
-        controller: SidebarWorkspaceTableController,
-        container: SidebarWorkspaceTableContainerView,
-        window: NSWindow,
-        tableActions: SidebarWorkspaceTableActions,
-        cell: SidebarWorkspaceRowTableCellView
-    ) {
-        let controller = SidebarWorkspaceTableController()
-        let container = controller.makeContainerView()
-        let tableActions = makeTableActions()
-        let row = makeRowConfiguration(model: model, actions: actions)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 240),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = container
-        window.orderFront(nil)
-        controller.apply(
-            rows: [row],
-            actions: tableActions,
-            workspaceIds: [model.workspaceId],
-            selectedWorkspaceId: nil,
-            selectedScrollTargetWorkspaceId: nil
-        )
-        await flushStagedTableMutations()
-        container.layoutSubtreeIfNeeded()
-        container.tableView.layoutSubtreeIfNeeded()
-        let cell = try #require(
-            container.tableView.view(atColumn: 0, row: 0, makeIfNecessary: false)
-                as? SidebarWorkspaceRowTableCellView
-        )
-        cell.layoutSubtreeIfNeeded()
-        return (controller, container, window, tableActions, cell)
-    }
 
-    private func makeRowConfiguration(
-        model: SidebarWorkspaceRowModel,
-        actions: SidebarAppKitRowActions
-    ) -> SidebarWorkspaceTableRowConfiguration {
-        SidebarWorkspaceTableRowConfiguration(
-            workspaceRowModel: model,
-            actions: actions,
-            groupId: nil,
-            isPinned: false,
-            environment: SidebarWorkspaceTableEnvironmentSnapshot(
-                colorScheme: .light,
-                globalFontMagnificationPercent: 100,
-                lazyContractProbe: SidebarLazyContractProbe()
-            )
-        )
-    }
 
     private func removeMountedRow(_ mounted: (
         controller: SidebarWorkspaceTableController,

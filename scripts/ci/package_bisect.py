@@ -48,7 +48,7 @@ BRANCH_PREFIX = "bisect/"
 OVERLAY_PATHS = (WORKFLOW_PATH, "scripts/ci", "scripts/select-ci-xcode.sh")
 LINT_GATE = "&& (needs.package-conventions-lint.result == 'success'"
 # History that can change an iOS package test result.
-DEFAULT_PATHS = ("Packages/iOS", "Packages/Shared")
+DEFAULT_PATHS = ("Packages/Shared", "Packages/macOS")
 
 SWIFT_TESTING_RESULT = re.compile(r"(?P<mark>[✔✘]) Test (?P<name>.+?) (?P<verdict>passed|failed) after ")
 XCTEST_RESULT = re.compile(r"Test Case '-\[\S+ (?P<name>\w+)\]' (?P<verdict>passed|failed)")

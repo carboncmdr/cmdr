@@ -15,17 +15,4 @@ import XCTest
 // the moved implementation. This app-side test pins the consumer behavior
 // that depends on app types.
 final class ProcessPipeReadCrashRegressionTests: XCTestCase {
-    func testProcessOutputCollectorTreatsBrokenReadDescriptorAsClosedPipe() {
-        let stdout = Pipe()
-        let stderr = Pipe()
-        let collector = ProcessOutputCollector(stdout: stdout, stderr: stderr)
-
-        try? stdout.fileHandleForWriting.close()
-        try? stderr.fileHandleForWriting.close()
-        Darwin.close(stdout.fileHandleForReading.fileDescriptor)
-
-        let output = collector.finish()
-
-        XCTAssertEqual(output, "")
-    }
 }

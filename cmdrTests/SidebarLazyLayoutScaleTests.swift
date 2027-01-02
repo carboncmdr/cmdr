@@ -1,8 +1,6 @@
 import Testing
 import AppKit
 import CmdrSidebar
-import CmdrNotifications
-import CmdrUpdater
 import SwiftUI
 
 #if canImport(cmdr_DEV)
@@ -82,7 +80,6 @@ final class SidebarLazyLayoutScaleTests {
     @MainActor
     struct Harness {
         let tabManager: TabManager
-        let unread: SidebarUnreadModel
         let counter: RowBodyCounter
         let window: InjectableMouseLocationWindow
         let defaultsSuiteName: String
@@ -158,16 +155,10 @@ final class SidebarLazyLayoutScaleTests {
         }
         Self.turnMainRunLoopOnce(layingOut: nil)
 
-        let unread = SidebarUnreadModel()
         let counter = RowBodyCounter()
 
         let root = VerticalTabsSidebar(
-            updateViewModel: UpdateStateModel(),
-            fileExplorerState: FileExplorerState(),
-            sessionIndexStore: SessionIndexStore(),
             featureFlags: featureFlags,
-            sidebarUnread: unread,
-            titlebarControlsLayoutModel: TitlebarControlsLayoutModel(),
             windowId: UUID(),
             onSendFeedback: {},
             onToggleSidebar: {},
@@ -182,35 +173,8 @@ final class SidebarLazyLayoutScaleTests {
         .frame(width: 280)
         .environmentObject(tabManager)
         .environmentObject(CmdrConfigStore())
-        .environmentObject(TerminalNotificationStore.shared)
         .environmentObject(SidebarState())
         .environmentObject(SidebarSelectionState())
-        .environment(
-            \.sidebarLazyContractProbe,
-            SidebarLazyContractProbe(
-                workspaceRowBody: {
-                    counter.workspaceRowBodies += 1
-                    counter.insideWorkspaceRowBody = true
-                    counter.snapshotBuildsInCurrentRowBody = 0
-                },
-                workspaceRowBodyEnd: {
-                    counter.insideWorkspaceRowBody = false
-                },
-                groupHeaderRowBody: { counter.groupHeaderBodies += 1 },
-                workspaceSnapshotBuild: {
-                    counter.workspaceSnapshotBuilds += 1
-                    guard counter.insideWorkspaceRowBody else { return }
-                    counter.snapshotBuildsInCurrentRowBody += 1
-                    counter.maxSnapshotBuildsInOneRowBody = max(
-                        counter.maxSnapshotBuildsInOneRowBody,
-                        counter.snapshotBuildsInCurrentRowBody
-                    )
-                },
-                workspaceRowInputProjection: {
-                    counter.workspaceRowInputProjections += 1
-                }
-            )
-        )
         .defaultAppStorage(defaults)
 
         let window = InjectableMouseLocationWindow(
@@ -232,7 +196,6 @@ final class SidebarLazyLayoutScaleTests {
 
         return Harness(
             tabManager: tabManager,
-            unread: unread,
             counter: counter,
             window: window,
             defaultsSuiteName: defaultsSuiteName
@@ -466,70 +429,6 @@ final class SidebarLazyLayoutScaleTests {
         )
     }
 
-    /// A burst of unread-model updates (the agent-notification churn path,
-    /// the sidebar's highest-frequency whole-body invalidation) must cost
-    /// O(changed rows), and the sidebar must go quiet when the burst stops.
-    /// Unbounded or non-converging row re-evaluation here is the exact
-    /// signature of the #6556 GeometryReader → @State feedback livelock.
-    @Test
-    @MainActor
-    func testUnreadStormStaysRowScopedAndConverges() async throws {
-        // Row scoping is a per-update ratio (bodies per unread apply), so it
-        // holds at any mounted length: a list-wide re-realization costs one
-        // body per realized row per update either way.
-        let workspaceCount = Self.contractWorkspaceCount
-        let harness = try await Self.mountSidebar(workspaceCount: workspaceCount)
-        defer { harness.tearDown() }
-
-        await Self.drainMainRunLoop(for: harness.window)
-        harness.counter.reset()
-
-        let stormTargets = Array(harness.tabManager.tabs.prefix(3).map(\.id))
-        // Four updates per target. The assertion is bodies-per-update, so
-        // more repetitions of the same three-target cycle add run time
-        // without adding a distinct state the sidebar can fail on.
-        let storms = 12
-        for i in 1...storms {
-            let target = stormTargets[i % stormTargets.count]
-            harness.unread.apply(
-                totalUnreadCount: i,
-                summaries: [
-                    target: SidebarWorkspaceUnreadSummary(
-                        unreadCount: i,
-                        latestNotificationText: "agent update \(i)"
-                    )
-                ],
-                unreadSurfaceKeys: [],
-                focusedReadIndicatorByWorkspaceId: [:],
-                manualUnreadWorkspaceIds: []
-            )
-            await Self.drainMainRunLoop(for: harness.window, iterations: 2)
-        }
-        await Self.drainMainRunLoop(for: harness.window)
-
-        let stormEvals = harness.counter.workspaceRowBodies
-        #expect(
-            stormEvals < storms * 10,
-            """
-            \(stormEvals) workspace row bodies evaluated for \(storms) single-workspace unread \
-            updates. Updates must invalidate only the changed rows (TabItemView.== + \
-            .equatable()), not re-evaluate the list. \(workspaceCount) workspaces × \
-            \(storms) updates re-realizing per pass is the #2586 livelock at scale.
-            """
-        )
-
-        harness.counter.reset()
-        await Self.drainUntilRowWorkQuiesces(for: harness.window, counter: harness.counter)
-        let quietEvals = harness.counter.workspaceRowBodies + harness.counter.groupHeaderBodies
-        #expect(
-            quietEvals < 20,
-            """
-            \(quietEvals) row bodies (workspace + group header) evaluated with no state \
-            changes at all. The sidebar is re-invalidating itself — a layout/state feedback \
-            loop (the #6556 signature). This livelocks the main thread at scale.
-            """
-        )
-    }
 
 
     /// Harness self-test: prove the drain loop + body counter actually detect

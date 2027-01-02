@@ -124,6 +124,13 @@ jobs:
           done < "$list"
           exit "$status"
 
+      - name: Swift imports reference existing packages
+        # 删包但没清完 import 会让 main 直接编译失败（例如 Packages/Shared/CMDRMobileCore
+        # 被删后仍有 `import CmdrCloud`）。纯 Python + 文本扫描，Linux 上几秒跑完，
+        # 扫 Sources/CLI/Packages/ 与测试目录，Cmdr*/CMDR*/Cmx* 开头的 import 必须命中
+        # 现有 Packages/ 的 target / library / 目录名，否则失败。
+        run: python3 scripts/ci/check_swift_imports.py
+
       - name: Signing identity resolution (Issue #121)
         # 构建脚本的签名身份解析：ad-hoc 默认值、显式 `-`、空白值、不存在的身份要
         # 大声失败（绝不静默回退 ad-hoc）、reload.sh / reloads.sh 不许再把 `--sign -`

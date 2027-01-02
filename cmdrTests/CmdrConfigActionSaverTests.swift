@@ -1,4 +1,3 @@
-import CMDRAgentLaunch
 import Foundation
 import Testing
 
@@ -36,51 +35,6 @@ struct CmdrConfigActionSaverTests {
 
     // MARK: - Saving
 
-    @Test func savePreservesCommentsAndDecodes() throws {
-        let root = try temporaryRoot("comments")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("cmdr.json").path
-        let existing = """
-        {
-          // build actions
-          "actions": {
-            "dev": { "type": "command", "command": "make" } // keep me
-          }
-        }
-        """
-        try existing.write(toFile: configPath, atomically: true, encoding: .utf8)
-
-        let definition = CmdrWorkspaceDefinition(
-            name: "Dev",
-            cwd: "~/code",
-            setup: "make deps",
-            layout: .pane(CmdrPaneDefinition(surfaces: [
-                CmdrSurfaceDefinition(type: .terminal, command: "claude", focus: true)
-            ]))
-        )
-        let result = try CmdrConfigActionSaver.saveWorkspaceAction(
-            title: "Dev",
-            definition: definition,
-            globalConfigPath: configPath
-        )
-        #expect(result.actionID == "dev-2", "id should be uniquified against the existing 'dev'")
-
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        #expect(saved.contains("// build actions"))
-        #expect(saved.contains("// keep me"))
-
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        let inline = try #require(config.actions["dev-2"]?.action?.inlineWorkspace)
-        #expect(inline.definition.name == "Dev")
-        #expect(inline.definition.setup == "make deps")
-        #expect(config.actions["dev-2"]?.title == "Dev")
-        guard case .pane(let pane)? = inline.definition.layout else {
-            Issue.record("Expected pane layout")
-            return
-        }
-        #expect(pane.surfaces.first?.command == "claude")
-    }
 
     @Test func saveRejectsNonObjectActionsBlock() throws {
         let root = try temporaryRoot("nonobject")
@@ -154,125 +108,12 @@ struct CmdrConfigActionSaverTests {
         #expect(result.actionID == "dev-2", "id reserved by the active store must not be reused")
     }
 
-    @Test func saveCreatesFileFromTemplateOwnerOnly() throws {
-        let root = try temporaryRoot("template")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("nested/cmdr.json").path
-
-        let result = try CmdrConfigActionSaver.saveWorkspaceAction(
-            title: "Fresh",
-            definition: CmdrWorkspaceDefinition(name: "Fresh"),
-            globalConfigPath: configPath
-        )
-        #expect(result.actionID == "fresh")
-
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        #expect(saved.contains("$schema"))
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        #expect(config.actions["fresh"]?.action?.inlineWorkspace != nil)
-
-        let permissions = try #require(
-            FileManager.default.attributesOfItem(atPath: configPath)[.posixPermissions] as? NSNumber
-        )
-        #expect(permissions.intValue & 0o777 == 0o600)
-    }
 
     // MARK: - Deleting
 
-    @Test func deleteRemovesActionAndPreservesComments() throws {
-        let root = try temporaryRoot("delete")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("cmdr.json").path
-        let existing = """
-        {
-          // build actions
-          "actions": {
-            "keep": { "type": "command", "command": "make" }, // keep me
-            "gone": {
-              "type": "workspace",
-              "workspace": { "name": "Gone" }
-            }
-          },
-          "commands": []
-        }
-        """
-        try existing.write(toFile: configPath, atomically: true, encoding: .utf8)
 
-        try CmdrConfigActionSaver.deleteAction(id: "gone", globalConfigPath: configPath)
 
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        #expect(saved.contains("// build actions"))
-        #expect(saved.contains("// keep me"))
-        #expect(!saved.contains("\"gone\""))
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        #expect(config.actions.count == 1)
-        #expect(config.actions["keep"] != nil)
-    }
 
-    @Test func deleteFirstOfTwoActionsKeepsValidJSON() throws {
-        let root = try temporaryRoot("delete-first")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("cmdr.json").path
-        try """
-        {
-          "actions": {
-            "first": { "type": "command", "command": "a" },
-            "second": { "type": "command", "command": "b" }
-          }
-        }
-        """.write(toFile: configPath, atomically: true, encoding: .utf8)
-
-        try CmdrConfigActionSaver.deleteAction(id: "first", globalConfigPath: configPath)
-
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        #expect(Array(config.actions.keys) == ["second"])
-    }
-
-    @Test func deleteLastActionRemovesSeparatorComma() throws {
-        let root = try temporaryRoot("delete-last")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("cmdr.json").path
-        try """
-        {
-          "actions": {
-            "first": { "type": "command", "command": "https://example.com" }, // url note
-            "last": { "type": "command", "command": "b" }
-          }
-        }
-        """.write(toFile: configPath, atomically: true, encoding: .utf8)
-
-        try CmdrConfigActionSaver.deleteAction(id: "last", globalConfigPath: configPath)
-
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        #expect(saved.contains("// url note"))
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        #expect(Array(config.actions.keys) == ["first"])
-    }
-
-    @Test func deleteSoleActionLeavesEmptyObject() throws {
-        let root = try temporaryRoot("delete-sole")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configPath = root.appendingPathComponent("cmdr.json").path
-        try """
-        {
-          "actions": {
-            "only": { "type": "command", "command": "a" }
-          }
-        }
-        """.write(toFile: configPath, atomically: true, encoding: .utf8)
-
-        try CmdrConfigActionSaver.deleteAction(id: "only", globalConfigPath: configPath)
-
-        let saved = try String(contentsOfFile: configPath, encoding: .utf8)
-        let sanitized = try JSONCParser.preprocess(data: Data(saved.utf8))
-        let config = try JSONDecoder().decode(CmdrConfigFile.self, from: sanitized)
-        #expect(config.actions.isEmpty)
-    }
 
     @Test func deleteMissingActionThrowsAndPreservesFile() throws {
         let root = try temporaryRoot("delete-missing")
@@ -350,33 +191,6 @@ struct CmdrConfigActionSaverTests {
         #expect(command?.hasPrefix("claude --settings") == false)
     }
 
-    @Test func commandLineStripsNativeCodexCmdrHooksWithoutRewritingExecutable() {
-        let nativeCommand = TerminalForegroundCommandCapture.commandLine(
-            fromArgv:
-            ["/usr/local/bin/codex"] + currentCodexHookArguments() + [
-                "--model", "gpt-5.5",
-            ]
-        )
-        #expect(nativeCommand?.hasPrefix("/usr/local/bin/codex ") == true)
-        #expect(nativeCommand?.contains("cmdr-codex-hook-stop.sh") == false)
-        #expect(nativeCommand?.contains("--model gpt-5.5") == true)
-        #expect(nativeCommand?.hasPrefix("codex ") == false)
-        #expect(
-            TerminalForegroundCommandCapture.commandLine(fromArgv: [
-                "/usr/local/bin/codex", "--model", "gpt-5.5",
-            ]) == "/usr/local/bin/codex --model gpt-5.5"
-        )
-        let explicitPinnedCommand = TerminalForegroundCommandCapture.commandLine(
-            fromArgv:
-            ["/opt/pinned/bin/codex"] + currentCodexHookArguments() + [
-                "--model",
-                "gpt-5.5",
-            ]
-        )
-        #expect(explicitPinnedCommand?.hasPrefix("/opt/pinned/bin/codex ") == true)
-        #expect(explicitPinnedCommand?.contains("cmdr-codex-hook-stop.sh") == false)
-        #expect(explicitPinnedCommand?.hasPrefix("codex ") == false)
-    }
 
     @Test func commandLineKeepsClaudeDirectBinaryBehavior() {
         #expect(
@@ -494,12 +308,4 @@ struct CmdrConfigActionSaverTests {
         ]
     }
 
-    private func currentCodexHookArguments() -> [String] {
-        var arguments = ["--enable", "hooks", "--dangerously-bypass-hook-trust"]
-        for event in CodexHookInjectionSchema.current.events {
-            arguments.append("-c")
-            arguments.append(event.configValue { "/Users/u/.cmdr/hooks/cmdr-codex-hook-0123456789abcdef-\($0).sh" })
-        }
-        return arguments
-    }
 }

@@ -12,60 +12,7 @@ import UniformTypeIdentifiers
 
 @Suite(.serialized)
 struct CrashDiagnosticSessionPolicyTests {
-    @Test
-    func terminalDefaultFileOpenIgnoresGhosttyCrashReportsInCmdrCrashDirectory() {
-        let crashReport = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/state/cmdr/crash/cmdr.ghosttycrash", isDirectory: false)
 
-        #expect(
-            TerminalDefaultFileOpenRequest(
-                fileURL: crashReport,
-                contentType: .unixExecutable,
-                isExecutable: true
-            ) == nil
-        )
-    }
-
-    @Test
-    func terminalDefaultFileOpenIgnoresSymlinkedGhosttyCrashReportsInCmdrCrashDirectory() throws {
-        // The fixture owns its crash directory instead of borrowing the real one.
-        // resolvingSymlinksInPath() only resolves a symlink whose target exists, so the report has
-        // to be created, and planting one in ~/.local/state/cmdr/crash would look like a pending
-        // crash on the next launch. XDG_STATE_HOME is the product's own second crash location.
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cmdr-symlinked-crash-\(UUID().uuidString)", isDirectory: true)
-        let stateHome = root.appendingPathComponent("state", isDirectory: true)
-        let crashReport = stateHome
-            .appendingPathComponent("cmdr/crash/cmdr.ghosttycrash", isDirectory: false)
-        try FileManager.default.createDirectory(
-            at: crashReport.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try Data("MDMP".utf8).write(to: crashReport)
-        let symlink = root.appendingPathComponent("crash-link.ghosttycrash", isDirectory: false)
-        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: crashReport)
-        // Read the live value with getenv: ProcessInfo caches the environment at first
-        // access, so if an earlier test setenv'd this variable at runtime, restoring the
-        // ProcessInfo snapshot in the defer below would clobber that test's state.
-        let previousStateHome = getenv("XDG_STATE_HOME").map { String(cString: $0) }
-        setenv("XDG_STATE_HOME", stateHome.path(percentEncoded: false), 1)
-        defer {
-            if let previousStateHome {
-                setenv("XDG_STATE_HOME", previousStateHome, 1)
-            } else {
-                unsetenv("XDG_STATE_HOME")
-            }
-            try? FileManager.default.removeItem(at: root)
-        }
-
-        #expect(
-            TerminalDefaultFileOpenRequest(
-                fileURL: symlink,
-                contentType: .unixExecutable,
-                isExecutable: true
-            ) == nil
-        )
-    }
 
     @MainActor
     @Test

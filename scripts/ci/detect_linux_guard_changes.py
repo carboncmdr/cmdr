@@ -57,7 +57,7 @@ def route_inputs() -> dict[str, frozenset[str]] | None:
 
 
 def plain_documentation(path: str) -> bool:
-    if path.startswith("skills/cmdr-cua/") or path == "docs/cli-contract.md":
+    if path == "docs/cli-contract.md":
         return False
     name = path.rsplit("/", 1)[-1]
     if name in {"AGENTS.md", "CLAUDE.md"}:
@@ -96,7 +96,7 @@ def classify(paths: list[str], *, event: str, macos: str) -> dict[str, bool]:
         elif path.startswith(("Sources/", "CLI/", "Resources/", "Packages/",
                               "cmdrTests/", "cmdrCLITests/", "cmdrCLITestSupport/",
                               "cmdrUITests/", "cmdr.xcodeproj/",
-                              "cmdr.xcworkspace/", "vendor/bonsplit/", "ios/")):
+                              "cmdr.xcworkspace/", "vendor/bonsplit/")):
             routes["linux_guard_source"] = True
         elif path.startswith(("web/", "webviews/", "cmdr-tui/")):
             pass

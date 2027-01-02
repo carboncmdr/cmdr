@@ -131,35 +131,6 @@ struct SidebarWorkspaceRowHeightInvariantTests {
         var rows: [SidebarWorkspaceTableRowConfiguration]
     }
 
-    private func mount(rowCount: Int, width: CGFloat) async throws -> Mounted {
-        let controller = SidebarWorkspaceTableController()
-        let container = controller.makeContainerView()
-        let tableActions = makeTableActions()
-        let rows = (0..<rowCount).map { index in
-            makeRowConfiguration(index: index, rowCount: rowCount)
-        }
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: width, height: 900),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = container
-        window.orderFront(nil)
-        container.layoutSubtreeIfNeeded()
-        let mounted = Mounted(
-            controller: controller,
-            container: container,
-            window: window,
-            tableActions: tableActions,
-            rows: rows
-        )
-        applyRows(rows, mounted)
-        await flushStagedTableMutations()
-        container.tableView.layoutSubtreeIfNeeded()
-        #expect(container.tableView.numberOfRows == rowCount)
-        return mounted
-    }
 
     private func applyRows(
         _ rows: [SidebarWorkspaceTableRowConfiguration],
@@ -174,27 +145,6 @@ struct SidebarWorkspaceRowHeightInvariantTests {
         )
     }
 
-    private func makeRowConfiguration(
-        index: Int,
-        rowCount: Int
-    ) -> SidebarWorkspaceTableRowConfiguration {
-        var model = SidebarWorkspaceRowSuspensionTests.makeModel(
-            customDescription: tallDescription
-        )
-        model.index = index
-        model.isFirstRow = index == 0
-        return SidebarWorkspaceTableRowConfiguration(
-            workspaceRowModel: model,
-            actions: SidebarWorkspaceRowSuspensionTests.makeActions(model: model),
-            groupId: nil,
-            isPinned: false,
-            environment: SidebarWorkspaceTableEnvironmentSnapshot(
-                colorScheme: .light,
-                globalFontMagnificationPercent: 100,
-                lazyContractProbe: SidebarLazyContractProbe()
-            )
-        )
-    }
 
     /// The drift-probe invariant: the rect NSTableView laid out for each row
     /// equals the height its delegate currently answers.

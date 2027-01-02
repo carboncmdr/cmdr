@@ -1,4 +1,3 @@
-import CmdrAgentJournal
 import CmdrSettings
 import Foundation
 import XCTest
@@ -151,48 +150,4 @@ final class WorkspaceActivityReorderControllerTests: XCTestCase {
         XCTAssertEqual(fixture.manager.tabs.first?.id, fixture.middle.id)
     }
 
-    func testNotificationOrderingFollowsTheMode() throws {
-        let suiteName = "WorkspaceActivityReorderControllerTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let fixture = makeFixture()
-        let key = SettingCatalog().app.reorderOnNotification
-        var effects = TerminalNotificationPolicyEffects()
-        effects.reorderWorkspace = true
-        let localMoves = Counter()
-        let cloudRaises = Counter()
-        func apply() {
-            effects.applySidebarOrdering(
-                defaults: defaults,
-                workspaceId: fixture.bottom.id,
-                controller: fixture.controller,
-                raiseCloudRow: { cloudRaises.value += 1 },
-                moveLocalWorkspace: { localMoves.value += 1 }
-            )
-        }
-
-        UserDefaultsSettingsClient(defaults: defaults).set(.off, for: key)
-        apply()
-        XCTAssertEqual(localMoves.value, 0)
-        XCTAssertEqual(cloudRaises.value, 0)
-
-        // The legacy mode moves immediately, even while the sidebar is hovered.
-        interacting = true
-        UserDefaultsSettingsClient(defaults: defaults).set(.notifications, for: key)
-        apply()
-        XCTAssertEqual(localMoves.value, 1)
-        XCTAssertEqual(cloudRaises.value, 1)
-
-        // Agent-activity mode raises the Cloud row at once and routes the
-        // local move through the gate, which defers it while hovered.
-        let before = fixture.manager.tabs.map(\.id)
-        UserDefaultsSettingsClient(defaults: defaults).set(.agentActivity, for: key)
-        apply()
-        XCTAssertEqual(cloudRaises.value, 2)
-        XCTAssertEqual(localMoves.value, 1)
-        XCTAssertEqual(fixture.manager.tabs.map(\.id), before)
-        interacting = false
-        fixture.controller.drainPendingMoves()
-        XCTAssertEqual(fixture.manager.tabs.first?.id, fixture.bottom.id)
-    }
 }

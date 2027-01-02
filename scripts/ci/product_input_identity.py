@@ -225,7 +225,7 @@ def reaches_product(path: str) -> bool:
         return False
     if path in NON_PRODUCT_TOOLING or path.startswith(NON_PRODUCT_TOOLING_PREFIXES):
         return False
-    if path.startswith((".github/", "tests/", "tests_v2/", "docs/", "design/", "plans/", "ios/", "web/", "workers/", "config/iroh/", "cmdr-tui/", "cmdr-browser/", "daemon/remote/")):
+    if path.startswith((".github/", "tests/", "tests_v2/", "docs/", "design/", "plans/", "web/", "workers/")):
         return False
     if path in {".vercelignore", "vercel.json"}:
         return False
@@ -236,7 +236,6 @@ def reaches_product(path: str) -> bool:
         return False
     if path == "README.md" or (path.startswith("README.") and path.endswith(".md")):
         return False
-    if path.startswith("skills/") and path.endswith(".md") and not path.startswith("skills/cmdr-cua/"):
         return False
     return True
 

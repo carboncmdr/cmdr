@@ -45,14 +45,7 @@ struct SidebarWorkspaceRowSuspensionTests {
             pullRequestRows: [],
             listeningPorts: [],
             finderDirectoryPath: nil,
-            mediaActivity: BrowserMediaActivity(),
             taskStatus: manualTaskStatus,
-            todoStatusMenuModel: manualTaskStatus.map {
-                SidebarWorkspaceCompactStatusMenuModel(
-                    inferred: $0,
-                    activeOverride: $0
-                )
-            },
             hasManualTaskStatus: manualTaskStatus != nil,
             checklistItems: checklistItems,
             checklistCompletedCount: checklistItems.filter { $0.state == .completed }.count,
@@ -141,7 +134,6 @@ struct SidebarWorkspaceRowSuspensionTests {
             allRemoteContextMenuTargetsConnecting: false,
             allRemoteContextMenuTargetsDisconnected: false,
             contextMenuPinState: nil,
-            workspaceGroupMenuSnapshot: WorkspaceGroupMenuSnapshot(items: []),
             colorScheme: model.colorSchemeIsDark ? .dark : .light,
             refreshSnapshot: {},
             readSelectedTabIds: { [] },
@@ -249,54 +241,6 @@ struct SidebarWorkspaceRowSuspensionTests {
         #expect(applies == 1)
     }
 
-    @Test
-    func suspensionClosesVisibleStatusPopover() async throws {
-        let application = NSApplication.shared
-        let model = Self.makeModel(manualTaskStatus: .working)
-        let cell = SidebarWorkspaceRowTableCellView(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 80)
-        )
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 80),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = cell
-        window.orderFront(nil)
-        defer {
-            window.contentView = nil
-            window.close()
-        }
-        cell.configure(
-            model: model,
-            actions: Self.makeActions(model: model),
-            isPointerHovering: false,
-            contextMenuDidOpen: {},
-            contextMenuDidClose: {}
-        )
-        _ = cell.layoutContent(model: model, width: cell.bounds.width, apply: true)
-        window.contentView?.layoutSubtreeIfNeeded()
-        let glyph = try #require(
-            Self.descendants(of: cell)
-                .compactMap { $0 as? SidebarRowTaskStatusGlyphButton }
-                .first { !$0.isHidden }
-        )
-        await AppKitTestEventPump().drain()
-        // Strong references: a window released meanwhile cannot hand its
-        // address to the popover window and hide it from the lookup below.
-        let existingWindows = application.windows
-
-        #expect(glyph.accessibilityPerformPress())
-        let popoverWindow = try #require(
-            application.windows.first { candidate in
-                !existingWindows.contains { $0 === candidate } && candidate.isVisible
-            }
-        )
-
-        cell.suspendPresentation()
-        #expect(await AppKitTestEventPump().waitUntil { !popoverWindow.isVisible })
-    }
 
     @Test
     func transientWindowReparentingPreservesChecklistPopover() async throws {
@@ -355,227 +299,10 @@ struct SidebarWorkspaceRowSuspensionTests {
         #expect(tokenConsumptions == 0)
     }
 
-    @Test
-    func checklistPopoverThatSurvivesReparentAnimatesItsLaterClose() async throws {
-        let application = NSApplication.shared
-        let model = Self.makeModel(
-            checklistAddFieldActivationToken: 1,
-            checklistItems: [WorkspaceChecklistItem(text: "Draft item")],
-            isChecklistPopoverPresented: true,
-            checklistStyle: .popover
-        )
-        var presentationChanges: [Bool] = []
-        let cell = SidebarWorkspaceRowTableCellView(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 100)
-        )
-        let window = NSWindow(
-            contentRect: cell.bounds,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = cell
-        window.orderFront(nil)
-        defer { window.close() }
-        let existingWindowIds = Set(application.windows.map(ObjectIdentifier.init))
-        cell.configure(
-            model: model,
-            actions: Self.makeActions(
-                model: model,
-                onChecklistPopoverPresentedChange: { presentationChanges.append($0) }
-            ),
-            isPointerHovering: false,
-            contextMenuDidOpen: {},
-            contextMenuDidClose: {}
-        )
-        _ = cell.layoutContent(model: model, width: cell.bounds.width, apply: true)
-        cell.layoutSubtreeIfNeeded()
-        let popoverWindow = try #require(
-            application.windows.first {
-                !existingWindowIds.contains(ObjectIdentifier($0)) && $0.isVisible
-            }
-        )
-        let section = try #require(
-            Self.descendants(of: cell).compactMap { $0 as? SidebarRowChecklistSection }.first
-        )
-        #expect(section.popoverPresenter.popover?.animates == true)
 
-        // A reparent the popover survives: the anchor announces that it is
-        // leaving its window and then that it is back, and AppKit never
-        // closes the popover in between.
-        section.viewWillMove(toWindow: nil)
-        #expect(section.popoverPresenter.popover?.animates == false)
-        section.viewDidMoveToWindow()
 
-        let restored = await AppKitTestEventPump().waitUntil {
-            section.popoverPresenter.popover?.animates == true
-        }
-        #expect(restored, "A popover that survives a reparent should animate its later close again")
-        #expect(popoverWindow.isVisible)
-        #expect(presentationChanges.isEmpty)
-        section.popoverPresenter.onExternalDismiss = nil
-        section.popoverPresenter.close()
-    }
 
-    @Test
-    func checklistDraftCommitsOnlyOnceWhenFocusEndsBeforeSuspension() async throws {
-        let model = Self.makeModel(checklistAddFieldActivationToken: 1, checklistStyle: .inline)
-        var additions: [String] = []
-        var consumptions = 0
-        let cell = SidebarWorkspaceRowTableCellView()
-        cell.configure(
-            model: model,
-            actions: Self.makeActions(
-                model: model,
-                onConsumeChecklistAddFieldActivation: { consumptions += 1 },
-                onChecklistAddItem: { additions.append($0) }
-            ),
-            isPointerHovering: false,
-            contextMenuDidOpen: {},
-            contextMenuDidClose: {}
-        )
-        await AppKitTestEventPump().drain()
-        let field = try #require(
-            Self.descendants(of: cell)
-                .compactMap { $0 as? SidebarRowChecklistFocusField }
-                .first { !$0.isHidden }
-        )
-        field.stringValue = "Review checklist lifecycle"
-        (field.delegate as? SidebarRowChecklistFieldBridge)?.controlTextDidEndEditing(
-            Notification(name: NSControl.textDidEndEditingNotification, object: field)
-        )
-        cell.suspendPresentation(commitEdits: true)
-        #expect(additions == ["Review checklist lifecycle"])
-        #expect(consumptions == 1)
-    }
 
-    @Test
-    func switchingChecklistEditorsCommitsPreviousDraft() async throws {
-        let firstItem = WorkspaceChecklistItem(text: "First")
-        let secondItem = WorkspaceChecklistItem(text: "Second")
-        let workspaceId = UUID()
-        let firstModel = Self.makeModel(
-            checklistItems: [firstItem, secondItem], isChecklistExpanded: true,
-            editingChecklistItemId: firstItem.id, checklistStyle: .inline, workspaceId: workspaceId
-        )
-        let secondModel = Self.makeModel(
-            checklistItems: [firstItem, secondItem], isChecklistExpanded: true,
-            editingChecklistItemId: secondItem.id, checklistStyle: .inline, workspaceId: workspaceId
-        )
-        var edits: [(UUID, String)] = []
-        let actions = Self.makeActions(
-            model: firstModel,
-            onChecklistEditItem: { edits.append(($0, $1)) }
-        )
-        let cell = SidebarWorkspaceRowTableCellView(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 120)
-        )
-        let window = NSWindow(contentRect: cell.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.contentView = cell
-        defer { window.close() }
-        cell.configure(
-            model: firstModel, actions: actions, isPointerHovering: false,
-            contextMenuDidOpen: {}, contextMenuDidClose: {}
-        )
-        await AppKitTestEventPump().drain()
-        let field = try #require(
-            Self.descendants(of: cell)
-                .compactMap { $0 as? SidebarRowChecklistFocusField }
-                .first { $0.accessibilityIdentifier() == "SidebarChecklistEditItemField" }
-        )
-        field.stringValue = "  Updated first item  "
-
-        cell.configure(
-            model: secondModel, actions: actions, isPointerHovering: false,
-            contextMenuDidOpen: {}, contextMenuDidClose: {}
-        )
-        await AppKitTestEventPump().drain()
-
-        #expect(edits.count == 1)
-        #expect(edits.first?.0 == firstItem.id)
-        #expect(edits.first?.1 == "Updated first item")
-    }
-
-    @Test
-    func checklistItemDraftCommitDefersUntilAfterDetachment() async throws {
-        let item = WorkspaceChecklistItem(text: "Original checklist item")
-        let model = Self.makeModel(
-            checklistItems: [item],
-            isChecklistExpanded: true,
-            editingChecklistItemId: item.id,
-            checklistStyle: .inline
-        )
-        var endedItemIds: [UUID] = []
-        var edits: [(itemId: UUID, text: String)] = []
-        let cell = SidebarWorkspaceRowTableCellView()
-        cell.configure(
-            model: model,
-            actions: Self.makeActions(
-                model: model,
-                onChecklistEditItem: { edits.append(($0, $1)) },
-                onEndChecklistItemEdit: { endedItemIds.append($0) }
-            ),
-            isPointerHovering: false,
-            contextMenuDidOpen: {},
-            contextMenuDidClose: {}
-        )
-        await AppKitTestEventPump().drain()
-        let field = try #require(
-            Self.descendants(of: cell)
-                .compactMap { $0 as? SidebarRowChecklistFocusField }
-                .first { $0.accessibilityIdentifier() == "SidebarChecklistEditItemField" }
-        )
-        field.stringValue = "  Updated while closing  "
-
-        let postUpdateActions = cell.detachPresentation(commitEdits: true)
-
-        #expect(endedItemIds.isEmpty)
-        #expect(edits.isEmpty)
-        for action in postUpdateActions { action() }
-        #expect(endedItemIds == [item.id])
-        #expect(edits.count == 1)
-        #expect(edits.first?.itemId == item.id)
-        #expect(edits.first?.text == "Updated while closing")
-    }
-
-    @Test
-    func emptyChecklistItemDraftCancellationDefersUntilAfterDetachment() async throws {
-        let item = WorkspaceChecklistItem(text: "Original checklist item")
-        let model = Self.makeModel(
-            checklistItems: [item],
-            isChecklistExpanded: true,
-            editingChecklistItemId: item.id,
-            checklistStyle: .inline
-        )
-        var endedItemIds: [UUID] = []
-        var edits: [(UUID, String)] = []
-        let cell = SidebarWorkspaceRowTableCellView()
-        cell.configure(
-            model: model,
-            actions: Self.makeActions(
-                model: model,
-                onChecklistEditItem: { edits.append(($0, $1)) },
-                onEndChecklistItemEdit: { endedItemIds.append($0) }
-            ),
-            isPointerHovering: false,
-            contextMenuDidOpen: {},
-            contextMenuDidClose: {}
-        )
-        await AppKitTestEventPump().drain()
-        let field = try #require(
-            Self.descendants(of: cell)
-                .compactMap { $0 as? SidebarRowChecklistFocusField }
-                .first { $0.accessibilityIdentifier() == "SidebarChecklistEditItemField" }
-        )
-        field.stringValue = "   "
-
-        let postUpdateActions = cell.detachPresentation(commitEdits: true)
-
-        #expect(endedItemIds.isEmpty)
-        for action in postUpdateActions { action() }
-        #expect(endedItemIds == [item.id])
-        #expect(edits.isEmpty)
-    }
 
     private static func descendants(of view: NSView) -> [NSView] {
         view.subviews + view.subviews.flatMap { descendants(of: $0) }

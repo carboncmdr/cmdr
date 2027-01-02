@@ -43,7 +43,7 @@
 set -euo pipefail
 
 TAG=""
-SURFACE="both"            # mac | ios | both
+SURFACE="mac"             # mac
 PROFILE=""
 NO_PAIR=0
 AGENT=0
@@ -68,8 +68,8 @@ done
 
 [[ -n "$TAG" ]] || { echo "error: --tag is required" >&2; usage >&2; exit 2; }
 case "$SURFACE" in
-  mac|ios|both) ;;
-  *) echo "error: --surface must be mac|ios|both (got '$SURFACE')" >&2; exit 2 ;;
+  mac) ;;
+  *) echo "error: --surface must be mac (got '$SURFACE')" >&2; exit 2 ;;
 esac
 
 if [[ "$AGENT" -eq 1 && "$IOS_TARGET" == "device" ]]; then
@@ -137,16 +137,6 @@ echo "==> dev auth contract: $AUTH_PROFILE ($AUTH_ACCOUNT)"
 # backend for both tagged apps before either build starts, so a new teammate's
 # first device run does not depend on remembering two origin overrides. Keep
 # explicit caller values intact for controlled local or staging experiments.
-if [[ "$IOS_TARGET" == "device" && ( "$SURFACE" == "ios" || "$SURFACE" == "both" ) ]]; then
-  if [[ -z "${CMDR_DEV_API_BASE_URL:-}" ]]; then
-    export CMDR_DEV_API_BASE_URL="https://cmdr-staging.vercel.app"
-  fi
-  if [[ -z "${CMDR_IROH_BROKER_BASE_URL:-}" ]]; then
-    export CMDR_IROH_BROKER_BASE_URL="https://cmdr-staging.vercel.app"
-  fi
-  echo "==> physical-device dev backend: $CMDR_DEV_API_BASE_URL"
-fi
-
 # --- tag identity (delegated to scripts/lib/mobile-attach.sh) ----------------
 # slug -> socket path + DerivedData; tag-id -> bundle id. The shared lib owns the
 # exact derivation so it stays in sync with reload.sh / cmdr-debug-cli.sh.
@@ -190,47 +180,6 @@ build_and_launch_mac() {
   "$REPO_ROOT/scripts/reload.sh" "${reload_args[@]}"
 }
 
-# --- iOS build + target-aware launch ----------------------------------------
-build_and_launch_ios() {
-  local auto_pair="${1:-0}"
-  echo "==> building iOS dev app (tag: $TAG)"
-  # --no-launch: build + install only. mobile-dev-launch.sh below does the launch
-  # with the sign-in + auto-pair env, so a plain reload launch would be redundant
-  # (and would launch signed-out).
-  # The iOS reload interface owns build/install flags only. Auth identity is
-  # deliberately passed to the separate mobile-dev-launch invocation below,
-  # which is the one that injects credentials and performs pairing.
-  local ios_reload_args=(--tag "$TAG" --no-launch)
-  if [[ "$IOS_TARGET" == "device" ]]; then
-    # --device-only skips the simulator build/boot entirely (--device would also
-    # reload the default simulator first and can fail before reaching the iPhone).
-    ios_reload_args+=(--device-only)
-  else
-    # Build + install onto the SAME simulator mobile-dev-launch.sh launches on,
-    # so the requested sim has the freshly built app (reload defaults to iPhone 17).
-    ios_reload_args+=(--simulator "$SIMULATOR_NAME")
-  fi
-  "$REPO_ROOT/ios/scripts/reload.sh" "${ios_reload_args[@]}"
-
-  echo "==> launching iOS dev app$([[ "$auto_pair" -eq 1 ]] && printf ' (auto-pairing)')"
-  local mobile_launch_args=(--tag "$TAG")
-  mobile_launch_args+=(
-    --auth-profile "$AUTH_PROFILE"
-    --expected-account "$AUTH_ACCOUNT"
-  )
-  [[ -n "$AUTH_CREDENTIALS_FILE" ]] \
-    && mobile_launch_args+=(--credentials-file "$AUTH_CREDENTIALS_FILE")
-  if [[ "$auto_pair" -eq 1 ]]; then
-    mobile_launch_args+=(--attach)
-  fi
-  if [[ "$IOS_TARGET" == "device" ]]; then
-    mobile_launch_args+=(--device)
-  else
-    mobile_launch_args+=(--simulator "$SIMULATOR_NAME")
-  fi
-  "$REPO_ROOT/scripts/mobile-dev-launch.sh" "${mobile_launch_args[@]}"
-}
-
 # --- apply environment profile(s) (P3) --------------------------------------
 # Profiles provision a realistic test environment against the TAGGED Mac socket
 # via scripts/cmdr-debug-cli.sh. The replay engine spawns the debug CLI, which
@@ -264,27 +213,17 @@ AUTO_PAIR=0
 
 # Enable the pairing host BEFORE the macOS launch so a single build binds the
 # listener on first launch (the default is read in applicationDidFinishLaunching).
-if [[ "$NO_PAIR" -eq 0 && ( "$SURFACE" == "mac" || "$SURFACE" == "both" ) ]]; then
+if [[ "$NO_PAIR" -eq 0 ]]; then
   enable_pairing_host
 fi
 
-if [[ "$SURFACE" == "mac" || "$SURFACE" == "both" ]]; then
-  build_and_launch_mac
-fi
-
-if [[ "$NO_PAIR" -eq 0 && ( "$SURFACE" == "ios" || "$SURFACE" == "both" ) ]]; then
-  AUTO_PAIR=1
-fi
+build_and_launch_mac
 
 # Apply environment profile(s) BEFORE the (blocking) iOS launch. Profiles target
 # the Mac socket, so they only need the Mac app up; seeding here means the phone
 # sees the seeded state the moment it attaches.
 if [[ -n "$PROFILE" ]]; then
   apply_profile
-fi
-
-if [[ "$SURFACE" == "ios" || "$SURFACE" == "both" ]]; then
-  build_and_launch_ios "$AUTO_PAIR"
 fi
 
 echo "==> dev-setup complete (tag: $TAG, surface: $SURFACE)"

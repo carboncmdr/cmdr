@@ -1,6 +1,5 @@
 import AppKit
 import CmdrSidebar
-import CmdrNotifications
 import CoreGraphics
 import Darwin
 import OSLog
@@ -57,119 +56,6 @@ extension SidebarLazyLayoutScaleTests {
         }
     }
 
-    /// A stationary pointer over a row must survive the highest-risk sidebar
-    /// churn without producing SwiftUI view-update or NSHostingView reentrant
-    /// layout faults. The injectable window makes the production pointer owner
-    /// see a real in-row pointer without requiring a key window or physical
-    /// mouse, while scroll, remount, unread, and appearance changes exercise
-    /// the #8004 lifecycle path.
-    @Test
-    @MainActor
-    func testStationaryPointerChurnHasNoViewUpdateFaultsAndConverges() async throws {
-        let logStart = Date()
-        // Pointer ownership, hover scoping and convergence are per-row and
-        // per-event invariants, not list-length invariants: this mounts the
-        // overflowing 120-row list so the pointer still sits on a lazily
-        // realized row inside a scrollable list, without paying for 300
-        // workspace fixtures.
-        let harness = try await Self.mountSidebar(workspaceCount: Self.contractWorkspaceCount)
-        defer { harness.tearDown() }
-
-        await Self.drainMainRunLoop(for: harness.window)
-        #expect(
-            harness.window.acceptsMouseMovedEvents,
-            "A mounted sidebar must enable mouse movement without discovering SwiftUI's private scroll-view hierarchy."
-        )
-        let rootView = try #require(harness.window.contentView)
-        let scrollView = try #require(Self.firstScrollView(in: rootView))
-        let pointerInScrollView = NSPoint(
-            x: scrollView.bounds.midX,
-            y: scrollView.bounds.maxY - 80
-        )
-        let pointerInWindow = scrollView.convert(pointerInScrollView, to: nil)
-        harness.window.injectedMouseLocation = pointerInWindow
-
-        harness.counter.reset()
-        NSApp.sendEvent(try Self.mouseMovedEvent(
-            at: pointerInWindow,
-            window: harness.window
-        ))
-        // SwiftUI commits hover-driven row updates after the event callback.
-        // Wait for that observable work instead of assuming four turns suffice.
-        let hoverUpdated = await AppKitTestEventPump().waitUntil(timeout: .seconds(3)) {
-            harness.window.contentView?.layoutSubtreeIfNeeded()
-            return harness.counter.workspaceRowBodies + harness.counter.groupHeaderBodies > 0
-        }
-        #expect(hoverUpdated)
-        let hoverFlipEvals = harness.counter.workspaceRowBodies + harness.counter.groupHeaderBodies
-        #expect(
-            (1...2).contains(hoverFlipEvals),
-            """
-            One hover-owner change evaluated \(hoverFlipEvals) row bodies. The parent may \
-            recompute row values, but Equatable rows must limit body work to the old/new hover \
-            targets (at most two rows).
-            """
-        )
-
-        harness.counter.reset()
-        let stormTargets = Array(harness.tabManager.tabs.prefix(3).map(\.id))
-        let groupIds = harness.tabManager.workspaceGroups.map(\.id)
-        // 24 iterations is one full period of the churn pattern: 3 unread
-        // targets × 2 appearances × 4-iteration group toggle × the 8-step
-        // scroll sawtooth all realign at 24, so every combination the loop
-        // can produce is still produced. The previous 40 iterations repeated
-        // part of that cycle without reaching any state it had not covered.
-        for i in 1...24 {
-            let target = stormTargets[i % stormTargets.count]
-            harness.unread.apply(
-                totalUnreadCount: i,
-                summaries: [
-                    target: SidebarWorkspaceUnreadSummary(
-                        unreadCount: i,
-                        latestNotificationText: "stationary pointer churn \(i)"
-                    )
-                ],
-                unreadSurfaceKeys: [],
-                focusedReadIndicatorByWorkspaceId: [:],
-                manualUnreadWorkspaceIds: []
-            )
-
-            let documentHeight = scrollView.documentView?.bounds.height ?? 0
-            let maximumOffset = max(0, documentHeight - scrollView.contentView.bounds.height)
-            let requestedOffset = CGFloat((i % 8) * 36)
-            scrollView.contentView.scroll(to: NSPoint(x: 0, y: min(maximumOffset, requestedOffset)))
-            scrollView.reflectScrolledClipView(scrollView.contentView)
-
-            if i.isMultiple(of: 4), let groupId = groupIds.first {
-                harness.tabManager.toggleWorkspaceGroupCollapsed(groupId: groupId)
-            }
-            harness.window.appearance = NSAppearance(
-                named: i.isMultiple(of: 2) ? .darkAqua : .aqua
-            )
-            await Self.drainMainRunLoop(for: harness.window, iterations: 2)
-        }
-        await Self.drainMainRunLoop(for: harness.window)
-
-        let faultMessages = try Self.viewUpdateFaultMessages(since: logStart)
-        #expect(
-            faultMessages.isEmpty,
-            """
-            Sidebar stationary-pointer churn emitted \(faultMessages.count) SwiftUI/AppKit \
-            view-update faults:\n\(faultMessages.joined(separator: "\n"))
-            """
-        )
-
-        harness.counter.reset()
-        await Self.drainUntilRowWorkQuiesces(for: harness.window, counter: harness.counter)
-        let quietEvals = harness.counter.workspaceRowBodies + harness.counter.groupHeaderBodies
-        #expect(
-            quietEvals < 20,
-            """
-            \(quietEvals) row bodies evaluated after stationary-pointer churn ended. The sidebar failed to converge \
-            and is still feeding interaction or geometry changes back into layout.
-            """
-        )
-    }
 
 }
 

@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 import CmdrFoundation
-import CmdrRemoteSession
 import CmdrSettings
 import CmdrTerminalCore
 @testable import CmdrTerminal
@@ -813,38 +812,6 @@ struct TerminalFontZoomSessionPersistenceTests {
         #expect(inheritedPanel.surface.fontSizeLineageSnapshot() == nil)
     }
 
-    @Test("completed Dock reset keeps future terminals on current configuration")
-    func completedDockResetDoesNotFreezeConfiguredFontSize() throws {
-        let dock = DockSplitStore(
-            workspaceId: UUID(),
-            baseDirectoryProvider: { nil }
-        )
-        defer { dock.closeAllPanels() }
-
-        dock.rememberTerminalFontSizeLineageForNewTerminals(
-            fallback: TerminalFontSizeLineage(
-                basePoints: 13,
-                isExplicitOverride: false
-            )
-        )
-
-        let rootPane = try #require(
-            dock.bonsplitController.allPaneIds.first
-        )
-        let panelId = try #require(
-            dock.newSurface(
-                kind: .terminal,
-                inPane: rootPane,
-                focus: false
-            )
-        )
-        let panel = try #require(dock.panels[panelId] as? TerminalPanel)
-
-        #expect(
-            panel.surface.fontSizeLineageSnapshot() == nil,
-            "A non-explicit reset snapshot must not freeze a stale configured size"
-        )
-    }
 
     @Test("empty Window Dock keeps its own font-size lineage during a shortcut")
     func emptyWindowDockKeepsOwnFontSizeLineageDuringShortcut() throws {
@@ -965,79 +932,6 @@ struct TerminalFontZoomSessionPersistenceTests {
         )
     }
 
-    @Test("workspace font-size adjustment reaches remote tmux mirrors and seeds new panes")
-    func workspaceFontSizeAdjustmentIncludesRemoteTmuxMirrors() throws {
-        let workspace = Workspace()
-        let outerPanelID = try #require(workspace.focusedPanelId)
-        let outerPanel = try #require(workspace.panels[outerPanelID] as? TerminalPanel)
-        outerPanel.surface.recordCurrentFontSizeLineage(
-            TerminalFontSizeLineage(basePoints: 8, isExplicitOverride: true)
-        )
-        workspace.rememberTerminalConfigInheritanceSource(outerPanel)
-
-        let connection = RemoteTmuxControlConnection(
-            host: RemoteTmuxHost(destination: "user@host"),
-            sessionName: "work"
-        )
-        let initialLayout = RemoteTmuxLayoutNode(
-            width: 80,
-            height: 24,
-            x: 0,
-            y: 0,
-            content: .horizontal([
-                RemoteTmuxLayoutNode(width: 40, height: 24, x: 0, y: 0, content: .pane(11)),
-                RemoteTmuxLayoutNode(width: 39, height: 24, x: 41, y: 0, content: .pane(22)),
-            ])
-        )
-        let mirror = RemoteTmuxWindowMirror(
-            windowId: 1,
-            panelId: outerPanelID,
-            connection: connection,
-            layout: initialLayout,
-            makePanel: { _ in workspace.makeRemoteTmuxPanePanel(onInput: { _ in }) }
-        )
-        workspace.setRemoteTmuxWindowMirror(mirror, forPanelId: outerPanelID)
-        defer {
-            workspace.setRemoteTmuxWindowMirror(nil, forPanelId: outerPanelID)
-            mirror.teardown()
-            workspace.teardownAllPanels()
-        }
-
-        let firstMirrorPanel = try #require(mirror.panel(forPane: 11))
-        let secondMirrorPanel = try #require(mirror.panel(forPane: 22))
-        // Manual-I/O panes already have a runtime: adjust the live font, not
-        // only its durable cache, which the next live snapshot replaces.
-        // Mirror panes inherit the outer 8pt source, so these deltas land them
-        // at 6pt and 4pt before the workspace-wide -1.
-        #expect(firstMirrorPanel.surface.fontSizeLineageSnapshot()?.basePoints == 8)
-        #expect(secondMirrorPanel.surface.fontSizeLineageSnapshot()?.basePoints == 8)
-        #expect(firstMirrorPanel.surface.adjustFontSize(byRuntimePoints: -2))
-        #expect(secondMirrorPanel.surface.adjustFontSize(byRuntimePoints: -4))
-
-        #expect(workspace.adjustTerminalFontSizes(byRuntimePoints: -1) == 3)
-        #expect(outerPanel.surface.fontSizeLineageSnapshot()?.basePoints == 7)
-        #expect(firstMirrorPanel.surface.fontSizeLineageSnapshot()?.basePoints == 5)
-        #expect(secondMirrorPanel.surface.fontSizeLineageSnapshot()?.basePoints == 3)
-
-        mirror.reconcile(
-            layout: RemoteTmuxLayoutNode(
-                width: 80,
-                height: 24,
-                x: 0,
-                y: 0,
-                content: .horizontal([
-                    RemoteTmuxLayoutNode(width: 26, height: 24, x: 0, y: 0, content: .pane(11)),
-                    RemoteTmuxLayoutNode(width: 26, height: 24, x: 27, y: 0, content: .pane(22)),
-                    RemoteTmuxLayoutNode(width: 26, height: 24, x: 54, y: 0, content: .pane(33)),
-                ])
-            )
-        )
-        let newMirrorPanel = try #require(mirror.panel(forPane: 33))
-        #expect(
-            newMirrorPanel.surface.fontSizeLineageSnapshot()
-                == TerminalFontSizeLineage(basePoints: 7, isExplicitOverride: true)
-        )
-    }
 
     @Test("remote tmux pane fanout avoids full inherited config rebuilds")
     func remoteTmuxPaneFanoutUsesFontOnlyInheritance() {

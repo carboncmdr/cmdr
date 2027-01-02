@@ -274,62 +274,6 @@ import Testing
 private final class RejectingWorkspaceCreationTabManager: TabManager {
     var rejectsWorkspaceCreation = false
 
-    override func addWorkspaceIfActive(
-        id: UUID?,
-        title: String?,
-        titleSource: Workspace.CustomTitleSource,
-        workingDirectory overrideWorkingDirectory: String?,
-        initialSurface: NewWorkspaceInitialSurface,
-        initialTerminalCommand: String?,
-        initialTerminalIsRemote: Bool,
-        initialTerminalInput: String?,
-        initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot?,
-        initialTerminalEnvironment: [String: String],
-        initialBrowserURL: URL?,
-        initialBrowserOmnibarVisible: Bool,
-        initialBrowserTransparentBackground: Bool,
-        workspaceEnvironment: [String: String],
-        inheritWorkingDirectory: Bool,
-        select: Bool,
-        eagerLoadTerminal: Bool,
-        initialTerminalStartsOnFirstVisit: Bool,
-        placementOverride: WorkspacePlacement?,
-        autoWelcomeIfNeeded: Bool,
-        autoRefreshMetadata: Bool,
-        normalizeWorkspaceGroupsAfterInsert: Bool,
-        applyCreationTitleAsCustomTitle: Bool,
-        allowTextBoxFocusDefault: Bool
-    ) -> Workspace? {
-        guard rejectsWorkspaceCreation else {
-            return super.addWorkspaceIfActive(
-                id: id,
-                title: title,
-                titleSource: titleSource,
-                workingDirectory: overrideWorkingDirectory,
-                initialSurface: initialSurface,
-                initialTerminalCommand: initialTerminalCommand,
-                initialTerminalIsRemote: initialTerminalIsRemote,
-                initialTerminalInput: initialTerminalInput,
-                initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
-                initialTerminalEnvironment: initialTerminalEnvironment,
-                initialBrowserURL: initialBrowserURL,
-                initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                initialBrowserTransparentBackground: initialBrowserTransparentBackground,
-                workspaceEnvironment: workspaceEnvironment,
-                inheritWorkingDirectory: inheritWorkingDirectory,
-                select: select,
-                eagerLoadTerminal: eagerLoadTerminal,
-                initialTerminalStartsOnFirstVisit: initialTerminalStartsOnFirstVisit,
-                placementOverride: placementOverride,
-                autoWelcomeIfNeeded: autoWelcomeIfNeeded,
-                autoRefreshMetadata: autoRefreshMetadata,
-                normalizeWorkspaceGroupsAfterInsert: normalizeWorkspaceGroupsAfterInsert,
-                applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle,
-                allowTextBoxFocusDefault: allowTextBoxFocusDefault
-            )
-        }
-        return nil
-    }
 }
 
 private actor ControlledPathClassifier {

@@ -190,47 +190,7 @@ struct TextBoxEscapePassthroughTests {
         )
     }
 
-    @Test
-    func runningDockAgentReceivesEscapeFromTextBox() {
-        let fixture = makeDockFixture()
-        defer { fixture.dock.closeAllPanels() }
 
-        fixture.dock.setAgentLifecycle(
-            key: "claude_code",
-            panelId: fixture.panel.id,
-            lifecycle: .running
-        )
-        let before = fixture.panel.surface.debugPendingSocketInputForTesting()
-
-        fixture.panel.handleTextBoxEscape()
-
-        let after = fixture.panel.surface.debugPendingSocketInputForTesting()
-        #expect(
-            after.keyEvents == before.keyEvents + 1,
-            "Escape passthrough must follow a running agent into the Dock"
-        )
-    }
-
-    @Test
-    func manualDockActivityDoesNotReceiveEscapeFromTextBox() {
-        let fixture = makeDockFixture()
-        defer { fixture.dock.closeAllPanels() }
-
-        fixture.dock.setAgentLifecycle(
-            key: "manual:loader",
-            panelId: fixture.panel.id,
-            lifecycle: .running
-        )
-        let before = fixture.panel.surface.debugPendingSocketInputForTesting()
-
-        fixture.panel.handleTextBoxEscape()
-
-        let after = fixture.panel.surface.debugPendingSocketInputForTesting()
-        #expect(
-            after.keyEvents == before.keyEvents,
-            "Manual loading activity must not be treated as a running agent turn"
-        )
-    }
 
     private func makeWorkspaceFixture() throws -> (
         windowID: UUID,
@@ -254,20 +214,6 @@ struct TextBoxEscapePassthroughTests {
         }
     }
 
-    private func makeDockFixture() -> (
-        dock: DockSplitStore,
-        panel: TerminalPanel
-    ) {
-        let dock = DockSplitStore(workspaceId: UUID(), baseDirectoryProvider: { nil })
-        let panel = TerminalPanel(
-            workspaceId: dock.workspaceId,
-            runtimeSpawnPolicy: .pacedSessionRestore
-        )
-        dock.panels[panel.id] = panel
-        panel.showTextBoxInputWhenAvailable()
-        panel.surface.releaseHostedSurfaceForTesting()
-        return (dock, panel)
-    }
 
     private func closeWindow(_ windowID: UUID) {
         let identifier = "cmdr.main.\(windowID.uuidString)"

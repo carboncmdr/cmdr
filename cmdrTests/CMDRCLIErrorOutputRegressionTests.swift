@@ -1,4 +1,3 @@
-import CMDRAgentLaunch
 import CmdrControlSocket
 import CmdrSettings
 import CryptoKit
@@ -901,92 +900,6 @@ import Testing
         XCTAssertFalse(result.stdout.contains("arg=\(transportID)\n"), result.diagnostics)
     }
 
-    @Test func testRestorePreflightIsQuietAndTimesOut() throws {
-        let cliPath = try bundledCLIPath()
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cmdr restore preflight \(UUID().uuidString)", isDirectory: true)
-        let executable = root.appendingPathComponent("fake hermes", isDirectory: false)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try """
-        #!/bin/sh
-        # Resumed Hermes pins its profile before the config subcommand.
-        if [ "$1" = "--profile" ]; then shift 2; fi
-        if [ "$1" = "config" ]; then
-          printf 'preflight stdout chatter\\n'
-          printf 'preflight stderr chatter\\n' >&2
-          exec /bin/sleep 60
-        fi
-        printf 'unexpected agent launch\\n'
-        """.write(to: executable, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes(
-            [.posixPermissions: 0o700],
-            ofItemAtPath: executable.path
-        )
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let checkpointID = "preflight-\(UUID().uuidString)"
-        let launchEnvironment = ["CUSTOM_BASE_URL": "https://codex.example.test/v1"]
-        let response = try restoreResponse(result: [
-            "restore_record": [
-                "mode": "resumeAgent",
-                "kind": "hermes-agent",
-                "checkpoint_id": checkpointID,
-                "working_directory": root.path,
-                "environment": launchEnvironment,
-                "launch_command": [
-                    "launcher": "hermes-agent",
-                    "arguments": [
-                        executable.path,
-                        "--provider",
-                        "openai-codex",
-                    ],
-                    "executable_path": executable.path,
-                    "working_directory": root.path,
-                    "environment": launchEnvironment,
-                ],
-            ],
-        ])
-        let socketPath = "/tmp/cmdr-restore-preflight-\(UUID().uuidString.prefix(8)).sock"
-        let responder = try UnixSocketResponder(path: socketPath, response: response)
-        defer { responder.stop() }
-        var environment = BundledCLITestSupport.hermeticCLIEnvironment(home: root)
-        environment["CMDR_SOCKET_PATH"] = socketPath
-        environment["CMDR_SURFACE_ID"] = UUID().uuidString
-        environment["HERMES_HOME"] = root.appendingPathComponent(".hermes", isDirectory: true).path
-        // The preflight child below never exits on its own, so restore has to reach its
-        // timeout for this test to observe the quiet failure. The size of that window is
-        // production policy, asserted as a value; the run itself narrows it.
-        #expect(AgentRestorePreflightInvocation.defaultTimeoutSeconds == 10)
-        #expect(
-            AgentRestorePreflightInvocation.timeoutSeconds(environment: [:])
-                == AgentRestorePreflightInvocation.defaultTimeoutSeconds
-        )
-        environment[AgentRestorePreflightInvocation.timeoutEnvironmentKey] = "0.5"
-
-        let result = runProcess(
-            executablePath: cliPath,
-            arguments: ["restore", "hermes-agent", checkpointID],
-            environment: environment,
-            // A deliberate cap, not a hang guard: the preflight window above is 0.5s, so
-            // the run has to finish well inside 5s.
-            timeout: 5
-        )
-
-        XCTAssertFalse(result.timedOut, result.diagnostics)
-        XCTAssertEqual(result.status, 1, result.diagnostics)
-        XCTAssertTrue(
-            result.stderr.contains(
-                "restore: provider setup took too long. "
-                    + "Check the provider connection, then retry."
-            ),
-            result.diagnostics
-        )
-        XCTAssertFalse(result.combinedOutput.contains("fake hermes"), result.diagnostics)
-        XCTAssertFalse(result.combinedOutput.contains("model.provider"), result.diagnostics)
-        XCTAssertFalse(result.combinedOutput.contains("preflight stdout chatter"), result.diagnostics)
-        XCTAssertFalse(result.combinedOutput.contains("preflight stderr chatter"), result.diagnostics)
-        XCTAssertFalse(result.combinedOutput.contains("unexpected agent launch"), result.diagnostics)
-    }
 
     @Test func testRestoreRetargetsPreparedCwdWhenPersistedDirectoryIsMissing() throws {
         let cliPath = try bundledCLIPath()

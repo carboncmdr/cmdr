@@ -42,40 +42,6 @@ struct SessionSnapshotOverwriteGuardAppTests {
         #expect(app.sessionSnapshotOverwriteGuard?.isMature == true)
     }
 
-    @MainActor
-    @Test
-    func startingAnAgentInTheHeldLayoutCountsAsAChange() throws {
-        let previousAppDelegate = AppDelegate.shared
-        let app = AppDelegate()
-        AppDelegate.shared = app
-        defer { AppDelegate.shared = previousAppDelegate }
-
-        let manager = TabManager(initialWorkingDirectory: "/tmp/cmdr-guard-agent", autoWelcomeIfNeeded: false)
-        let windowId = app.registerMainWindowContextForTesting(tabManager: manager)
-        defer { app.unregisterMainWindowContextForTesting(windowId: windowId) }
-
-        let launch = Date()
-        app.sessionSnapshotOverwriteGuard = SessionSnapshotOverwriteGuard(
-            baseline: SessionSnapshotRichness(workspaces: 6, panels: 12),
-            launchDate: launch
-        )
-        let idle = try #require(app.debugBuildSessionSnapshotForTesting(includeScrollback: false))
-        #expect(app.snapshotAllowedByOverwriteGuard(idle, now: launch) == nil)
-
-        var withAgent = idle
-        let panelIndex = try #require(
-            withAgent.windows[0].tabManager.workspaces[0].panels.firstIndex { $0.terminal != nil }
-        )
-        withAgent.windows[0].tabManager.workspaces[0].panels[panelIndex].terminal?.agent =
-            SessionRestorableAgentSnapshot(
-                kind: .claude,
-                sessionId: "11111111-2222-3333-4444-555555555555",
-                workingDirectory: "/tmp/cmdr-guard-agent",
-                launchCommand: nil
-            )
-        #expect(withAgent.richness == idle.richness)
-        #expect(app.snapshotAllowedByOverwriteGuard(withAgent, now: launch) != nil)
-    }
 
     @MainActor
     @Test

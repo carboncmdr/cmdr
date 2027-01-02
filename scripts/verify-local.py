@@ -49,7 +49,7 @@ CHECK_INPUTS = {
     "xcstrings": ("*.xcstrings",),
     "localization": ("*.xcstrings", "scripts/localization-allowed-omissions.json",
                      "scripts/localization-plurals.json"),
-    "localization-defaults": ("*.xcstrings", "Sources/*", "Packages/*", "CLI/*", "ios/*", "TunnelExtension/*",
+    "localization-defaults": ("*.xcstrings", "Sources/*", "Packages/*", "CLI/*", "TunnelExtension/*",
                               "scripts/localization_catalog.py", "scripts/localize_changes.py",
                               "scripts/localization-default-mismatches.json"),
     "project-tests": ("scripts/normalize-pbxproj.py", "scripts/check-pbxproj-group-membership.py"),
@@ -65,13 +65,12 @@ CHECK_INPUTS = {
     "ui-fuzzer": ("dogfood/fuzz/**", "scripts/fuzz", "tests/test_ui_fuzzer_engine.py"),
     "launch-policy": (
         "scripts/claude-launch-environment-policy.json",
-        "Packages/macOS/CMDRAgentLaunch/Sources/CMDRAgentLaunch/ClaudeSessionEnvironmentPolicy+Generated.swift",
         "agent-chat/adapters/claude-environment-policy.generated.ts",
         "Resources/bin/cmdr-claude-wrapper"),
     "test-wiring": ("scripts/lint-pbxproj-test-wiring.sh", "cmdrTests/*",
                     "cmdr.xcodeproj/project.pbxproj"),
     "package-groups": ("Packages/*", "cmdr.xcworkspace/contents.xcworkspacedata"),
-    "feature-flags": ("web/*", "Sources/*", "Packages/*", "ios/*", "CLI/*",
+    "feature-flags": ("web/*", "Sources/*", "Packages/*", "CLI/*",
                       "scripts/retired-feature-flags.txt"),
 }
 

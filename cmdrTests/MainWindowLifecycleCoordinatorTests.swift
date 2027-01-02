@@ -522,72 +522,7 @@ struct MainWindowLifecycleCoordinatorTests {
         )
     }
 
-    @Test("Windowless recovery detection coalesces late bindings")
-    func windowlessRecoveryDetectionCoalescesLateBindings() async {
-        let coordinator = MainWindowLifecycleCoordinator()
-        let probe = WindowlessRecoveryLoadProbe()
-        let firstBindings: [SurfaceResumeBindingIndex.PanelKey: Int64] = [:]
-        let laterKey = SurfaceResumeBindingIndex.PanelKey(
-            workspaceId: UUID(),
-            panelId: UUID()
-        )
-        let laterBindings = [laterKey: Int64(42)]
-        let loader: @Sendable (
-            [SurfaceResumeBindingIndex.PanelKey: Int64]
-        ) async -> ProcessDetectedResumeIndexes? = { bindings in
-            await probe.load(bindings: bindings)
-        }
 
-        let first = Task { @MainActor in
-            await coordinator.loadWindowlessRecoveryResumeIndexes(
-                ttyDeviceBindings: firstBindings,
-                loader: loader
-            )
-        }
-        await probe.waitUntilStarted()
-        let second = Task { @MainActor in
-            await coordinator.loadWindowlessRecoveryResumeIndexes(
-                ttyDeviceBindings: laterBindings,
-                loader: loader
-            )
-        }
-        await Task.yield()
-
-        await probe.release()
-        _ = await first.value
-        _ = await second.value
-
-        #expect(await probe.loadCount > 0)
-        #expect(await probe.loadCount <= 2)
-        #expect(await probe.observedBinding(laterKey))
-        #expect(!(await probe.observedCancellation))
-    }
-
-    @Test("Windowless recovery detection is canceled when unused")
-    func windowlessRecoveryDetectionIsCanceledWhenUnused() async {
-        let coordinator = MainWindowLifecycleCoordinator()
-        let probe = WindowlessRecoveryLoadProbe()
-        let loader: @Sendable (
-            [SurfaceResumeBindingIndex.PanelKey: Int64]
-        ) async -> ProcessDetectedResumeIndexes? = { bindings in
-            await probe.load(bindings: bindings)
-        }
-
-        let first = Task { @MainActor in
-            await coordinator.loadWindowlessRecoveryResumeIndexes(
-                ttyDeviceBindings: [:],
-                loader: loader
-            )
-        }
-        await probe.waitUntilStarted()
-
-        coordinator.cancelWindowlessRecoveryResumeIndexesLoadIfUnused()
-        await probe.release()
-        _ = await first.value
-
-        #expect(await probe.loadCount == 1)
-        #expect(await probe.observedCancellation)
-    }
 
     @Test("Unavailable windowless recovery detection stays unavailable")
     func unavailableWindowlessRecoveryDetectionStaysUnavailable() async {
@@ -686,54 +621,5 @@ struct MainWindowLifecycleCoordinatorTests {
             workspace.teardownRemoteConnection()
             workspace.owningTabManager = nil
         }
-    }
-}
-
-private actor WindowlessRecoveryLoadProbe {
-    private(set) var loadCount = 0
-    private(set) var observedCancellation = false
-    private(set) var observedBindingKeys: Set<SurfaceResumeBindingIndex.PanelKey> = []
-    private var hasStarted = false
-    private var isReleased = false
-    private var startedWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-
-    func load(
-        bindings: [SurfaceResumeBindingIndex.PanelKey: Int64]
-    ) async -> ProcessDetectedResumeIndexes {
-        loadCount += 1
-        observedBindingKeys.formUnion(bindings.keys)
-        hasStarted = true
-        for waiter in startedWaiters {
-            waiter.resume()
-        }
-        startedWaiters.removeAll(keepingCapacity: false)
-
-        if !isReleased {
-            await withCheckedContinuation { continuation in
-                releaseWaiters.append(continuation)
-            }
-        }
-        observedCancellation = Task.isCancelled
-        return .cached(restorableAgentIndex: .empty)
-    }
-
-    func waitUntilStarted() async {
-        guard !hasStarted else { return }
-        await withCheckedContinuation { continuation in
-            startedWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        isReleased = true
-        for waiter in releaseWaiters {
-            waiter.resume()
-        }
-        releaseWaiters.removeAll(keepingCapacity: false)
-    }
-
-    func observedBinding(_ key: SurfaceResumeBindingIndex.PanelKey) -> Bool {
-        observedBindingKeys.contains(key)
     }
 }

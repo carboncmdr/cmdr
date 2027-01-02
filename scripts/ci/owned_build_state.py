@@ -94,7 +94,7 @@ without a record replays nothing and rebuilds the whole `cmdr` module, so any
 seed beats it. Every error keeps the warm path.
 
 The count alone misleads when a local package's source changed (Packages/,
-vendor/, Examples/): every `cmdr` file imports those modules and recompiles,
+vendor/): every `cmdr` file imports those modules and recompiles,
 whether 19 or 1,000 inputs changed. On 2026-09-25 three warm jobs cloned a
 kept seed 9 to 20 commits behind because it had fewer changed inputs than the
 kept DerivedData, and compiled for 533 to 958 s. In two of them the seed sat
@@ -882,7 +882,7 @@ UNCOMPARED = (".ci-source-packages/", "GhosttyKit.xcframework/")
 # (2,300 to 2,700 SwiftCompile tasks, 365 to 1,053 s on an owned mini on
 # 2026-09-25), however few inputs changed: 115 changed inputs cost 958 s in
 # job 108004619872, 19 changed app inputs 222 s in job 107986723124.
-PACKAGE_SOURCES = ("Packages/", "vendor/", "Examples/")
+PACKAGE_SOURCES = ("Packages/", "vendor/")
 # GitHub's compare API lists at most this many files; a longer diff is unknown.
 COMPARE_FILE_LIMIT = 300
 # A download costs about 250 s on a mini, about what this many changed app

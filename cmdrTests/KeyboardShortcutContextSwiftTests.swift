@@ -1,5 +1,4 @@
 import AppKit
-import CmdrCommandPalette
 import CmdrSettings
 import Foundation
 import Testing
@@ -109,26 +108,6 @@ struct KeyboardShortcutContextSwiftTests {
         }
     }
 
-    @Test("Simulator context is available only for Simulator focus")
-    func simulatorContextAvailability() {
-        let context = KeyboardShortcutSettings.Action.simulatorHome.shortcutContext
-        #expect(context.isAvailable(
-            focusedBrowserPanel: false,
-            focusedMarkdownPanel: false,
-            focusedSimulatorPanel: true,
-            rightSidebarFocused: false
-        ))
-        #expect(!context.isAvailable(
-            focusedBrowserPanel: false,
-            focusedMarkdownPanel: false,
-            focusedSimulatorPanel: false,
-            rightSidebarFocused: false
-        ))
-
-        var palette = CommandPaletteContextSnapshot()
-        palette.setBool(CommandPaletteContextKeys.panelIsSimulator, true)
-        #expect(context.isAvailable(commandPaletteContext: palette))
-    }
 
     @Test("reopen last closed default yields to an explicit workspace binding")
     func reopenLastClosedDefaultYieldsToExplicitWorkspaceBinding() {
@@ -156,24 +135,6 @@ struct KeyboardShortcutContextSwiftTests {
         ) == nil)
     }
 
-    @Test("markdown and view zoom contexts do not collide")
-    func markdownAndViewZoomContextsDoNotCollide() {
-        let markdown = KeyboardShortcutSettings.Action.markdownZoomIn.shortcutContext
-        let viewZoom = KeyboardShortcutSettings.Action.browserZoomIn.shortcutContext
-
-        #expect(viewZoom == .browserOrFilePreviewTextEditor)
-        #expect(viewZoom.isAvailable(
-            focusedBrowserPanel: false,
-            focusedMarkdownPanel: false,
-            focusedFilePreviewTextEditor: true,
-            rightSidebarFocused: false
-        ))
-
-        var textPreviewPaletteContext = CommandPaletteContextSnapshot()
-        textPreviewPaletteContext.setBool(CommandPaletteContextKeys.panelIsFilePreviewTextEditor, true)
-        #expect(viewZoom.isAvailable(commandPaletteContext: textPreviewPaletteContext))
-        #expect(!markdown.overlaps(viewZoom))
-    }
 
     @Test("browser or file preview text editor context availability and overlap")
     func browserOrFilePreviewTextEditorContextAvailabilityAndOverlap() {
@@ -297,133 +258,8 @@ struct KeyboardShortcutContextSwiftTests {
         #expect(manager.calls == ["text", "text"])
     }
 
-    @MainActor
-    @Test("mark-all-read shortcut preserves rows and marks every notification read")
-    func markAllNotificationsReadShortcutUsesNotificationStorePrimitive() async throws {
-        try await AppContextSerialGate.withExclusiveAppContext {
-            try Self.withIsolatedShortcutSettings {
-                let shortcut = SimulatorStoredShortcut(
-                    key: "r",
-                    command: true,
-                    shift: true,
-                    option: true,
-                    control: true
-                )
-                let notifications = [
-                    TerminalNotification(
-                        id: UUID(),
-                        tabId: UUID(),
-                        surfaceId: UUID(),
-                        title: "Unread one",
-                        subtitle: "",
-                        body: "",
-                        createdAt: Date(timeIntervalSince1970: 1_700_000_000),
-                        isRead: false
-                    ),
-                    TerminalNotification(
-                        id: UUID(),
-                        tabId: UUID(),
-                        surfaceId: nil,
-                        title: "Already read",
-                        subtitle: "",
-                        body: "",
-                        createdAt: Date(timeIntervalSince1970: 1_700_000_001),
-                        isRead: true
-                    ),
-                ]
-                let updated = try Self.exerciseBulkShortcut(
-                    action: .markAllNotificationsRead,
-                    shortcut: shortcut,
-                    keyCode: 15,
-                    notifications: notifications
-                )
-                #expect(updated.count == notifications.count)
-                #expect(updated.allSatisfy { notification in notification.isRead })
-            }
-        }
-    }
 
-    @MainActor
-    @Test("clear-all shortcut removes every notification")
-    func clearAllNotificationsShortcutUsesNotificationStorePrimitive() async throws {
-        try await AppContextSerialGate.withExclusiveAppContext {
-            try Self.withIsolatedShortcutSettings {
-                let shortcut = SimulatorStoredShortcut(
-                    key: "z",
-                    command: true,
-                    shift: true,
-                    option: true,
-                    control: true
-                )
-                let updated = try Self.exerciseBulkShortcut(
-                    action: .clearAllNotifications,
-                    shortcut: shortcut,
-                    keyCode: 6,
-                    notifications: [
-                        TerminalNotification(
-                            id: UUID(),
-                            tabId: UUID(),
-                            surfaceId: UUID(),
-                            title: "Dismiss me",
-                            subtitle: "",
-                            body: "",
-                            createdAt: Date(timeIntervalSince1970: 1_700_000_002),
-                            isRead: false
-                        ),
-                    ]
-                )
-                #expect(updated.isEmpty)
-            }
-        }
-    }
 
-    @MainActor
-    private static func exerciseBulkShortcut(
-        action: KeyboardShortcutSettings.Action,
-        shortcut: SimulatorStoredShortcut,
-        keyCode: UInt16,
-        notifications: [TerminalNotification]
-    ) throws -> [TerminalNotification] {
-        let appDelegate = try #require(AppDelegate.shared)
-        let windowId = appDelegate.createMainWindow()
-        defer { closeWindow(withId: windowId) }
-
-        let window = try #require(mainWindow(for: windowId))
-        let store = TerminalNotificationStore.shared
-        let originalNotificationStore = appDelegate.notificationStore
-        store.replaceNotificationsForTesting(notifications)
-        appDelegate.notificationStore = store
-        defer {
-            store.replaceNotificationsForTesting([])
-            appDelegate.notificationStore = originalNotificationStore
-        }
-
-        KeyboardShortcutSettings.setShortcut(shortcut, for: action)
-#if DEBUG
-        appDelegate.debugResetShortcutRoutingStateForTesting(
-            clearFocusedWindowOverride: false
-        )
-#endif
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: shortcut.modifierFlags,
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber,
-            context: nil,
-            characters: shortcut.key,
-            charactersIgnoringModifiers: shortcut.key,
-            isARepeat: false,
-            keyCode: keyCode
-        ))
-
-#if DEBUG
-        #expect(appDelegate.debugHandleCustomShortcut(event: event))
-#else
-        Issue.record("debugHandleCustomShortcut is only available in DEBUG")
-#endif
-        return store.notifications
-    }
 
     @MainActor
     private static func withIsolatedShortcutSettings(
@@ -547,15 +383,5 @@ private final class ZoomRouteRecordingTabManager: TabManager {
         return terminalResult
     }
 
-    override func performFocusedBrowserZoom(_ action: (BrowserPanel) -> Bool) -> Bool? {
-        guard let browserResult else { return nil }
-        calls.append("browser")
-        return browserResult
-    }
 
-    override func performFocusedTextFilePreviewZoom(_ action: (FilePreviewPanel) -> Bool) -> Bool? {
-        guard let textPreviewResult else { return nil }
-        calls.append("text")
-        return textPreviewResult
-    }
 }

@@ -251,7 +251,7 @@ def extract(archive: Path, destination: Path) -> None:
 # adopted DerivedData, so the download only adds its own time (runs
 # 35942257134, 35942449623).
 OUTSIDE_THE_APP_BUILD = (
-    "cmdrTests/", "cmdrUITests/", ".github/", "docs/", "scripts/ci/", "skills/", "tests/", "web/",
+    "cmdrTests/", "cmdrUITests/", ".github/", "docs/", "scripts/ci/", "tests/", "web/",
 )
 COMPARE_FILE_LIMIT = 300
 # Each candidate costs three API reads; past a few, the newest seeds are all

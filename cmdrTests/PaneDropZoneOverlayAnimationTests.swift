@@ -280,24 +280,6 @@ struct PaneDropZoneOverlayAnimationTests {
         #expect(Probe.approximatelyEqual(host.overlay.frame, host.frame(for: .top)))
     }
 
-    @Test("Browser drop overlay slides between zones")
-    func browserRetargetSlides() throws {
-        let host = OverlayWindowHost(size: CGSize(width: 200, height: 100))
-        defer { host.close() }
-        let container = host.container
-        let slot = WindowBrowserSlotView(frame: container.bounds)
-        slot.dropZoneOverlayAnimator.reducesMotion = { false }
-        container.addSubview(slot)
-
-        slot.setDropZoneOverlay(zone: .right)
-        let overlay = try #require(container.subviews.first {
-            String(describing: type(of: $0)).contains("BrowserDropZoneOverlayView")
-        })
-        let rightFrame = overlay.frame
-        slot.setDropZoneOverlay(zone: .left)
-
-        try expectSlide(of: overlay, from: rightFrame, to: CGRect(x: 4, y: 4, width: 96, height: 92))
-    }
 
     @Test("Terminal drop overlay slides between zones")
     func terminalRetargetSlides() throws {

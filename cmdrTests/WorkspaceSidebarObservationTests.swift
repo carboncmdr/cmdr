@@ -310,16 +310,6 @@ struct WorkspaceSidebarObservationTests {
         )
     }
 
-    @Test func agentRuntimeObservationReplaysChangeBeforeSubscriberRegistration() async {
-        let model = WorkspaceSidebarAgentRuntimeObservationModel()
-        model.setAgentPIDs(["codex.session-gap": 12_347])
-
-        var changes = model.changes().makeAsyncIterator()
-        #expect(
-            await changes.next() != nil,
-            "A runtime update between snapshot construction and observation setup must wake the first sidebar subscriber."
-        )
-    }
 
     @Test func redundantAgentLifecycleWriteDoesNotNotifySidebarRows() throws {
         let workspace = Workspace()
@@ -333,43 +323,7 @@ struct WorkspaceSidebarObservationTests {
         #expect(workspace.sidebarAgentRuntimeObservation.changeGeneration == before)
     }
 
-    @Test func clearAgentLifecycleWithNilPanelClearsKeySetOnSpecificPanel() throws {
-        let workspace = Workspace()
-        let panelId = try #require(workspace.focusedPanelId)
-        workspace.setAgentLifecycle(key: "manual", panelId: panelId, lifecycle: .running)
-        #expect(
-            SidebarAgentActivitySummary.activeCodingAgentCount(
-                statesByPanelId: workspace.agentLifecycleStatesByPanelId
-            ) == 1
-        )
 
-        // The workspace-scoped `cmdr workspace loading off` path clears with a
-        // nil panel id; it must remove the key even though `on` targeted a
-        // specific panel (the cross-surface off bug).
-        #expect(workspace.clearAgentLifecycle(key: "manual", panelId: nil))
-        #expect(
-            SidebarAgentActivitySummary.activeCodingAgentCount(
-                statesByPanelId: workspace.agentLifecycleStatesByPanelId
-            ) == 0
-        )
-    }
-
-    @Test func runningLifecycleQueryIsScopedToOneLoaderKey() throws {
-        let workspace = Workspace()
-        let panelId = try #require(workspace.focusedPanelId)
-        workspace.setAgentLifecycle(key: "codex", panelId: panelId, lifecycle: .running)
-        workspace.setAgentLifecycle(key: "manual", panelId: panelId, lifecycle: .running)
-
-        #expect(workspace.hasRunningAgentLifecycle(key: "manual"))
-        #expect(workspace.clearAgentLifecycle(key: "manual", panelId: nil))
-        #expect(!workspace.hasRunningAgentLifecycle(key: "manual"))
-        #expect(workspace.hasRunningAgentLifecycle(key: "codex"))
-        #expect(
-            SidebarAgentActivitySummary.activeCodingAgentCount(
-                statesByPanelId: workspace.agentLifecycleStatesByPanelId
-            ) == 1
-        )
-    }
 
     @Test func clearAgentLifecycleStatesPreservesManualLoadersOnLivePanel() throws {
         let workspace = Workspace()
@@ -385,49 +339,7 @@ struct WorkspaceSidebarObservationTests {
         #expect(workspace.agentLifecycleStatesByPanelId[panelId]?["manual"] == .running)
     }
 
-    @Test func activeCodingAgentCountOnlyCountsRunningAgents() {
-        let firstPanelId = UUID()
-        let secondPanelId = UUID()
 
-        let count = SidebarAgentActivitySummary.activeCodingAgentCount(
-            statesByPanelId: [
-                firstPanelId: [
-                    "codex": .running,
-                    "claude_code": .idle,
-                    "gemini": .needsInput,
-                ],
-                secondPanelId: [
-                    "opencode": .running,
-                    "kiro": .unknown,
-                ],
-            ]
-        )
-
-        #expect(count == 2)
-    }
-
-    @Test func visibleActiveCodingAgentCountReturnsZeroWhenSettingIsDisabled() {
-        let panelId = UUID()
-        let statesByPanelId = [
-            panelId: [
-                "codex": AgentHibernationLifecycleState.running,
-                "claude_code": AgentHibernationLifecycleState.running,
-            ],
-        ]
-
-        #expect(
-            SidebarAgentActivitySummary.visibleActiveCodingAgentCount(
-                showsAgentActivity: false,
-                statesByPanelId: statesByPanelId
-            ) == 0
-        )
-        #expect(
-            SidebarAgentActivitySummary.visibleActiveCodingAgentCount(
-                showsAgentActivity: true,
-                statesByPanelId: statesByPanelId
-            ) == 2
-        )
-    }
 
     /// Two Claude panes share the `claude_code` key (and its one PID, held by
     /// the pane that started last). The row is a workspace aggregate: the pane

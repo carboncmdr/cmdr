@@ -121,8 +121,6 @@ DIFF_SIDECAR_EXACT = {
     "webviews/package.json",
 }
 DIFF_SIDECAR_PREFIXES = (
-    "Native/DiffSidecar/",
-    "Packages/macOS/CmdrBrowser/Sources/CmdrBrowser/DiffViewer/",
     "webviews/bench/",
     "webviews/src/diff/",
 )

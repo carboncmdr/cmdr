@@ -855,7 +855,6 @@ CLI_LANE_EXACT_INPUTS = frozenset({
     "tests/fixtures/glaeda-external-result.json",
     "scripts/generate-cmdr-config-schema.py",
     "schemas/config/cmdr.schema.json",
-    "skills/cmdr-settings/scripts/cmdr-settings",
     # ci-macos.yml's cli-product-tests restores the compiled product and runs
     # the host-free bundle through these. Without them here, a change to one
     # would compile admission without ever running the lane that reads it.
@@ -1219,7 +1218,7 @@ def _package_manifest(root: Path, directory: str) -> Optional[str]:
     except OSError:
         if _gitlink(root, directory):
             # Gitlinks are external package inputs. The routing checkout does not
-            # initialize them, and a Packages/iOS change cannot modify their tree.
+            # initialize them, and a package change cannot modify their tree.
             return None
         raise ValueError(f"missing package manifest: {directory}/Package.swift")
 
@@ -1298,18 +1297,14 @@ def _reachable_target_products(project: str, target_name: str = MACOS_PRODUCT_TA
 
 
 def macos_ios_package_closure(root: Path) -> frozenset[str]:
-    """Return Packages/iOS package directories reachable by the macOS product.
+    """Return package directories reachable by the macOS product.
 
     Xcode's cmdr target (plus native targets it depends on) supplies the local
     Swift-package roots. Package.swift path dependencies supply every transitive
     edge. Anything the lightweight parsers cannot prove is rejected so the
     caller can keep conservative macOS routing.
     """
-    return frozenset(
-        directory
-        for directory in local_package_closure(root, MACOS_PRODUCT_TARGET)
-        if directory.startswith("Packages/iOS/")
-    )
+    return frozenset(local_package_closure(root, MACOS_PRODUCT_TARGET))
 
 
 def local_package_closure(root: Path, target_name: str) -> frozenset[str]:
@@ -1642,7 +1637,7 @@ def load_macos_ios_package_closure() -> Optional[frozenset[str]]:
     except Exception as error:
         print(
             "Could not derive macOS local-package dependency closure; "
-            f"keeping Packages/iOS macOS-relevant: {error}",
+            f"keeping package changes macOS-relevant: {error}",
             file=sys.stderr,
         )
         return None
@@ -1686,16 +1681,10 @@ def is_macos_neutral(
     if path.startswith("CLI/"):
         return True
     # Package tests run in the dedicated Swift-package lane and are never
-    # inputs to the macOS app target. Keep them macOS-neutral even when the
-    # package itself is shared with the desktop product; the package-test lane
-    # remains selected by is_swift_package_input() above. This avoids paying
-    # for compile admission on iOS-only test changes without reducing source
-    # coverage for shared package code.
-    if re.match(r"Packages/iOS/[^/]+/Tests/", path):
+    # inputs to the macOS app target.
+    if re.match(r"Packages/[^/]+/[^/]+/Tests/", path):
         return True
-    # Agent instructions at any depth, and skill documentation. The app bundles
-    # skills/cmdr-cua as a folder resource, and skill scripts and manifests are
-    # executable inputs, so only Markdown outside that folder is neutral.
+    # Agent instructions at any depth are contributor prose.
     if path.rsplit("/", 1)[-1] in {"CLAUDE.md", "AGENTS.md"}:
         return True
     # Contributor-facing prose. These are read by people, never by a build:
@@ -1712,36 +1701,18 @@ def is_macos_neutral(
     if path in LINUX_GUARD_ONLY_SCRIPTS:
         return True
 
-    if (
-        path.startswith("Packages/iOS/")
-        and macos_ios_packages is not None
-        and not any(
-            path == package or path.startswith(f"{package}/")
-            for package in macos_ios_packages
-        )
-    ):
-        return True
-
-    # `cmdr-tui/` is the standalone cmdr-tui Rust project, gated by its own
-    # workflow. Packages/iOS is decided above from the desktop package graph;
-    # an unknown graph deliberately falls through as macOS-relevant.
     if path.startswith(
         (
             "docs/",
             "design/",
             "plans/",
-            "ios/",
             "web/",
-            "webviews/",
-            "cmdr-tui/",
-            "cmdr-browser/",
-            "daemon/remote/",
         )
     ):
         return True
     if path == "README.md" or (path.startswith("README.") and path.endswith(".md")):
         return True
-    return path.startswith("skills/") and path.endswith(".md") and not path.startswith("skills/cmdr-cua/")
+    return False
 
 
 def is_macos_change(
@@ -1873,8 +1844,7 @@ def classify_files(paths: Iterable[str], *,
             release_build = release_build or ci_workflow_areas.release_build
             continue
         # Before every `continue` below: a package source or test selects the
-        # package-test lane even when the path is otherwise macOS-neutral (a
-        # Packages/iOS package outside the desktop closure) or test-only.
+        # package-test lane even when the path is otherwise macOS-neutral or test-only.
         if is_swift_package_input(path):
             swift_package_candidates.append(path)
         if is_unowned_ci_helper(path):

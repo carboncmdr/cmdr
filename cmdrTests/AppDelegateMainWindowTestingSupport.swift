@@ -162,7 +162,6 @@ extension AppDelegate {
         windowId: UUID = UUID(),
         tabManager: TabManager,
         cmdrConfigStore: CmdrConfigStore? = nil,
-        fileExplorerState: FileExplorerState? = nil,
         window: NSWindow? = nil
     ) -> UUID {
         tabManager.windowId = windowId
@@ -171,7 +170,6 @@ extension AppDelegate {
             tabManager: tabManager,
             sidebarState: SidebarState(),
             sidebarSelectionState: SidebarSelectionState(),
-            fileExplorerState: fileExplorerState,
             cmdrConfigStore: cmdrConfigStore,
             window: window,
             workspaceTerminalFontSizeArbiter:

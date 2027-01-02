@@ -45,13 +45,7 @@ final class LiveWorkspaceFixture {
         workspacesByID[id]
     }
 
-    var environment: CloudWorkspaceRenameEnvironment {
-        CloudWorkspaceRenameEnvironment(workspace: { [self] id in workspacesByID[id] })
-    }
 
-    var renameService: CloudWorkspaceRenameService {
-        CloudWorkspaceRenameService(environment: environment)
-    }
 
     /// Closes the panels of the workspaces this fixture created or registered.
     func tearDown() {
@@ -73,21 +67,5 @@ extension LiveWorkspaceFixture {
             app.forgetRecoverableMainWindowRoute(windowId: windowId)
         }
         return try body()
-    }
-}
-
-extension SurfaceCatalog {
-    /// A catalog whose local destinations resolve through `live`.
-    @MainActor
-    convenience init(
-        live: LiveWorkspaceFixture,
-        cloudPlacementCoordinator: CloudPlacementCoordinator? = nil,
-        cloudWorkspaceProjectionCoordinator: CloudWorkspaceProjectionCoordinator? = nil
-    ) {
-        self.init(
-            cloudWorkspaceRenameService: live.renameService,
-            cloudPlacementCoordinator: cloudPlacementCoordinator,
-            cloudWorkspaceProjectionCoordinator: cloudWorkspaceProjectionCoordinator
-        )
     }
 }

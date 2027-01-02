@@ -10,20 +10,6 @@ import Testing
 
 @MainActor
 struct WorkspaceSidebarProcessTitleObservationTests {
-    @Test func runtimePublicationPrunesTerminatedObservationBurst() {
-        let model = WorkspaceSidebarAgentRuntimeObservationModel()
-        var observations = (0..<2_000).map { _ in model.changes() }
-
-        #expect(model.changeObservers.count == observations.count)
-        observations.removeAll()
-
-        model.setAgentPIDs(["codex": 42])
-
-        #expect(
-            model.changeObservers.count == 0,
-            "A runtime change must reconcile terminated observers instead of retaining and revisiting them on every later event."
-        )
-    }
 
     @Test func processTitlePublicationPrunesTerminatedObservationBurst() {
         let scheduler = ManualProcessTitleSettleScheduler()

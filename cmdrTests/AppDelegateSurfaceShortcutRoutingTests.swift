@@ -1,5 +1,4 @@
 import AppKit
-import CmdrCanvasUI
 import CmdrTerminal
 import Testing
 
@@ -13,22 +12,6 @@ private final class ShortcutUnrelatedResponderView: NSView {
     override var acceptsFirstResponder: Bool { true }
 }
 
-@MainActor
-private final class CanvasViewportSpy: CanvasViewportControlling {
-    var revealedPanelIds: [UUID] = []
-    var overviewToggleCount = 0
-    var modelDidChangeCount = 0
-    var resetZoomCount = 0
-    var currentMagnification: CGFloat = 1
-    var currentCenterInCanvas: CGPoint = .zero
-
-    func revealPane(_ panelId: UUID, animated: Bool) { revealedPanelIds.append(panelId) }
-    func toggleOverview() { overviewToggleCount += 1 }
-    func zoom(by factor: CGFloat) {}
-    func resetZoom() { resetZoomCount += 1 }
-    func setViewport(center: CGPoint, magnification: CGFloat?) {}
-    func modelDidChangeExternally(animated: Bool) { modelDidChangeCount += 1 }
-}
 
 @MainActor
 @Suite(.serialized)
@@ -82,195 +65,8 @@ struct AppDelegateSurfaceShortcutRoutingTests {
         }
     }
 
-    @Test func rightSidebarDockModeShortcutDoesNotClearTerminalUnread() async throws {
-        try await withIsolatedShortcutSettings {
-            let appDelegate = try #require(AppDelegate.shared)
-            let windowId = appDelegate.createMainWindow()
-            defer { closeWindow(withId: windowId) }
 
-            let window = try #require(mainWindow(for: windowId))
-            let dock = appDelegate.windowDock(forWindowId: windowId)
-            let paneId = try #require(dock.bonsplitController.allPaneIds.first)
-            let panelId = try #require(dock.newSurface(
-                kind: .terminal,
-                inPane: paneId,
-                focus: true
-            ))
-            let terminalPanel = try #require(dock.panels[panelId] as? TerminalPanel)
-            let notificationStore = TerminalNotificationStore.shared
-            let previousNotificationStore = appDelegate.notificationStore
-            let event = try #require(makeKeyDownEvent(
-                key: "1",
-                keyCode: 18,
-                windowNumber: window.windowNumber
-            ))
-            defer {
-                notificationStore.clearWindowDockSurfaceUnread(
-                    windowId: windowId,
-                    surfaceId: panelId
-                )
-                appDelegate.notificationStore = previousNotificationStore
-                terminalPanel.hostedView.removeFromSuperview()
-            }
 
-            window.makeKeyAndOrderFront(nil)
-            window.displayIfNeeded()
-            window.contentView?.addSubview(terminalPanel.hostedView)
-            terminalPanel.hostedView.setVisibleInUI(true)
-            terminalPanel.hostedView.setActive(true)
-            #expect(window.makeFirstResponder(terminalPanel.hostedView.surfaceView))
-            await startAndWaitForLiveSurface(terminalPanel.surface)
-            #expect(window.makeFirstResponder(terminalPanel.hostedView.surfaceView))
-            #expect(terminalPanel.hostedView.surfaceView.prepareSurfaceForPaste(
-                reason: "test.rightSidebarModeShortcut"
-            ))
-            notificationStore.clearWindowDockSurfaceUnread(
-                windowId: windowId,
-                surfaceId: panelId
-            )
-            appDelegate.notificationStore = notificationStore
-            dock.notificationStore = notificationStore
-            #expect(notificationStore.markWindowDockSurfaceUnread(
-                windowId: windowId,
-                surfaceId: panelId
-            ))
-            #expect(appDelegate.rightSidebarModeShortcut(for: event) == .files)
-            #expect(appDelegate.shouldRouteRightSidebarModeShortcut(in: window))
-
-            terminalPanel.hostedView.surfaceView.keyDown(with: event)
-
-            #expect(appDelegate.fileExplorerState?.mode == .files)
-            #expect(notificationStore.hasManualUnread(
-                forTabId: windowId,
-                surfaceId: panelId
-            ))
-        }
-    }
-
-    @Test func keyboardCopyModeKeyClearsTerminalUnread() async throws {
-        try await AppContextSerialGate.withExclusiveAppContext {
-        try await withIsolatedShortcutSettings {
-            let appDelegate = try #require(AppDelegate.shared)
-            let previousSharedAppDelegate = AppDelegate.shared
-            AppDelegate.shared = appDelegate
-            defer { AppDelegate.shared = previousSharedAppDelegate }
-            let previousNotificationStore = appDelegate.notificationStore
-            defer { appDelegate.notificationStore = previousNotificationStore }
-            let windowId = appDelegate.createMainWindow()
-            defer { closeWindow(withId: windowId) }
-
-            let window = try #require(mainWindow(for: windowId))
-            let manager = try #require(appDelegate.tabManagerFor(windowId: windowId))
-            let workspace = try #require(manager.selectedWorkspace)
-            let panelId = try #require(workspace.focusedPanelId)
-            let terminalPanel = try #require(workspace.terminalPanel(for: panelId))
-            let surfaceView = terminalPanel.hostedView.surfaceView
-            let event = try #require(makeKeyDownEvent(
-                key: "j",
-                modifiers: [],
-                keyCode: 38,
-                windowNumber: window.windowNumber
-            ))
-
-            window.makeKeyAndOrderFront(nil)
-            window.displayIfNeeded()
-            terminalPanel.hostedView.setVisibleInUI(true)
-            terminalPanel.hostedView.setActive(true)
-            await startAndWaitForLiveSurface(terminalPanel.surface)
-            try #require(await appDelegate.focusTerminalForTesting(
-                terminalPanel, workspace: workspace, in: window
-            ))
-            #expect(surfaceView.prepareSurfaceForPaste(
-                reason: "test.keyboardCopyModeKey"
-            ))
-            #expect(terminalPanel.surface.toggleKeyboardCopyMode())
-            defer {
-                if terminalPanel.surface.keyboardCopyModeActive {
-                    _ = terminalPanel.surface.toggleKeyboardCopyMode()
-                }
-            }
-
-            appDelegate.notificationStore = TerminalNotificationStore.shared
-            workspace.markPanelUnread(panelId)
-            #expect(workspace.manualUnreadPanelIds.contains(panelId))
-
-            surfaceView.keyDown(with: event)
-
-            #expect(!workspace.manualUnreadPanelIds.contains(panelId))
-        }
-        }
-    }
-
-    @Test func workspaceFontSizeShortcutPreservesBackgroundTerminalUnread() async throws {
-        try await AppContextSerialGate.withExclusiveAppContext {
-        try await withIsolatedShortcutSettings {
-            let appDelegate = try #require(AppDelegate.shared)
-            let previousSharedAppDelegate = AppDelegate.shared
-            AppDelegate.shared = appDelegate
-            defer { AppDelegate.shared = previousSharedAppDelegate }
-            let previousNotificationStore = appDelegate.notificationStore
-            defer { appDelegate.notificationStore = previousNotificationStore }
-            let windowId = appDelegate.createMainWindow()
-            defer { closeWindow(withId: windowId) }
-
-            let window = try #require(mainWindow(for: windowId))
-            let manager = try #require(appDelegate.tabManagerFor(windowId: windowId))
-            let workspace = try #require(manager.selectedWorkspace)
-            let foregroundPanelId = try #require(workspace.focusedPanelId)
-            let foregroundPanel = try #require(workspace.terminalPanel(for: foregroundPanelId))
-            let backgroundPanel = try #require(workspace.newTerminalSplit(
-                from: foregroundPanelId,
-                orientation: .horizontal,
-                focus: false
-            ))
-            let event = try #require(makeKeyDownEvent(
-                key: "-",
-                modifiers: [.command, .control],
-                keyCode: 27,
-                windowNumber: window.windowNumber
-            ))
-
-            window.makeKeyAndOrderFront(nil)
-            window.displayIfNeeded()
-            foregroundPanel.hostedView.setVisibleInUI(true)
-            foregroundPanel.hostedView.setActive(true)
-            backgroundPanel.hostedView.setVisibleInUI(true)
-            backgroundPanel.hostedView.setActive(false)
-            await startAndWaitForLiveSurface(foregroundPanel.surface)
-            await startAndWaitForLiveSurface(backgroundPanel.surface)
-            #expect(foregroundPanel.surface.hasLiveSurface)
-            #expect(backgroundPanel.surface.hasLiveSurface)
-
-            try #require(await appDelegate.focusTerminalForTesting(
-                foregroundPanel, workspace: workspace, in: window
-            ))
-            appDelegate.notificationStore = TerminalNotificationStore.shared
-            workspace.markPanelUnread(foregroundPanelId)
-            workspace.markPanelUnread(backgroundPanel.id)
-            #expect(workspace.manualUnreadPanelIds.contains(foregroundPanelId))
-            #expect(workspace.manualUnreadPanelIds.contains(backgroundPanel.id))
-
-#if DEBUG
-            #expect(appDelegate.debugHandleCustomShortcut(event: event))
-#else
-            Issue.record("debugHandleCustomShortcut is only available in DEBUG")
-#endif
-
-            #expect(
-                backgroundPanel.surface.fontSizeLineageSnapshot()?.isExplicitOverride == true,
-                "The workspace-wide shortcut must reach the live background terminal"
-            )
-            #expect(
-                !workspace.manualUnreadPanelIds.contains(foregroundPanelId),
-                "The originating terminal must accept its handled shortcut"
-            )
-            #expect(
-                workspace.manualUnreadPanelIds.contains(backgroundPanel.id),
-                "Changing terminal configuration is not accepted terminal input"
-            )
-        }
-        }
-    }
 
     @Test func rightSidebarModeShortcutsDoNotUseStaleIntentForUnrelatedResponder() throws {
         try withIsolatedShortcutSettings {
@@ -368,44 +164,6 @@ struct AppDelegateSurfaceShortcutRoutingTests {
         }
     }
 
-    @Test func cmdShiftReturnInCanvasModeDoesNotToggleBonsplitSplitZoom() throws {
-        try withTemporaryShortcut(action: .toggleSplitZoom) {
-            let appDelegate = try #require(AppDelegate.shared)
-
-            let windowId = appDelegate.createMainWindow()
-            defer { closeWindow(withId: windowId) }
-
-            let window = try #require(mainWindow(for: windowId))
-            let manager = try #require(appDelegate.tabManagerFor(windowId: windowId))
-            let workspace = try #require(manager.selectedWorkspace)
-            let leftPanelId = try #require(workspace.focusedPanelId)
-            _ = try #require(workspace.newTerminalSplit(from: leftPanelId, orientation: .horizontal))
-            let event = try #require(makeKeyDownEvent(
-                key: "\r",
-                modifiers: [.command, .shift],
-                keyCode: 36,
-                windowNumber: window.windowNumber
-            ))
-
-            workspace.setLayoutMode(.canvas)
-            let viewport = CanvasViewportSpy()
-            workspace.canvasModel.viewport = viewport
-            #expect(workspace.layoutMode == .canvas)
-            #expect(!workspace.bonsplitController.isSplitZoomed)
-            #expect(KeyboardShortcutSettings.shortcut(for: .toggleSplitZoom).matches(event: event))
-
-#if DEBUG
-            #expect(appDelegate.debugHandleCustomShortcut(event: event))
-#else
-            Issue.record("debugHandleCustomShortcut is only available in DEBUG")
-#endif
-            #expect(
-                !workspace.bonsplitController.isSplitZoomed,
-                "In canvas mode, the split-zoom shortcut should drive canvas overview instead of Bonsplit zoom"
-            )
-            #expect(viewport.overviewToggleCount == 1)
-        }
-    }
 
     @Test func cmdDInCanvasCreatesFloatingCanvasPaneWithoutBonsplitSplit() throws {
         try withTemporaryShortcut(action: .splitRight) {
@@ -491,41 +249,6 @@ struct AppDelegateSurfaceShortcutRoutingTests {
         }
     }
 
-    @Test func numberedSurfaceShortcutSelectsCanvasPaneTab() throws {
-        try withTemporaryShortcut(action: .selectSurfaceByNumber) {
-            let appDelegate = try #require(AppDelegate.shared)
-
-            let windowId = appDelegate.createMainWindow()
-            defer { closeWindow(withId: windowId) }
-
-            let window = try #require(mainWindow(for: windowId))
-            let manager = try #require(appDelegate.tabManagerFor(windowId: windowId))
-            let workspace = try #require(manager.selectedWorkspace)
-            let firstPanelId = try #require(workspace.focusedPanelId)
-            let event = try #require(makeKeyDownEvent(
-                key: "2",
-                keyCode: 19,
-                windowNumber: window.windowNumber
-            ))
-
-            window.makeKeyAndOrderFront(nil)
-            workspace.setLayoutMode(.canvas)
-            let secondPanelId = try #require(workspace.openNewCanvasPane(type: .terminal, focus: true))
-            let viewport = CanvasViewportSpy()
-            workspace.canvasModel.viewport = viewport
-            workspace.focusPanel(firstPanelId)
-            #expect(workspace.focusedPanelId == firstPanelId)
-
-#if DEBUG
-            #expect(appDelegate.debugHandleCustomShortcut(event: event))
-#else
-            Issue.record("debugHandleCustomShortcut is only available in DEBUG")
-#endif
-
-            #expect(workspace.focusedPanelId == secondPanelId)
-            #expect(viewport.revealedPanelIds.last == secondPanelId)
-        }
-    }
 
     @Test func canvasSurfaceSelectionKeepsNinthAndLastSeparate() throws {
         let appDelegate = try #require(AppDelegate.shared)

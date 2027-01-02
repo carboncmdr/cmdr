@@ -524,97 +524,7 @@ final class KeyboardShortcutSettingsFileStoreStartupTests: XCTestCase {
         }
     }
 
-    func testSettingsFileParsesMarkdownTypographyDefaults() throws {
-        let defaults = UserDefaults.standard
 
-        try preservingDefaults(keys: [
-            MarkdownFontSizeSettings.key,
-            MarkdownFontFamily.key,
-            MarkdownMaxWidthSettings.key,
-            settingsFileBackupsDefaultsKey,
-            importedManagedDefaultsKey
-        ]) {
-            defaults.removeObject(forKey: MarkdownFontSizeSettings.key)
-            defaults.removeObject(forKey: MarkdownFontFamily.key)
-            defaults.removeObject(forKey: MarkdownMaxWidthSettings.key)
-            defaults.removeObject(forKey: settingsFileBackupsDefaultsKey)
-            defaults.removeObject(forKey: importedManagedDefaultsKey)
-
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try writeSettingsFile(
-                """
-                {
-                  "markdown": {
-                    "fontSize": 22,
-                    "fontFamily": "  Avenir Next  \\n",
-                    "maxWidth": 1220
-                  }
-                }
-                """,
-                to: settingsFileURL
-            )
-
-            let store = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            withExtendedLifetime(store) {
-                XCTAssertEqual(defaults.integer(forKey: MarkdownFontSizeSettings.key), 22)
-                XCTAssertEqual(defaults.string(forKey: MarkdownFontFamily.key), "Avenir Next")
-                XCTAssertEqual(defaults.integer(forKey: MarkdownMaxWidthSettings.key), 1220)
-            }
-        }
-    }
-
-    /// Verifies that cmdr.json updates the same preference read by the editor.
-    func testSettingsFileParsesFileEditorWordWrap() throws {
-        let defaults = UserDefaults.standard
-
-        try preservingDefaults(keys: [
-            FilePreviewWordWrapSettings.key,
-            settingsFileBackupsDefaultsKey,
-            importedManagedDefaultsKey
-        ]) {
-            defaults.removeObject(forKey: FilePreviewWordWrapSettings.key)
-            defaults.removeObject(forKey: settingsFileBackupsDefaultsKey)
-            defaults.removeObject(forKey: importedManagedDefaultsKey)
-
-            XCTAssertFalse(FilePreviewWordWrapSettings(defaults: defaults).isEnabled())
-
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try writeSettingsFile(
-                """
-                {
-                  "fileEditor": {
-                    "wordWrap": true
-                  }
-                }
-                """,
-                to: settingsFileURL
-            )
-
-            let store = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            withExtendedLifetime(store) {
-                XCTAssertTrue(defaults.bool(forKey: FilePreviewWordWrapSettings.key))
-                XCTAssertTrue(FilePreviewWordWrapSettings(defaults: defaults).isEnabled())
-            }
-        }
-    }
 
     func testManagedAppearanceUserDefaultSurvivesSettingsFileReapplyUntilFileChanges() throws {
         let defaults = UserDefaults.standard
@@ -1578,64 +1488,6 @@ final class KeyboardShortcutSettingsFileStoreStartupTests: XCTestCase {
         }
     }
 
-    func testSettingsFileStoreAppliesBlankCustomBrowserSearchNameAndIgnoresInvalidCustomURLWithoutAbortingBrowserSection() throws {
-        let defaults = UserDefaults.standard
-        try preservingDefaults(keys: [
-            BrowserSearchSettingsStore.searchEngineKey,
-            BrowserSearchSettingsStore.customSearchEngineNameKey,
-            BrowserSearchSettingsStore.customSearchEngineURLTemplateKey,
-            BrowserSearchSettingsStore.searchSuggestionsEnabledKey,
-            BrowserThemeSettings.modeKey,
-            settingsFileBackupsDefaultsKey,
-            importedManagedDefaultsKey,
-        ]) {
-            defaults.removeObject(forKey: BrowserSearchSettingsStore.searchEngineKey)
-            defaults.removeObject(forKey: BrowserSearchSettingsStore.customSearchEngineNameKey)
-            defaults.removeObject(forKey: BrowserSearchSettingsStore.customSearchEngineURLTemplateKey)
-            defaults.removeObject(forKey: BrowserSearchSettingsStore.searchSuggestionsEnabledKey)
-            defaults.removeObject(forKey: BrowserThemeSettings.modeKey)
-            defaults.removeObject(forKey: settingsFileBackupsDefaultsKey)
-            defaults.removeObject(forKey: importedManagedDefaultsKey)
-
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try writeSettingsFile(
-                """
-                {
-                  "browser": {
-                    "defaultSearchEngine": "google",
-                    "customSearchEngineName": "   ",
-                    "customSearchEngineURLTemplate": "ftp://search.example.test?q={query}",
-                    "showSearchSuggestions": false,
-                    "theme": "dark"
-                  }
-                }
-                """,
-                to: settingsFileURL
-            )
-
-            _ = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            XCTAssertEqual(defaults.string(forKey: BrowserSearchSettingsStore.searchEngineKey), BrowserSearchEngine.google.rawValue)
-            XCTAssertEqual(
-                defaults.string(forKey: BrowserSearchSettingsStore.customSearchEngineNameKey),
-                BrowserSearchSettingsStore.defaultCustomSearchEngineName
-            )
-            XCTAssertNotEqual(
-                defaults.string(forKey: BrowserSearchSettingsStore.customSearchEngineURLTemplateKey),
-                "ftp://search.example.test?q={query}"
-            )
-            XCTAssertEqual(defaults.object(forKey: BrowserSearchSettingsStore.searchSuggestionsEnabledKey) as? Bool, false)
-            XCTAssertEqual(defaults.string(forKey: BrowserThemeSettings.modeKey), BrowserThemeMode.dark.rawValue)
-        }
-    }
 
     func testSettingsFileStoreRejectsInvalidTerminalTextBoxMaxLinesSetting() throws {
         let defaults = UserDefaults.standard
@@ -2040,53 +1892,6 @@ final class KeyboardShortcutSettingsFileStoreStartupTests: XCTestCase {
 
 @Suite("File editor settings file parsing", .serialized)
 struct FileEditorSettingsFileParsingTests {
-    @Test("Rejects an out-of-range tab width without dropping siblings")
-    func rejectsOutOfRangeTabWidthWithoutDroppingSiblingSettings() throws {
-        let defaults = UserDefaults.standard
-        let fileEditorSettings = FilePreviewEditorSettings(defaults: defaults)
-        let keys = [
-            fileEditorSettings.catalog.syntaxHighlighting.userDefaultsKey,
-            fileEditorSettings.catalog.lineNumbers.userDefaultsKey,
-            fileEditorSettings.catalog.indentGuides.userDefaultsKey,
-            fileEditorSettings.catalog.currentLineHighlight.userDefaultsKey,
-            fileEditorSettings.catalog.tabWidth.userDefaultsKey,
-            "cmdr.settingsFile.backups.v1",
-            "cmdr.settingsFile.importedManagedDefaults.v1",
-        ]
-
-        try preservingDefaults(keys: keys, defaults: defaults) {
-            keys.forEach { defaults.removeObject(forKey: $0) }
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try """
-            {
-              "fileEditor": {
-                "syntaxHighlighting": false,
-                "lineNumbers": false,
-                "tabWidth": 99,
-                "indentGuides": false,
-                "currentLineHighlight": false
-              }
-            }
-            """.write(to: settingsFileURL, atomically: true, encoding: .utf8)
-
-            let store = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-            withExtendedLifetime(store) {
-                #expect(defaults.object(forKey: fileEditorSettings.catalog.syntaxHighlighting.userDefaultsKey) as? Bool == false)
-                #expect(defaults.object(forKey: fileEditorSettings.catalog.lineNumbers.userDefaultsKey) as? Bool == false)
-                #expect(defaults.object(forKey: fileEditorSettings.catalog.indentGuides.userDefaultsKey) as? Bool == false)
-                #expect(defaults.object(forKey: fileEditorSettings.catalog.currentLineHighlight.userDefaultsKey) as? Bool == false)
-                #expect(defaults.object(forKey: fileEditorSettings.catalog.tabWidth.userDefaultsKey) == nil)
-            }
-        }
-    }
 
     private func makeTemporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(

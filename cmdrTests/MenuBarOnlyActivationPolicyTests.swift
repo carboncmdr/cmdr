@@ -12,19 +12,6 @@ import Testing
 @Suite(.serialized)
 struct MenuBarOnlyActivationPolicyTests {
     private let settingsFileBackupsDefaultsKey = "cmdr.settingsFile.backups.v1"
-    private let importedManagedDefaultsKey = "cmdr.settingsFile.importedManagedDefaults.v1"
-
-    @Test func commandPaletteToggleIsNotExposedAsInstantToggle() {
-        #expect(
-            CommandPaletteSettingsToggleCommands.descriptor(
-                commandId: "palette.toggleSetting.menuBarOnly"
-            ) == nil
-        )
-        #expect(
-            !ContentView.commandPaletteSettingsToggleCommandContributions()
-                .contains { $0.commandId == "palette.toggleSetting.menuBarOnly" }
-        )
-    }
 
     @Test func isolatedOneShotCommandHistoryDoesNotEnableAccessoryPolicy() throws {
         try withTemporaryDefaults { defaults in
@@ -129,64 +116,7 @@ struct MenuBarOnlyActivationPolicyTests {
         }
     }
 
-    @Test func settingsFileStoreMarksConfigTrueAsExplicitOptIn() throws {
-        let defaults = UserDefaults.standard
-        let settingKey = MenuBarOnlySettings.menuBarOnlyKey
-        let explicitKey = MenuBarOnlySettings.explicitEnableKey
 
-        try preservingDefaults(keys: [settingKey, explicitKey, settingsFileBackupsDefaultsKey, importedManagedDefaultsKey]) {
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try writeSettingsFile(#"{"app":{"menuBarOnly":true}}"#, to: settingsFileURL)
-
-            _ = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            #expect((defaults.object(forKey: settingKey) as? Bool) == true)
-            #expect((defaults.object(forKey: explicitKey) as? Bool) == true)
-            #expect(MenuBarOnlySettings.isEnabled(defaults: defaults))
-            #expect(MenuBarOnlySettings.activationPolicy(defaults: defaults) == .accessory)
-        }
-    }
-
-    @Test func defaultConfigFalseDoesNotClearExistingExplicitOptIn() throws {
-        let defaults = UserDefaults.standard
-        let settingKey = MenuBarOnlySettings.menuBarOnlyKey
-        let explicitKey = MenuBarOnlySettings.explicitEnableKey
-
-        try preservingDefaults(keys: [settingKey, explicitKey, settingsFileBackupsDefaultsKey, importedManagedDefaultsKey]) {
-            let directoryURL = try makeTemporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directoryURL) }
-
-            defaults.set(true, forKey: settingKey)
-            defaults.set(true, forKey: explicitKey)
-            defaults.set(
-                Data(#"{"menuBarOnly":{"bool":{"_0":false}}}"#.utf8),
-                forKey: importedManagedDefaultsKey
-            )
-
-            let settingsFileURL = directoryURL.appendingPathComponent("cmdr.json", isDirectory: false)
-            try writeSettingsFile(#"{"app":{"menuBarOnly":false}}"#, to: settingsFileURL)
-
-            _ = KeyboardShortcutSettingsFileStore(
-                primaryPath: settingsFileURL.path,
-                fallbackPath: nil,
-                additionalFallbackPaths: [],
-                startWatching: false
-            )
-
-            #expect((defaults.object(forKey: settingKey) as? Bool) == true)
-            #expect((defaults.object(forKey: explicitKey) as? Bool) == true)
-            #expect(MenuBarOnlySettings.isEnabled(defaults: defaults))
-            #expect(MenuBarOnlySettings.activationPolicy(defaults: defaults) == .accessory)
-        }
-    }
 
     private func withTemporaryDefaults(_ body: (UserDefaults) throws -> Void) throws {
         let suiteName = "cmdr.menuBarOnlyActivationPolicy.\(UUID().uuidString)"
