@@ -1,21 +1,12 @@
-import CmdrProductAnalytics
 import AppKit
-import CmdrAgentChat
-import CmdrCloudMachines
 import CmdrFoundation
 import CmdrTerminalCore
 import SwiftUI
 import Foundation
-import CmdrTerminalSharing
 import Bonsplit
-import CmdrBrowser
-import CmdrGit
-import CmdrNotifications
 import CmdrPanes
-import CmdrRemoteSession
 import CmdrSettings
 import CmdrSidebar
-import CmdrSidebarGit
 import CmdrWorkspaces
 import CoreVideo
 import Combine
@@ -216,19 +207,7 @@ class TabManager: ObservableObject {
     // side effects in didSet).
     let workspaces = WorkspacesModel<Workspace>()
     var workspacesById: [UUID: Workspace] { workspaces.tabsById }
-    private let windowDockTitleRoutingStores =
-        NSMapTable<NSUUID, DockSplitStore>.strongToWeakObjects()
-
-    /// Live window-scope Dock stores registered with this manager (weak
-    /// registry: deallocated stores are skipped automatically).
-    var liveWindowDockStores: [DockSplitStore] {
-        (windowDockTitleRoutingStores.objectEnumerator()?.allObjects as? [DockSplitStore]) ?? []
-    }
     let workspaceSwitchCoordinator = WorkspaceSwitchCoordinator()
-    let cloudWorkspaceSelection: CloudWorkspaceSelectionState
-    /// Shared by the inline Cloud sidebar and any Cloud tool pane in this
-    /// window so CodeRouter reads and removals never overlap.
-    let coderouterAccountStore = CoderouterAccountStore()
 
     var tabs: [Workspace] {
         get { workspaces.tabs }
@@ -289,16 +268,6 @@ class TabManager: ObservableObject {
             hasEmptiedAllWorkspaces = false
         }
         tabsPublisher.send(newValue)
-        if newValue.count != tabs.count, ProductAnalytics.app.isEnabled {
-            // A window that already had a workspace gaining one, outside
-            // restore, is a created workspace (whatever entrypoint created it).
-            // A new window's first workspace is not.
-            if newValue.count > tabs.count, !tabs.isEmpty, !isRestoringSessionSnapshot {
-                ProductAnalytics.app.reach(.firstWorkspace)
-            }
-            // After the commit, so the count reads the new list. Reorders skip this.
-            Task { @MainActor in AppDelegate.shared?.refreshProductAnalyticsActivityContext() }
-        }
     }
 
     /// Legacy `@Published workspaceGroups` willSet.
@@ -310,20 +279,19 @@ class TabManager: ObservableObject {
     /// Legacy `@Published selectedTabId` willSet; `selectedTabId` still
     /// reads the old value here, exactly like the original property observer.
     func selectedWorkspaceIdWillChange(to newValue: UUID?) {
-        recordCloudWorkspaceSelection()
         if !isRestoringSessionSnapshot {
-            let terminalTarget = newValue
+            let terminalPanel = newValue
                 .flatMap { workspacesById[$0] }
-                .flatMap { $0.focusedTerminalInputTarget() }
+                .flatMap { $0.focusedTerminalPanel }
             workspaceSwitchCoordinator.selectionWillCommit(
                 from: selectedTabId,
                 to: newValue,
-                targetSurfaceID: terminalTarget?.surfaceID,
-                targetTerminalView: terminalTarget?.panel.hostedView.surfaceView,
+                targetSurfaceID: terminalPanel?.id,
+                targetTerminalView: terminalPanel?.hostedView.surfaceView,
                 targetRendererPresented:
-                    terminalTarget?.panel.surface.isRendererPresented == true,
+                    terminalPanel?.surface.isRendererPresented == true,
                 targetRenderedFrameSequence:
-                    terminalTarget?.panel.hostedView.surfaceView.renderedFrameSequence ?? 0
+                    terminalPanel?.hostedView.surfaceView.renderedFrameSequence ?? 0
             )
         } else {
             workspaceSwitchCoordinator.cancel()
@@ -361,7 +329,6 @@ class TabManager: ObservableObject {
     /// chain, run synchronously after storage changed.
     func selectedWorkspaceIdDidChange(from oldValue: UUID?) {
             guard selectedTabId != oldValue else { return }
-            recordCloudWorkspaceSelection()
             defer {
                 workspaceSwitchCoordinator.selectionDidCommit(
                     from: oldValue,
@@ -375,9 +342,6 @@ class TabManager: ObservableObject {
             if let selectedTabId {
                 workspacesById[selectedTabId]?.admitStartupRestoresAwaitingFirstVisit()
             }
-            sentryBreadcrumb("workspace.switch", data: [
-                "tabCount": tabs.count
-            ])
             let previousTabId = oldValue
             if let previousTabId,
                let previousPanelId = focusedPanelId(for: previousTabId) {
@@ -405,7 +369,6 @@ class TabManager: ObservableObject {
                 }
             }
             publishCmdrWorkspaceSelectedChange(from: previousTabId)
-            let notificationDismissalContext = notificationDismissal.takePendingSelectionContext() ?? .activeFocus
 #if DEBUG
             let switchId = debugWorkspaceSwitchId
             let switchDtMs = debugWorkspaceSwitchStartTime > 0
@@ -429,12 +392,6 @@ class TabManager: ObservableObject {
                 let applySelectionSideEffects = {
                     self.focusSelectedTabPanel()
                     self.updateWindowTitleForSelectedTab()
-                    if let selectedTabId = self.selectedTabId {
-                        self.dismissFocusedPanelNotificationIfActive(
-                            tabId: selectedTabId,
-                            context: notificationDismissalContext
-                        )
-                    }
                 }
                 if suppressFocusHistory {
                     self.focusHistoryNavigation.withFocusHistoryRecordingSuppressed(applySelectionSideEffects)
@@ -472,18 +429,13 @@ class TabManager: ObservableObject {
         let sourceTerminalLifecycleId: UUID
     }
     private var pendingPanelTitleUpdates: [PanelTitleUpdateKey: PendingPanelTitleUpdate] = [:]
-    private let panelTitleUpdateCoalescer: NotificationBurstCoalescer
     /// Deduplicates this manager's final AppKit window-title writes.
     let windowTitleWriter: WindowTitleWriter
 
     // Wave-3 sub-models (TabManager decomposition): TabManager is the
     // per-window composition point. It owns the concrete sub-models, hosts
     // their seams, and forwards its legacy entry points.
-    /// Per-panel notification-dismissal flow (CmdrNotifications).
-    let notificationDismissal: any NotificationDismissing = NotificationDismissalModel()
     private var pendingProjectedNotificationFocusRequestID: UUID?
-    /// Recently-closed browser panel history (CmdrBrowser).
-    let browserModel = BrowserModel<ClosedBrowserPanelRestoreSnapshot>()
     /// Sidebar multi-selection state + sync events (CmdrSidebar).
     let sidebarMultiSelection = SidebarMultiSelectionModel()
     /// Typed synchronous settings access (CmdrSettings).
@@ -493,8 +445,6 @@ class TabManager: ObservableObject {
     private let ghosttyWorkingDirectoryInheritanceProvider: () -> GhosttyWorkingDirectoryInheritance
     let workspaceCustomizationStore: WorkspaceCustomizationStore
     private var lastFocusHistoryIncludesPanesAndTabs: Bool
-    let nativeSSHConnectionBroker: NativeSSHConnectionBroker
-    let agentChatResumeIntentRecorder: any AgentChatResumeIntentRecording
 
     @Published private(set) var focusHistoryRevision: UInt64 = 0 {
         didSet {
@@ -528,9 +478,6 @@ class TabManager: ObservableObject {
     private var closeConfirmationInFlight = false
     let closeTabWarningDefaults: UserDefaults
     let tabDragTransferRegistry: TabDragTransferRegistry
-    /// File-backed panels in every workspace and Dock owned by this window
-    /// share this injected invalidation pipeline.
-    let fileContentChangeCoordinator: FileContentChangeCoordinator
     var confirmCloseHandler: ((String, String, Bool) -> Bool)?
     /// Test seam for the "Don't ask again" checkbox next to
     /// `confirmCloseHandler`: receives the warnings the dialog offers to turn
@@ -554,23 +501,6 @@ class TabManager: ObservableObject {
     private var uiTestCancellables = Set<AnyCancellable>()
 #endif
 
-    // Process-wide cap on concurrent sidebar git snapshot probes, shared by
-    // every window's SidebarGitMetadataService. A static (not a per-instance
-    // default) on purpose: the cap is per process, not per window, matching
-    // the legacy shared limiter; tests inject their own instance.
-    private static let sharedWorkspaceGitProbeLimiter = WorkspaceGitMetadataProbeLimiter(limit: 2)
-
-    // The sidebar git/PR subsystem (extracted to CmdrSidebarGit). TabManager
-    // is the per-window composition point: it constructs the concrete
-    // services, stores only the seams, implements SidebarGitHosting
-    // (see TabManager+SidebarGitHosting.swift), and forwards its legacy
-    // entry points.
-    let sidebarGitMetadataService: any SidebarGitMetadataServing
-    let pullRequestProbing: any PullRequestProbing
-    /// GitHub transport state injected process-wide by the app composition root.
-    /// The fallback initializer is retained for isolated `TabManager` tests.
-    let pullRequestProbeService: PullRequestProbeService
-
     private let managedDevicePolicy: ManagedDevicePolicy
 
     /// Picks how the automatic first-launch welcome reaches the new terminal.
@@ -593,14 +523,7 @@ class TabManager: ObservableObject {
         autoWelcomeIfNeeded: Bool = true,
         createInitialWorkspace: Bool = true,
         tabDragTransferRegistry: TabDragTransferRegistry? = nil,
-        commandRunner: any CommandRunning = CommandRunner(),
-        gitMetadataService: GitMetadataService = GitMetadataService(),
-        pullRequestProbeService: PullRequestProbeService? = nil,
-        workspaceGitMetadataReader: (any WorkspaceGitMetadataReading)? = nil,
-        gitPollClock: any GitPollClock = SystemGitPollClock(),
-        gitProbeLimiter: WorkspaceGitMetadataProbeLimiter? = nil,
         focusHistoryNow: @escaping @MainActor @Sendable () -> Date = { Date() },
-        panelTitleUpdateCoalescer: NotificationBurstCoalescer? = nil,
         windowTitleWriter: WindowTitleWriter? = nil,
         settings: any SettingsWriting = UserDefaultsSettingsClient(defaults: .standard),
         defaultWorkspaceWorkingDirectoryProvider: @escaping () -> String = {
@@ -615,16 +538,11 @@ class TabManager: ObservableObject {
             GhosttyConfig.loadForCmdr().workingDirectoryInheritance
         },
         workspaceCustomizationStore: WorkspaceCustomizationStore? = nil,
-        nativeSSHConnectionBroker: NativeSSHConnectionBroker = NativeSSHConnectionBroker(),
-        agentChatResumeIntentRecorder: any AgentChatResumeIntentRecording = AgentChatTranscriptResumeIntentRecorder(),
         closeTabWarningDefaults: UserDefaults = .standard,
-        managedDevicePolicy: ManagedDevicePolicy = ManagedDevicePolicy(),
-        fileContentChangeCoordinator: FileContentChangeCoordinator? = nil,
-        cloudWorkspaceSelection: CloudWorkspaceSelectionState? = nil
+        managedDevicePolicy: ManagedDevicePolicy = ManagedDevicePolicy()
     ) {
         let tabDragTransferRegistry = tabDragTransferRegistry ?? TabDragTransferRegistry()
         self.managedDevicePolicy = managedDevicePolicy
-        self.cloudWorkspaceSelection = cloudWorkspaceSelection ?? CloudWorkspaceSelectionState(scopeProvider: { nil })
         self.settings = settings
         self.defaultWorkspaceWorkingDirectoryProvider = defaultWorkspaceWorkingDirectoryProvider
         self.ghosttyWorkingDirectoryInheritanceProvider = ghosttyWorkingDirectoryInheritanceProvider
@@ -637,14 +555,9 @@ class TabManager: ObservableObject {
                 settings.value(for: focusHistoryScopeKey) ? .panesAndTabs : .workspacesOnly
             }
         )
-        self.nativeSSHConnectionBroker = nativeSSHConnectionBroker
-        self.agentChatResumeIntentRecorder = agentChatResumeIntentRecorder
-        self.panelTitleUpdateCoalescer = panelTitleUpdateCoalescer ?? NotificationBurstCoalescer()
         self.windowTitleWriter = windowTitleWriter ?? WindowTitleWriter()
         self.closeTabWarningDefaults = closeTabWarningDefaults
         self.tabDragTransferRegistry = tabDragTransferRegistry
-        self.fileContentChangeCoordinator =
-            fileContentChangeCoordinator ?? FileContentChangeCoordinator()
         workspaceReordering = WorkspaceReorderCoordinator(model: workspaces)
         workspaceGrouping = WorkspaceGroupCoordinator(model: workspaces)
 #if DEBUG
@@ -658,38 +571,6 @@ class TabManager: ObservableObject {
             )
         }
 #endif
-#if DEBUG
-        let sidebarGitDebugLog: @Sendable (String) -> Void = { cmdrDebugLog($0) }
-#else
-        let sidebarGitDebugLog: @Sendable (String) -> Void = { _ in }
-#endif
-        let pullRequestProbeService = pullRequestProbeService
-            ?? PullRequestProbeService(
-                commandRunner: commandRunner,
-                debugLog: sidebarGitDebugLog
-            )
-        self.pullRequestProbeService = pullRequestProbeService
-        let pullRequestPollService = PullRequestPollService(
-            gitMetadataService: gitMetadataService,
-            probeService: pullRequestProbeService,
-            clock: gitPollClock,
-            debugLog: sidebarGitDebugLog
-        )
-        self.pullRequestProbing = pullRequestPollService
-        self.sidebarGitMetadataService = SidebarGitMetadataService(
-            workspaceGitMetadataReader: workspaceGitMetadataReader ?? gitMetadataService,
-            gitMetadataService: gitMetadataService,
-            pullRequestProbing: pullRequestPollService,
-            probeLimiter: gitProbeLimiter ?? Self.sharedWorkspaceGitProbeLimiter,
-            clock: gitPollClock,
-            debugLog: sidebarGitDebugLog
-        )
-        // Wire the host seam before the first workspace is added so the
-        // initial git probe scheduling (addWorkspace below) reaches the
-        // services, matching the legacy in-class scheduling timing.
-        pullRequestProbing.attach(host: self)
-        sidebarGitMetadataService.attach(host: self)
-        notificationDismissal.attach(host: self)
         focusHistoryNavigation.attach(host: self)
         // Workspace-list/group/selection storage (CmdrWorkspaces). Attached
         // before the first addWorkspace so the property-observer hooks fire
@@ -737,10 +618,6 @@ class TabManager: ObservableObject {
                         }
                     }
                 }
-                _ = dockSplitStore(
-                    ownerID: change.tabId,
-                    containingPanel: change.surfaceId
-                )?.applyTerminalTitleChange(change)
             }
         })
         observers.append(NotificationCenter.default.addObserver(
@@ -765,11 +642,6 @@ class TabManager: ObservableObject {
                         focusHistoryNavigation.recordImplicitFocusInHistory(workspaceId: tabId, panelId: panelId)
                     }
                 }
-                dismissPanelNotificationOnFocus(
-                    tabId: tabId,
-                    panelId: surfaceId,
-                    explicitFocusIntent: explicitFocusIntent
-                )
                 focusedSurfaceTitleDidChange(tabId: tabId)
             }
         })
@@ -837,57 +709,13 @@ class TabManager: ObservableObject {
 
     // MARK: - Sidebar git/PR forwarders (subsystem extracted to CmdrSidebarGit)
 
-    private func sidebarMetadataSettingsDidChange() {
-        sidebarGitMetadataService.sidebarGitMetadataWatchSettingsDidChange()
-        pullRequestProbing.sidebarPullRequestPollingSettingsDidChange()
-        refreshRemotePortScanningEnablement()
-    }
+    private func sidebarMetadataSettingsDidChange() {}
 
     private func focusHistoryScopeSettingsDidChange() {
         let includesPanesAndTabs = settings.value(for: settingsCatalog.app.focusHistoryIncludesPanesAndTabs)
         guard includesPanesAndTabs != lastFocusHistoryIncludesPanesAndTabs else { return }
         lastFocusHistoryIncludesPanesAndTabs = includesPanesAndTabs
         focusHistoryRevisionDidChange()
-    }
-
-    /// Last ports-visibility enablement fanned out to remote sessions; gates
-    /// the `UserDefaults.didChangeNotification` firehose to actual transitions.
-    private var lastRemotePortScanningEnabled: Bool?
-
-    /// Propagates the sidebar ports-visibility settings to the local scanner and
-    /// to every live remote session, so that disabling `sidebar.showPorts` (or
-    /// enabling `sidebar.hideAllDetails`) actually stops the scans, not just the
-    /// sidebar display (issue #6123). New remote workspaces pick up the current
-    /// value at creation, so this only needs to react to a change for
-    /// already-connected sessions.
-    private func refreshRemotePortScanningEnablement() {
-        let enabled = Workspace.remotePortScanningEnabledFromSettings()
-        guard enabled != lastRemotePortScanningEnabled else { return }
-        lastRemotePortScanningEnabled = enabled
-        PortScanner.shared.setScanningEnabled(enabled)
-        for tab in tabs where tab.isRemoteWorkspace {
-            tab.applyRemotePortScanningEnabled(enabled)
-        }
-    }
-
-    func refreshTrackedWorkspaceGitMetadataForTesting() {
-        sidebarGitMetadataService.refreshTrackedWorkspaceGitMetadata(reason: "test")
-    }
-
-    func sidebarGitMetadataWatchSettingsDidChangeForTesting() {
-        sidebarMetadataSettingsDidChange()
-    }
-
-    func trackedWorkspaceGitMetadataPollCandidatePanelIdsForTesting(workspaceId: UUID) -> Set<UUID> {
-        sidebarGitMetadataService.trackedWorkspaceGitMetadataPollCandidatePanelIds(workspaceId: workspaceId)
-    }
-
-    func activeWorkspaceGitProbePanelIdsForTesting(workspaceId: UUID) -> Set<UUID> {
-        sidebarGitMetadataService.activeWorkspaceGitProbePanelIds(workspaceId: workspaceId)
-    }
-
-    func workspacePullRequestTrackedPanelIdsForTesting(workspaceId: UUID) -> Set<UUID> {
-        pullRequestProbing.workspacePullRequestTrackedPanelIds(workspaceId: workspaceId)
     }
 
 
@@ -925,17 +753,6 @@ class TabManager: ObservableObject {
         )
     }
 
-
-    func wireClosedBrowserTracking(for workspace: Workspace) {
-        workspace.onClosedBrowserPanel = { [weak self] snapshot in
-            self?.browserModel.recordClosedBrowserPanel(snapshot)
-        }
-    }
-
-    private func unwireClosedBrowserTracking(for workspace: Workspace) {
-        workspace.onClosedBrowserPanel = nil
-    }
-
     var selectedWorkspace: Workspace? {
         guard let selectedTabId else { return nil }
         return workspaces.tab(id: selectedTabId)
@@ -948,12 +765,12 @@ class TabManager: ObservableObject {
 
     /// Returns the focused terminal surface for the selected workspace
     var selectedSurface: TerminalSurface? {
-        selectedWorkspace?.focusedTerminalInputTarget()?.panel.surface
+        selectedWorkspace?.focusedTerminalPanel?.surface
     }
 
     /// Returns the focused panel's terminal panel (if it is a terminal)
     var selectedTerminalPanel: TerminalPanel? {
-        selectedWorkspace?.focusedTerminalInputTarget()?.panel
+        selectedWorkspace?.focusedTerminalPanel
     }
 
     private var selectedWorkspaceTerminalPanels: [TerminalPanel] {
@@ -961,15 +778,11 @@ class TabManager: ObservableObject {
     }
 
     var isFindVisible: Bool {
-        selectedTerminalPanel?.searchState != nil ||
-            focusedBrowserPanel?.searchState != nil ||
-            focusedMarkdownPanel?.searchState != nil ||
-            focusedTextFilePreviewPanel?.isTextFindBarVisible == true
+        selectedTerminalPanel?.searchState != nil
     }
 
     var canUseSelectionForFind: Bool {
-        selectedTerminalPanel?.hasSelection() == true ||
-            focusedTextFilePreviewPanel?.canUseSelectionForFind == true
+        selectedTerminalPanel?.hasSelection() == true
     }
 
     @discardableResult
@@ -978,13 +791,7 @@ class TabManager: ObservableObject {
             let hadExistingSearch = panel.searchState != nil
             panel.hostedView.preparePanelFocusIntentForActivation(.findField)
             let recoveredNeedle = hadExistingSearch ? "" : panel.surface.lastSearchNeedle
-            let handled = startOrFocusTerminalSearch(panel.surface, initialNeedle: recoveredNeedle) { surface in
-                NotificationCenter.default.post(
-                    name: .ghosttySearchFocus,
-                    object: surface,
-                    userInfo: [FindFocusNotificationKey.selectAll: !hadExistingSearch && !recoveredNeedle.isEmpty]
-                )
-            }
+            let handled = startOrFocusTerminalSearch(panel.surface, initialNeedle: recoveredNeedle)
 #if DEBUG
             cmdrDebugLog(
                 "find.startSearch workspace=\(panel.workspaceId.uuidString.prefix(5)) " +
@@ -995,18 +802,7 @@ class TabManager: ObservableObject {
 #endif
             return handled
         }
-        if let browserPanel = focusedBrowserPanel {
-            browserPanel.startFind()
-            // A diff viewer page owns find in-page; the native bar stays
-            // hidden but the shortcut was handled.
-            return browserPanel.searchState != nil || browserPanel.isDiffViewerFindOwner
-        }
-        if let markdownPanel = focusedMarkdownPanel {
-            markdownPanel.startFind()
-            return markdownPanel.searchState != nil
-        }
-        guard let filePreviewPanel = focusedTextFilePreviewPanel else { return false }
-        return filePreviewPanel.startFind()
+        return false
     }
 
     func searchSelection() {
@@ -1024,41 +820,18 @@ class TabManager: ObservableObject {
             _ = panel.performBindingAction("search_selection")
             return
         }
-        focusedTextFilePreviewPanel?.useSelectionForFind()
     }
 
     func findNext() {
         if let panel = selectedTerminalPanel {
-            _ = TerminalSearchNavigation.next.perform { panel.performBindingAction($0) }
-            return
+            _ = panel.performBindingAction("navigate_search:next")
         }
-
-        if let browserPanel = focusedBrowserPanel {
-            browserPanel.findNext()
-            return
-        }
-        if let markdownPanel = focusedMarkdownPanel {
-            markdownPanel.findNext()
-            return
-        }
-        focusedTextFilePreviewPanel?.findNext()
     }
 
     func findPrevious() {
         if let panel = selectedTerminalPanel {
-            _ = TerminalSearchNavigation.previous.perform { panel.performBindingAction($0) }
-            return
+            _ = panel.performBindingAction("navigate_search:previous")
         }
-
-        if let browserPanel = focusedBrowserPanel {
-            browserPanel.findPrevious()
-            return
-        }
-        if let markdownPanel = focusedMarkdownPanel {
-            markdownPanel.findPrevious()
-            return
-        }
-        focusedTextFilePreviewPanel?.findPrevious()
     }
 
     @discardableResult
@@ -1103,32 +876,13 @@ class TabManager: ObservableObject {
     /// "Size to My Window" action; see ``TerminalSharingStore/sizeToMe(surfaceID:)``).
     ///
     /// - Returns: `false` when no terminal is focused or it is not attached.
-    @discardableResult
-    func sizeFocusedTerminalToMyWindow() -> Bool {
-        guard let panel = selectedTerminalPanel else { return false }
-        return TerminalController.shared.terminalSharing.sizeToMe(surfaceID: panel.id)
-    }
 
     /// Opens the size panel for the focused terminal.
     ///
     /// - Parameter confirmDisconnectOthers: open with the "Disconnect other
     ///   clients" confirmation already showing.
     /// - Returns: `false` when no terminal is focused.
-    @discardableResult
-    func showFocusedTerminalSizePanel(confirmDisconnectOthers: Bool) -> Bool {
-        guard let panel = selectedTerminalPanel else { return false }
-        return TerminalController.shared.presentTerminalSizePanel(
-            surfaceID: panel.id,
-            confirmDisconnectOthers: confirmDisconnectOthers
-        )
-    }
 
-    @discardableResult
-    func pasteLastScreenshotIntoFocusedTerminal() -> Bool {
-        guard let panel = selectedTerminalPanel else { return false }
-        panel.pasteLastScreenshot()
-        return true
-    }
 
     @discardableResult
     func toggleFocusedTerminalTextBox() -> Bool {
@@ -1190,18 +944,7 @@ class TabManager: ObservableObject {
     func hideFind() {
         if let panel = selectedTerminalPanel {
             panel.surface.closeSearchFromExplicitInput()
-            return
         }
-
-        if let browserPanel = focusedBrowserPanel {
-            browserPanel.hideFind()
-            return
-        }
-        if let markdownPanel = focusedMarkdownPanel {
-            markdownPanel.hideFind()
-            return
-        }
-        focusedTextFilePreviewPanel?.hideFind()
     }
 
     func makeWorkspaceForCreation(
@@ -1214,7 +957,6 @@ class TabManager: ObservableObject {
         initialTerminalCommand: String?,
         initialTerminalIsRemote: Bool = false,
         initialTerminalInput: String? = nil,
-        initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalStartsOnFirstVisit: Bool = false,
         initialTerminalEnvironment: [String: String],
         initialBrowserURL: URL? = nil,
@@ -1233,8 +975,6 @@ class TabManager: ObservableObject {
             initialTerminalCommand: initialTerminalCommand,
             initialTerminalIsRemote: initialTerminalIsRemote,
             initialTerminalInput: initialTerminalInput,
-            initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
-            initialTerminalStartupRestoreCommitOwner: .tabManagerTopology,
             initialTerminalStartsOnFirstVisit: initialTerminalStartsOnFirstVisit,
             initialTerminalEnvironment: initialTerminalEnvironment,
             initialBrowserURL: initialBrowserURL,
@@ -1244,10 +984,7 @@ class TabManager: ObservableObject {
             allowTextBoxFocusDefault: allowTextBoxFocusDefault,
             tabDragTransferRegistry: tabDragTransferRegistry,
             settings: settings,
-            closeTabWarningDefaults: closeTabWarningDefaults,
-            agentChatResumeIntentRecorder: agentChatResumeIntentRecorder,
-            fileContentChangeCoordinator: fileContentChangeCoordinator,
-            nativeSSHConnectionBroker: nativeSSHConnectionBroker
+            closeTabWarningDefaults: closeTabWarningDefaults
         )
     }
 
@@ -1266,53 +1003,15 @@ class TabManager: ObservableObject {
             tabDragTransferRegistry: tabDragTransferRegistry,
             settings: settings,
             closeTabWarningDefaults: closeTabWarningDefaults,
-            initialDetachedSurface: detachedSurface,
-            agentChatResumeIntentRecorder: agentChatResumeIntentRecorder,
-            fileContentChangeCoordinator: fileContentChangeCoordinator,
-            nativeSSHConnectionBroker: nativeSSHConnectionBroker
+            initialDetachedSurface: detachedSurface
         )
     }
 
-    func makeWindowDockStore(windowId: UUID) -> DockSplitStore {
-        let store = DockSplitStore(
-            workspaceId: windowId,
-            scope: .global,
-            baseDirectoryProvider: { nil },
-            remoteBrowserSettingsProvider: { .local },
-            tabDragTransferRegistry: tabDragTransferRegistry,
-            settings: settings,
-            agentChatResumeIntentRecorder: agentChatResumeIntentRecorder,
-            fileContentChangeCoordinator: fileContentChangeCoordinator
-        )
-        windowDockTitleRoutingStores.setObject(
-            store,
-            forKey: windowId as NSUUID
-        )
-        return store
-    }
 
     /// Resolves a Dock panel through the owner's keyed store instead of the
     /// process-wide weak store collection. `ownerID` is either a workspace id
     /// or a window-Dock id; containment rejects stale owner bindings and panel
     /// ids that have already moved elsewhere.
-    func dockSplitStore(
-        ownerID: UUID,
-        containingPanel panelID: UUID
-    ) -> DockSplitStore? {
-        if let workspace = workspacesById[ownerID],
-           workspace.owningTabManager === self,
-           let store = workspace._dockSplit,
-           store.containsPanel(panelID) {
-            return store
-        }
-        guard let store = windowDockTitleRoutingStores.object(
-                  forKey: ownerID as NSUUID
-              ),
-              store.containsPanel(panelID) else {
-            return nil
-        }
-        return store
-    }
 
     func applyCreationChromeInheritance(
         to newWorkspace: Workspace,
@@ -1428,7 +1127,6 @@ class TabManager: ObservableObject {
         initialTerminalCommand: String? = nil,
         initialTerminalIsRemote: Bool = false,
         initialTerminalInput: String? = nil,
-        initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalEnvironment: [String: String] = [:],
         initialBrowserURL: URL? = nil,
         initialBrowserOmnibarVisible: Bool = true,
@@ -1476,7 +1174,6 @@ class TabManager: ObservableObject {
             maybeMutateSelectionDuringWorkspaceCreationForDev(snapshot: snapshot)
 #endif
             let nextTabCount = snapshot.tabs.count + 1
-            sentryBreadcrumb("workspace.create", data: ["tabCount": nextTabCount])
             let explicitWorkingDirectory = normalizedWorkingDirectory(overrideWorkingDirectory)
             let workingDirectory = WorkspaceCreationWorkingDirectoryPolicy(
                 inheritanceEnabled: inheritanceEnabled
@@ -1516,13 +1213,8 @@ class TabManager: ObservableObject {
             switch initialSurface {
             case .terminal:
                 defaultTitle = "Terminal \(nextTabCount)"
-            case .browser:
-                // Match the browser surface's blank new-tab title; the
-                // single-panel title sync keeps the workspace title following
-                // the page title once the user navigates.
-                defaultTitle = String(localized: "browser.newTab", defaultValue: "New tab")
-            case .cloudVMLoading:
-                defaultTitle = String(localized: "workspace.cloudVM.defaultTitle", defaultValue: "Cloud VM")
+            default:
+                defaultTitle = "Terminal \(nextTabCount)"
             }
             let newWorkspace = makeWorkspaceForCreation(
                 id: id,
@@ -1534,7 +1226,6 @@ class TabManager: ObservableObject {
                 initialTerminalCommand: initialTerminalCommand,
                 initialTerminalIsRemote: initialTerminalIsRemote,
                 initialTerminalInput: initialTerminalInput,
-                initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
                 initialTerminalStartsOnFirstVisit: initialTerminalStartsOnFirstVisit,
                 initialTerminalEnvironment: resolvedInitialTerminalEnvironment,
                 initialBrowserURL: initialBrowserURL,
@@ -1555,7 +1246,6 @@ class TabManager: ObservableObject {
                     explicitTitleSource: titleSource
                 )
             }
-            wireClosedBrowserTracking(for: newWorkspace)
             if eagerLoadTerminal && !select {
                 requestBackgroundWorkspaceLoad(for: newWorkspace.id)
             }
@@ -1568,9 +1258,6 @@ class TabManager: ObservableObject {
                 updatedTabs.append(newWorkspace)
             }
             tabs = updatedTabs
-            if initialTerminalStartupRestoreAgent != nil {
-                newWorkspace.terminalStartupRestoreCoordinator.commitPendingRestores()
-            }
             // The global insertion-index rules don't know about group sections.
             // Re-run the group-aware normalize so a freshly-added workspace
             // can't land inside another group's contiguous section.
@@ -1601,13 +1288,6 @@ class TabManager: ObservableObject {
                     userInfo: [GhosttyNotificationKey.tabId: newWorkspace.id]
                 )
             }
-#if DEBUG
-            UITestRecorder.incrementInt("addTabInvocations")
-            UITestRecorder.record([
-                "tabCount": String(updatedTabs.count),
-                "selectedTabId": select ? newWorkspace.id.uuidString : (snapshot.selectedTabId?.uuidString ?? "")
-            ])
-#endif
             if welcomeDelivery == .typedCommand {
                 typedWelcomeSender(newWorkspace)
             }
@@ -1752,7 +1432,6 @@ class TabManager: ObservableObject {
         initialSurface: NewWorkspaceInitialSurface = .terminal,
         initialTerminalCommand: String? = nil,
         initialTerminalInput: String? = nil,
-        initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalEnvironment: [String: String] = [:],
         initialBrowserURL: URL? = nil,
         initialBrowserOmnibarVisible: Bool = true,
@@ -1776,7 +1455,6 @@ class TabManager: ObservableObject {
             initialSurface: initialSurface,
             initialTerminalCommand: initialTerminalCommand,
             initialTerminalInput: initialTerminalInput,
-            initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
             initialTerminalEnvironment: initialTerminalEnvironment,
             initialBrowserURL: initialBrowserURL,
             initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
@@ -2625,28 +2303,8 @@ class TabManager: ObservableObject {
     ) {
         guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
         tab.updatePanelShellActivityState(panelId: surfaceId, state: state)
-        if state == .promptIdle {
-            pullRequestProbing.scheduleWorkspacePullRequestRefresh(
-                workspaceId: tabId,
-                panelId: surfaceId,
-                reason: "shellPrompt"
-            )
-        }
     }
 
-    func handleWorkspacePullRequestCommandHint(
-        tabId: UUID,
-        surfaceId: UUID,
-        action: String,
-        target: String?
-    ) {
-        pullRequestProbing.handleWorkspacePullRequestCommandHint(
-            workspaceId: tabId,
-            panelId: surfaceId,
-            action: action,
-            target: target
-        )
-    }
 
     func closeWorkspace(_ workspace: Workspace, recordHistory: Bool = true) {
         // The last workspace is allowed to close: the window stays open in an
@@ -2655,41 +2313,8 @@ class TabManager: ObservableObject {
         // manager may close its own live workspaces; stale or foreign objects must
         // never tear down terminals or publish a second close.
         guard tabs.contains(where: { $0.id == workspace.id }) else { return }
-        MachineCreateCoordinator.shared.cancelOperations(forPresentationWorkspace: workspace.id)
-        panelTitleUpdateCoalescer.flushNow()
-        sentryBreadcrumb("workspace.close", data: ["tabCount": tabs.count - 1])
-        // Closing a mirrored remote tmux workspace DETACHES from the remote session,
-        // leaving it alive on the server for resume. Killing the session is never a
-        // side effect of closing a tab (PR #7264 review); it is only ever an explicit
-        // disconnect action.
-        if workspace.isRemoteTmuxMirror {
-            AppDelegate.shared?.remoteTmuxController.detachMirrorWorkspaceKeptOpenLocally(workspaceId: workspace.id)
-        }
-        // Closing the login cmdr opened for a reconnect is the user declining it, and that is the
-        // only signal for it — a closed tab is not a filesystem or protocol event, so the waiter
-        // watching for the shared master would never hear about it.
-        if workspace.isRemoteTmuxAuthLogin {
-            AppDelegate.shared?.remoteTmuxController.noteLoginWorkspaceClosed(workspaceId: workspace.id)
-        }
-        if recordHistory,
-           workspace.isRestorableInSessionSnapshot,
-           let index = tabs.firstIndex(where: { $0.id == workspace.id }) {
-            // Prefer the warm cached agent index over a synchronous
-            // RestorableAgentSessionIndex.load() (sysctl-per-record + disk) so closing a
-            // workspace does not freeze the main thread; fall back to a fresh load only
-            // while the cache has not loaded yet. See closedPanelHistoryEntry.
-            let snapshot = workspace.sessionSnapshot(
-                includeScrollback: true,
-                restorableAgentIndex: SharedLiveAgentIndex.shared.currentIndexSchedulingRefresh()
-                    ?? RestorableAgentSessionIndex.load()
-            )
-            ClosedItemHistoryStore.shared.push(.workspace(ClosedWorkspaceHistoryEntry(
-                workspaceId: workspace.id,
-                windowId: AppDelegate.shared?.windowId(for: self),
-                workspaceIndex: index,
-                snapshot: snapshot
-            )))
-        }
+        flushPendingPanelTitleUpdates()
+        _ = recordHistory
         finalizeWorkspaceForRemoval(workspace)
 
         if let index = tabs.firstIndex(where: { $0.id == workspace.id }) {
@@ -2749,10 +2374,7 @@ class TabManager: ObservableObject {
         guard !isFinalizedForWindowClose else { return }
         isFinalizedForWindowClose = true
         let closingWorkspaces = Array(tabs)
-        panelTitleUpdateCoalescer.flushNow()
-        sidebarGitMetadataService.resetAllWorkspaceGitProbeTracking()
-
-        MachineCreateCoordinator.shared.cancelOperations(forPresentationWorkspaces: Set(closingWorkspaces.map(\.id)))
+        flushPendingPanelTitleUpdates()
         for workspace in closingWorkspaces {
             finalizeWorkspaceForRemoval(workspace, clearsWorkspaceGitProbes: false)
         }
@@ -2761,11 +2383,8 @@ class TabManager: ObservableObject {
         pruneBackgroundWorkspaceLoads(existingIds: [])
         pendingPanelTitleUpdates.removeAll()
         pendingWorkspaceUnfocusTarget = nil
-        notificationDismissal.setPendingSelectionContext(nil)
-        notificationDismissal.setSuppressesFocusFlash(false)
         workspaceHandoffRetirementGate.cancel()
         workspaceSwitchCoordinator.cancel()
-        browserModel.clearRecentlyClosedBrowserPanels()
 
         tabs.removeAll()
         workspaceGroups.removeAll()
@@ -2798,19 +2417,11 @@ class TabManager: ObservableObject {
         _ workspace: Workspace,
         clearsWorkspaceGitProbes: Bool = true
     ) {
-        if clearsWorkspaceGitProbes {
-            sidebarGitMetadataService.clearWorkspaceGitProbes(workspaceId: workspace.id)
-        }
+        _ = clearsWorkspaceGitProbes
         sidebarMultiSelection.removeFromSelection(workspace.id)
         invalidateFocusHistoryTarget(workspaceId: workspace.id, panelId: nil)
         lastFocusedPanelByTab.removeValue(forKey: workspace.id)
-
-        AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: workspace.id)
-        workspace.withClosedPanelHistorySuppressed {
-            workspace.retireFromOwningTabManager()
-        }
-        unwireClosedBrowserTracking(for: workspace)
-        browserModel.removeClosedBrowserPanels(forWorkspaceId: workspace.id)
+        workspace.retireFromOwningTabManager()
     }
 
     /// Detach a workspace from this window without closing its panels.
@@ -2818,8 +2429,7 @@ class TabManager: ObservableObject {
     @discardableResult
     func detachWorkspace(tabId: UUID) -> Workspace? {
         guard let index = tabs.firstIndex(where: { $0.id == tabId }) else { return nil }
-        panelTitleUpdateCoalescer.flushNow()
-        sidebarGitMetadataService.clearWorkspaceGitProbes(workspaceId: tabId)
+        flushPendingPanelTitleUpdates()
         sidebarMultiSelection.removeFromSelection(tabId)
         invalidateFocusHistoryTarget(workspaceId: tabId, panelId: nil)
 
@@ -2839,8 +2449,6 @@ class TabManager: ObservableObject {
         // destination window — which has no matching WorkspaceGroup — doesn't
         // render it as an orphaned indented row with stale grouping state.
         removed.groupId = nil
-        unwireClosedBrowserTracking(for: removed)
-        browserModel.removeClosedBrowserPanels(forWorkspaceId: removed.id)
         removed.owningTabManager = nil
         lastFocusedPanelByTab.removeValue(forKey: removed.id)
 
@@ -2859,7 +2467,6 @@ class TabManager: ObservableObject {
     /// Attach an existing workspace to this window.
     func attachWorkspace(_ workspace: Workspace, at index: Int? = nil, select: Bool = true) {
         workspace.owningTabManager = self
-        wireClosedBrowserTracking(for: workspace)
         let insertIndex: Int = {
             guard let index else { return tabs.count }
             return max(0, min(index, tabs.count))
@@ -2888,9 +2495,6 @@ class TabManager: ObservableObject {
     }
 
     func closeCurrentPanelWithConfirmation() {
-#if DEBUG
-        UITestRecorder.incrementInt("closePanelInvocations")
-#endif
         guard !closeConfirmationInFlight else { return }
         guard let selectedId = selectedTabId,
               let tab = tabs.first(where: { $0.id == selectedId }) else { return }
@@ -2936,9 +2540,6 @@ class TabManager: ObservableObject {
     }
 
     func closeCurrentWorkspaceWithConfirmation() {
-#if DEBUG
-        UITestRecorder.incrementInt("closeTabInvocations")
-#endif
         guard !closeConfirmationInFlight else { return }
         let sidebarSelectionIds = orderedSidebarSelectedWorkspaceIds()
         if sidebarSelectionIds.count > 1 {
@@ -3034,8 +2635,7 @@ class TabManager: ObservableObject {
         // Pinned workspaces never offer "Don't ask again": no setting may
         // silence the protection pinning asked for.
         let containsPinned = plan.workspaces.contains(where: \.isPinned)
-        let windowDockNeedsConfirmation = plan.willCloseWindow
-            && AppDelegate.shared?.existingWindowDock(for: self)?.needsConfirmClose() == true
+        let windowDockNeedsConfirmation = false
         let hasActiveProcess = plan.workspaces.contains(where: workspaceNeedsConfirmClose)
             || windowDockNeedsConfirmation
         let showsBatchConfirmation: Bool
@@ -3098,7 +2698,7 @@ class TabManager: ObservableObject {
 #if DEBUG
         debugPrimeWorkspaceSwitchTrigger("select", to: workspace.id)
 #endif
-        selectWorkspaceId(workspace.id, notificationDismissalContext: .explicitWorkspaceResume)
+        selectWorkspaceId(workspace.id)
     }
 
     // Keep selectTab as convenience alias
@@ -3156,13 +2756,6 @@ class TabManager: ObservableObject {
             cancelButton.keyEquivalent = "\u{1b}"
         }
 
-        #if DEBUG
-        UITestRecorder.record([
-            "closeConfirmationTitle": title,
-            "closeConfirmationMessage": message,
-        ])
-        #endif
-
         CloseDontAskAgainCheckbox.add(to: alert, offering: dontAskAgain)
         let accepted = runCloseConfirmationAlert(alert, content: content) == .alertFirstButtonReturn
         CloseDontAskAgainCheckbox.apply(from: alert, offering: dontAskAgain, defaults: closeTabWarningDefaults)
@@ -3173,34 +2766,10 @@ class TabManager: ObservableObject {
         _ alert: NSAlert,
         content: CmdrAlertContent? = nil
     ) -> NSApplication.ModalResponse {
-        // Presentation (activate + sheet-on-main-window, else app-modal) is
-        // shared with every other cmdr dialog via `NSAlert.runCmdrModal`. This
-        // wrapper only adds the close-confirmation-specific UITest telemetry,
-        // recorded from the presenter's actual path so the label can never
-        // disagree with how the alert was really shown.
-        return alert.runCmdrModal(
+        alert.runCmdrModal(
             presentingWindow: closeConfirmationPresentingWindow(),
             content: content
-        ) { presentation in
-            #if DEBUG
-            switch presentation {
-            case .sheet(let hostWindow):
-                // The sheet attaches after this hook returns, so read the
-                // attachment on the next runloop turn (during the modal loop).
-                DispatchQueue.main.async {
-                    UITestRecorder.record([
-                        "closeConfirmationPresentation": "sheet",
-                        "closeConfirmationAttachedSheet": hostWindow.attachedSheet == nil ? "0" : "1",
-                    ])
-                }
-            case .appModal(let hostWindowHadAttachedSheet):
-                UITestRecorder.record([
-                    "closeConfirmationPresentation": "appModal",
-                    "closeConfirmationAttachedSheet": hostWindowHadAttachedSheet ? "1" : "0",
-                ])
-            }
-            #endif
-        }
+        )
     }
 
     private func closeConfirmationPresentingWindow() -> NSWindow? {
@@ -3325,8 +2894,7 @@ class TabManager: ObservableObject {
         // `willCloseWindow` only gates the window-Dock process check now: the
         // last workspace no longer closes the window (Issue #2).
         let willCloseWindow = tabs.count <= 1
-        let windowDockNeedsConfirmation = willCloseWindow
-            && AppDelegate.shared?.existingWindowDock(for: self)?.needsConfirmClose() == true
+        let windowDockNeedsConfirmation = false
         let needsCloseConfirmation = workspaceNeedsConfirmClose(workspace)
             || windowDockNeedsConfirmation
         let showsCloseConfirmation = requiresConfirmation
@@ -3466,8 +3034,7 @@ class TabManager: ObservableObject {
         let agentNames = workspace.panels.keys.compactMap {
             workspace.activeAgentCloseWarningInfo(panelId: $0)
         }
-        let windowDockNeedsConfirmation =
-            AppDelegate.shared?.existingWindowDock(for: self)?.needsConfirmClose() == true
+        let windowDockNeedsConfirmation = false
         let requiresConfirmation = workspace.needsConfirmClose()
             || !agentNames.isEmpty
             || windowDockNeedsConfirmation
@@ -3530,7 +3097,6 @@ class TabManager: ObservableObject {
         let panelKind: String = {
             guard let panel = tab.panels[panelId] else { return "missing" }
             if panel is TerminalPanel { return "terminal" }
-            if panel is BrowserPanel { return "browser" }
             return String(describing: type(of: panel))
         }()
         let closesWorkspaceOnLastSurfaceShortcut = shouldCloseWorkspaceOnLastSurfaceShortcut(tab, panelId: panelId)
@@ -3590,11 +3156,6 @@ class TabManager: ObservableObject {
     func closeRuntimeSurfaceWithConfirmation(tabId: UUID, surfaceId: UUID) {
         guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
         if tab.panels[surfaceId] == nil {
-            tab.closeDockPanelAndClearNotifications(
-                surfaceId,
-                force: false,
-                recordsHistory: false
-            )
             return
         }
 
@@ -3620,7 +3181,6 @@ class TabManager: ObservableObject {
         }
 
         _ = tab.closePanel(surfaceId, force: true)
-        AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: tab.id, surfaceId: surfaceId)
     }
 
     /// Runtime close requests from Ghostty without confirmation (e.g. child-exit).
@@ -3628,11 +3188,6 @@ class TabManager: ObservableObject {
     func closeRuntimeSurface(tabId: UUID, surfaceId: UUID) {
         guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
         if tab.panels[surfaceId] == nil {
-            tab.closeDockPanelAndClearNotifications(
-                surfaceId,
-                force: true,
-                recordsHistory: false
-            )
             return
         }
 
@@ -3654,7 +3209,6 @@ class TabManager: ObservableObject {
             "surface=\(surfaceId.uuidString.prefix(5)) closed=\(closed ? 1 : 0) panelsAfter=\(tab.panels.count)"
         )
 #endif
-        AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: tab.id, surfaceId: surfaceId)
     }
 
     /// Handles Ghostty's `SHOW_CHILD_EXITED` action without prompting because the
@@ -3666,66 +3220,13 @@ class TabManager: ObservableObject {
         keepSurfaceVisible: Bool = false
     ) {
         guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
-        if tab.panels[surfaceId] == nil {
-            tab.closeDockPanelAndClearNotifications(
-                surfaceId,
-                force: true,
-                recordsHistory: false
-            )
-            return
-        }
+        if tab.panels[surfaceId] == nil { return }
         if let runtimeSurface, tab.terminalPanel(for: surfaceId)?.surface !== runtimeSurface { return }
-        let ownsRemoteChildExit = tab.isRemoteTerminalSurface(surfaceId) ||
-            tab.pendingRemoteTerminalChildExitSurfaceIds.contains(surfaceId) || tab.remoteDisconnectPlaceholderPanelIds.contains(surfaceId)
-        let keepsPersistentRemoteSurfaceOpen =
-            tab.shouldKeepPersistentRemoteSurfaceOpenAfterChildExit(surfaceId)
-        if !keepsPersistentRemoteSurfaceOpen,
-           tab.shouldDemoteWorkspaceAfterChildExit(surfaceId: surfaceId) {
-            let relayPort: Int? = tab.remoteConfiguration?.transport == .ssh
-                ? tab.remoteConfiguration?.relayPort
-                : nil
-            tab.markRemoteTerminalSessionEnded(
-                surfaceId: surfaceId,
-                relayPort: relayPort,
-                allowUntracked: ownsRemoteChildExit
-            )
-        }
-        let handlesRemoteExitThroughWorkspace =
-            ownsRemoteChildExit && tab.pendingRemoteTerminalChildExitSurfaceIds.contains(surfaceId)
-
-#if DEBUG
-        cmdrDebugLog(
-            "surface.close.childExited tab=\(tabId.uuidString.prefix(5)) " +
-            "surface=\(surfaceId.uuidString.prefix(5)) panels=\(tab.panels.count) workspaces=\(tabs.count) " +
-            "remoteWorkspace=\(tab.isRemoteWorkspace ? 1 : 0) keepRemote=\(handlesRemoteExitThroughWorkspace ? 1 : 0) " +
-            "keepPersistentRemote=\(keepsPersistentRemoteSurfaceOpen ? 1 : 0)"
-        )
-#endif
-
-        // A persistent SSH workspace must keep the exited surface visible so the user can
-        // inspect the failure and retry instead of silently falling back to a local shell.
-        if keepsPersistentRemoteSurfaceOpen {
-            tab.markPersistentRemotePTYAttachFailed(surfaceId: surfaceId)
-            return
-        }
-
         if keepSurfaceVisible { return }
-
-        // Workspace owns remote active -> disconnected transitions and preserves pane history.
-        if handlesRemoteExitThroughWorkspace {
-            guard !tab.transitionRemoteTerminalToDisconnectedPlaceholder(surfaceId: surfaceId) else { return }
-            closeRuntimeSurface(tabId: tabId, surfaceId: surfaceId)
-            return
-        }
-
-        // Child-exit on the last panel collapses the workspace, matching explicit close
-        // semantics. Closing the last workspace keeps the window open in an empty
-        // state (Issue #2) instead of closing the window and quitting.
         if tab.panels.count <= 1 {
             closeWorkspace(tab, recordHistory: false)
             return
         }
-
         closeRuntimeSurface(tabId: tabId, surfaceId: surfaceId)
     }
 
@@ -3786,16 +3287,7 @@ class TabManager: ObservableObject {
         tabs.first(where: { $0.id == tabId })?.focusedPanelId
     }
 
-    @discardableResult
-    func performFocusedBrowserZoom(_ action: (BrowserPanel) -> Bool) -> Bool? {
-        guard let panel = focusedBrowserPanel else { return nil }
-        return action(panel)
-    }
 
-    func performFocusedTextFilePreviewZoom(_ action: (FilePreviewPanel) -> Bool) -> Bool? {
-        guard let panel = focusedTextFilePreviewPanel else { return nil }
-        return action(panel)
-    }
 
     /// Runs a Ghostty font-size binding on the focused terminal, or returns nil
     /// when no terminal is focused.
@@ -3804,73 +3296,18 @@ class TabManager: ObservableObject {
         return panel.performBindingAction(action)
     }
 
-    func zoomInFocusedBrowser() -> Bool {
-        performFocusedBrowserZoom { $0.zoomIn() } ?? false
-    }
 
-    @discardableResult
-    func zoomOutFocusedBrowser() -> Bool {
-        performFocusedBrowserZoom { $0.zoomOut() } ?? false
-    }
 
-    @discardableResult
-    func resetZoomFocusedBrowser() -> Bool {
-        performFocusedBrowserZoom { $0.resetZoom() } ?? false
-    }
 
-    var canToggleBrowserFocusModeForFocusedBrowser: Bool {
-        focusedBrowserPanel?.canToggleBrowserFocusMode == true
-    }
 
-    @discardableResult
-    func toggleBrowserFocusModeForFocusedBrowser(reason: String) -> Bool {
-        guard let browserPanel = focusedBrowserPanel else { return false }
-        return browserPanel.toggleBrowserFocusMode(reason: reason, focusWebView: true)
-    }
 
-    @discardableResult
-    func setFocusedBrowserFocusModeActive(_ active: Bool, reason: String) -> Bool {
-        guard let browserPanel = focusedBrowserPanel else { return false }
-        return browserPanel.setBrowserFocusModeActive(active, reason: reason, focusWebView: active)
-    }
 
-    @discardableResult
-    func zoomInFocusedMarkdown() -> Bool {
-        focusedMarkdownPanel?.zoomIn() ?? false
-    }
 
-    @discardableResult
-    func zoomOutFocusedMarkdown() -> Bool {
-        focusedMarkdownPanel?.zoomOut() ?? false
-    }
 
-    @discardableResult
-    func resetZoomFocusedMarkdown() -> Bool {
-        focusedMarkdownPanel?.resetZoom() ?? false
-    }
 
-    @discardableResult
-    func toggleDeveloperToolsFocusedBrowser() -> Bool {
-        focusedBrowserPanel?.toggleDeveloperTools() ?? false
-    }
 
-    @discardableResult
-    func showJavaScriptConsoleFocusedBrowser() -> Bool {
-        focusedBrowserPanel?.showDeveloperToolsConsole() ?? false
-    }
 
-    @discardableResult
-    func toggleOmnibarFocusedBrowser() -> Bool {
-        guard let panel = focusedBrowserPanel else { return false }
-        panel.toggleOmnibarVisibility()
-        return true
-    }
 
-    @discardableResult
-    func toggleReactGrabFromCurrentFocus() -> Bool {
-        guard let workspace = selectedWorkspace else { return false }
-        return toggleReactGrab(in: workspace, browserSurfaceId: nil, returnTerminalSurfaceId: nil) != nil
-    }
 
     /// Toggles React Grab for a specific workspace. When `browserSurfaceId`/`returnTerminalSurfaceId`
     /// are nil this mirrors the keyboard shortcut: it resolves the browser + return terminal from the
@@ -3879,104 +3316,14 @@ class TabManager: ObservableObject {
     /// `cmdr browser react-grab toggle` CLI command so both share one action path.
     /// Returns the resolved browser surface id it acted on, or nil if it could not resolve/act
     /// (so callers can report the actual browser surface rather than the focused panel).
-    @discardableResult
-    func toggleReactGrab(
-        in workspace: Workspace,
-        browserSurfaceId: UUID?,
-        returnTerminalSurfaceId: UUID?
-    ) -> UUID? {
-        let snapshots = workspace.panels.values.map { panel in
-            ReactGrabShortcutPanelSnapshot(
-                id: panel.id,
-                panelType: panel.panelType,
-                isFocused: panel.id == workspace.focusedPanelId
-            )
-        }
-        let route = resolveReactGrabShortcutRoute(panels: snapshots)
 
-        // Browser target: an explicit surface is authoritative (it must be a browser, no
-        // fallback to a different browser); otherwise resolve the route's browser from focus.
-        let browserPanelId: UUID?
-        if let explicit = browserSurfaceId {
-            guard workspace.browserPanel(for: explicit) != nil else { return nil }
-            browserPanelId = explicit
-        } else {
-            browserPanelId = route?.browserPanelId
-        }
-        guard let browserPanelId else { return nil }
-
-        // Return terminal: an explicit return surface is authoritative (must be a terminal in
-        // this workspace, no fallback) so pasteback never silently goes to the wrong terminal.
-        // With no explicit return, adopt the route's terminal only when the browser also came
-        // from the route (matching shortcut semantics).
-        let returnTerminalPanelId: UUID?
-        if let explicit = returnTerminalSurfaceId {
-            guard workspace.panels[explicit]?.panelType == .terminal else { return nil }
-            returnTerminalPanelId = explicit
-        } else if browserSurfaceId == nil {
-            returnTerminalPanelId = route?.returnTerminalPanelId
-        } else {
-            returnTerminalPanelId = nil
-        }
-
-        let didToggle = performReactGrabToggle(
-            in: workspace,
-            browserPanelId: browserPanelId,
-            returnTerminalPanelId: returnTerminalPanelId
-        )
-        return didToggle ? browserPanelId : nil
-    }
-
-    @discardableResult
-    private func performReactGrabToggle(
-        in workspace: Workspace,
-        browserPanelId: UUID,
-        returnTerminalPanelId: UUID?
-    ) -> Bool {
-        guard let browserPanel = workspace.browserPanel(for: browserPanelId) else { return false }
-
-        if let returnTerminalPanelId {
-            browserPanel.armReactGrabRoundTrip(returnTo: returnTerminalPanelId)
-        } else {
-            browserPanel.clearReactGrabRoundTrip(reason: "shortcut.noReturnTarget")
-        }
-
-        if workspace.focusedPanelId != browserPanel.id {
-            workspace.clearSplitZoom()
-            workspace.focusPanel(browserPanel.id)
-        }
-
-        let didRequestExplicitWebViewFocus = browserPanel.requestExplicitWebViewFocus()
-#if DEBUG
-        cmdrDebugLog(
-            "reactGrab.pasteback h1.focusRequestResult " +
-            "workspace=\(workspace.id.uuidString.prefix(5)) " +
-            "browser=\(browserPanel.id.uuidString.prefix(5)) " +
-            "return=\(returnTerminalPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil") " +
-            "success=\(didRequestExplicitWebViewFocus ? 1 : 0)"
-        )
-#endif
-
-        Task { @MainActor [weak browserPanel] in
-            guard let browserPanel else { return }
-            if returnTerminalPanelId != nil {
-                await browserPanel.ensureReactGrabActive()
-            } else {
-                await browserPanel.toggleOrInjectReactGrab()
-            }
-            if !didRequestExplicitWebViewFocus {
-                _ = browserPanel.requestExplicitWebViewFocus()
-            }
-        }
-        return true
-    }
 
     /// Returns the exact focused surface, projecting a remote-tmux container
     /// through its authoritative active pane.
     func focusedSurfaceId(for tabId: UUID) -> UUID? {
         guard let workspace = workspacesById[tabId],
               let focusedPanelID = workspace.focusedPanelId else { return nil }
-        return workspace.surfaceOwnershipTarget(for: focusedPanelID)?.surfaceID
+        return focusedPanelID
     }
 
     func rememberFocusedSurface(tabId: UUID, surfaceId: UUID) {
@@ -3986,7 +3333,7 @@ class TabManager: ObservableObject {
     func applyWindowBackgroundForSelectedTab() {
         guard let selectedTabId,
               let tab = tabs.first(where: { $0.id == selectedTabId }),
-              let terminalPanel = tab.focusedTerminalInputTarget()?.panel else { return }
+              let terminalPanel = tab.focusedTerminalPanel else { return }
         terminalPanel.applyWindowBackgroundIfActive()
     }
 
@@ -4164,66 +3511,27 @@ class TabManager: ObservableObject {
         selectedTabId != pendingTabId
     }
 
-    // MARK: Notification dismissal (CmdrNotifications)
-    //
-    // The dismissal decision flow lives in NotificationDismissalModel;
-    // TabManager hosts its seam (TabManager+NotificationDismissalHosting)
-    // and forwards the legacy entry points below.
-
-    private func selectWorkspaceId(
-        _ tabId: UUID,
-        notificationDismissalContext: NotificationDismissalContext?
-    ) {
-        guard selectedTabId != tabId else {
-            notificationDismissal.setPendingSelectionContext(nil)
-            if let notificationDismissalContext {
-                notificationDismissal.dismissFocusedPanelNotificationIfActive(
-                    workspaceId: tabId,
-                    context: notificationDismissalContext
-                )
-            }
-            return
-        }
-
-        notificationDismissal.setPendingSelectionContext(notificationDismissalContext)
+    private func selectWorkspaceId(_ tabId: UUID) {
+        guard selectedTabId != tabId else { return }
         selectedTabId = tabId
-    }
-
-    private func dismissFocusedPanelNotificationIfActive(
-        tabId: UUID,
-        context: NotificationDismissalContext = .activeFocus
-    ) {
-        notificationDismissal.dismissFocusedPanelNotificationIfActive(workspaceId: tabId, context: context)
-    }
-
-    private func dismissPanelNotificationOnFocus(tabId: UUID, panelId: UUID, explicitFocusIntent: Bool) {
-        notificationDismissal.dismissPanelNotificationOnFocus(
-            workspaceId: tabId,
-            panelId: panelId,
-            explicitFocusIntent: explicitFocusIntent
-        )
     }
 
     @discardableResult
     func dismissNotificationOnDirectInteraction(tabId: UUID, surfaceId: UUID?) -> Bool {
-        notificationDismissal.dismissNotificationOnDirectInteraction(workspaceId: tabId, surfaceId: surfaceId)
+        _ = tabId; _ = surfaceId
+        return false
     }
 
-    /// A rendered pane is a visible read, even when it is a non-focused split
-    /// surface. Keep the selection guard and active-app policy in the shared
-    /// dismissal model while targeting that concrete panel.
     func dismissNotificationOnVisiblePanel(tabId: UUID, panelId: UUID) {
-        notificationDismissal.dismissPanelNotificationOnFocus(
-            workspaceId: tabId,
-            panelId: panelId,
-            explicitFocusIntent: false
-        )
+        _ = tabId; _ = panelId
     }
 
     @discardableResult
     func dismissNotificationOnTerminalInteraction(tabId: UUID, surfaceId: UUID?) -> Bool {
-        notificationDismissal.dismissNotificationOnTerminalInteraction(workspaceId: tabId, surfaceId: surfaceId)
+        _ = tabId; _ = surfaceId
+        return false
     }
+
     private func enqueuePanelTitleUpdate(_ change: GhosttyTitleChange, sourceSurface: TerminalSurface) {
         let trimmed = AutomaticTerminalTitle(change.title)?.value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let trimmed, !trimmed.isEmpty else { return }
@@ -4244,11 +3552,7 @@ class TabManager: ObservableObject {
             sourceSurface: sourceSurface,
             sourceTerminalLifecycleId: sourceSurface.terminalLifecycleId
         )
-        panelTitleUpdateCoalescer.signal(
-            delay: PanelTitleUpdateCoalescingSettings.delay(settings: settings)
-        ) { [weak self] in
-            self?.flushPendingPanelTitleUpdates()
-        }
+        flushPendingPanelTitleUpdates()
     }
     private func flushPendingPanelTitleUpdates() {
         guard !pendingPanelTitleUpdates.isEmpty else { return }
@@ -4274,7 +3578,7 @@ class TabManager: ObservableObject {
         }
     }
     func flushPendingPanelTitleUpdatesForWorkspaceSnapshot() {
-        panelTitleUpdateCoalescer.flushNow()
+        flushPendingPanelTitleUpdates()
     }
     @discardableResult
     func updatePanelTitle(tabId: UUID, panelId: UUID, title: String) -> Bool {
@@ -4352,18 +3656,12 @@ class TabManager: ObservableObject {
             // Keep selected-surface intent stable across selectedTabId didSet async restore.
             lastFocusedPanelByTab[tabId] = targetPanelId
         }
-        let shouldDismissRestoredUnread = dismissRestoredUnreadOnResume ?? !suppressFlash
-        let dismissalContext: NotificationDismissalContext? = shouldDismissRestoredUnread ? .explicitWorkspaceResume : nil
-        let shouldDeferSelectedWorkspaceDismissal =
-            selectedTabId == tabId &&
-            targetPanelId.map { $0 != focusedPanelId(for: tabId) } == true
+        _ = suppressFlash
+        _ = dismissRestoredUnreadOnResume
 #if DEBUG
         debugPrimeWorkspaceSwitchTrigger("focus", to: tabId)
 #endif
-        selectWorkspaceId(
-            tabId,
-            notificationDismissalContext: shouldDeferSelectedWorkspaceDismissal ? nil : dismissalContext
-        )
+        selectWorkspaceId(tabId)
         NotificationCenter.default.post(
             name: .ghosttyDidFocusTab,
             object: nil,
@@ -4372,21 +3670,9 @@ class TabManager: ObservableObject {
 
         if let surfaceId {
             let focusPanelId = focusPanelIdOverride
-                ?? tab.surfaceOwnershipTarget(for: surfaceId)?.surfaceID
                 ?? targetPanelId
                 ?? surfaceId
-            if !suppressFlash {
-                focusSurface(tabId: tabId, surfaceId: focusPanelId, focusTransactionId: focusTransactionId)
-            } else {
-                tab.focusPanel(focusPanelId, focusIntent: focusIntent, focusTransactionId: focusTransactionId)
-            }
-            if let dismissalContext {
-                _ = notificationDismissal.dismissNotification(
-                    workspaceId: tabId,
-                    surfaceId: surfaceId,
-                    context: dismissalContext
-                )
-            }
+            tab.focusPanel(focusPanelId, focusIntent: focusIntent, focusTransactionId: focusTransactionId)
         }
     }
 
@@ -4403,102 +3689,30 @@ class TabManager: ObservableObject {
             return false
         }
         guard let tab = tabs.first(where: { $0.id == tabId }) else {
-#if DEBUG
-            cmdrDebugLog("notification.focus.fail tab=\(tabId.uuidString.prefix(5)) reason=missingTab")
-#endif
             completion?(false)
             return false
         }
         let requestedPanelId = surfaceId.flatMap { panelId(forSurfaceOrPanelId: $0, in: tab) }
         if let surfaceId, requestedPanelId == nil {
-#if DEBUG
-            cmdrDebugLog("notification.focus.fail tab=\(tabId.uuidString.prefix(5)) panel=\(surfaceId.uuidString.prefix(5)) reason=missingPanel")
-#endif
             completion?(false)
             return false
         }
         let desiredPanelId = requestedPanelId ?? tab.focusedPanelId
-#if DEBUG
-        if let desiredPanelId {
-            AppDelegate.shared?.armJumpUnreadFocusRecord(tabId: tabId, surfaceId: desiredPanelId)
-        }
-#endif
-        if let surfaceId,
-           let location = tab.remoteTmuxControlPane(surfaceID: surfaceId),
-           location.containerPanelID != surfaceId {
-            let requestID = UUID()
-            pendingProjectedNotificationFocusRequestID = requestID
-            let accepted = location.controlFocus { [weak self] confirmed in
-                guard let self else { return }
-                guard self.pendingProjectedNotificationFocusRequestID == requestID else { return }
-                guard effectIsCurrent() else {
-                    self.pendingProjectedNotificationFocusRequestID = nil
-                    completion?(false)
-                    return
-                }
-                self.pendingProjectedNotificationFocusRequestID = nil
-                guard confirmed else {
-                    completion?(false)
-                    return
-                }
-
-                // Present and dismiss only after tmux publishes the requested
-                // pane as authoritative. Until then, the mirror's optimistic
-                // projection routes input without focusing a stale pane.
-                tab.clearSplitZoom()
-                self.notificationDismissal.setSuppressesFocusFlash(true)
-                self.focusTab(
-                    tabId,
-                    surfaceId: surfaceId,
-                    suppressFlash: true,
-                    focusPanelIdOverride: location.containerPanelID
-                )
-                self.notificationDismissal.setSuppressesFocusFlash(false)
-                _ = self.dismissNotificationOnDirectInteraction(
-                    tabId: tabId,
-                    surfaceId: surfaceId
-                )
-                completion?(true)
-            }
-            if !accepted {
-                if pendingProjectedNotificationFocusRequestID == requestID {
-                    pendingProjectedNotificationFocusRequestID = nil
-                }
-                return false
-            }
-            return true
-        }
-        // Jump-to-unread should reveal the destination pane instead of keeping an old split-zoom
-        // state active around it.
-        guard effectIsCurrent() else {
-            completion?(false)
-            return false
-        }
         tab.clearSplitZoom()
-        notificationDismissal.setSuppressesFocusFlash(true)
         focusTab(tabId, surfaceId: surfaceId ?? desiredPanelId, suppressFlash: true)
-        notificationDismissal.setSuppressesFocusFlash(false)
-
-        if let dismissalSurfaceID = surfaceId ?? desiredPanelId ?? tab.focusedPanelId {
-            _ = dismissNotificationOnDirectInteraction(
-                tabId: tabId,
-                surfaceId: dismissalSurfaceID
-            )
-        }
         completion?(true)
         return true
     }
 
+
     func focusSurface(tabId: UUID, surfaceId: UUID, focusTransactionId: UUID? = nil) {
         guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
-        tab.focusPanel(
-            tab.surfaceOwnershipTarget(for: surfaceId)?.surfaceID ?? surfaceId,
-            focusTransactionId: focusTransactionId
-        )
+        tab.focusPanel(surfaceId, focusTransactionId: focusTransactionId)
     }
 
     func panelId(forSurfaceOrPanelId surfaceOrPanelId: UUID, in workspace: Workspace) -> UUID? {
-        workspace.surfaceOwnershipTarget(for: surfaceOrPanelId)?.containerPanelID
+        if workspace.panels[surfaceOrPanelId] != nil { return surfaceOrPanelId }
+        return workspace.panelIdFromSurfaceId(TabID(uuid: surfaceOrPanelId))
     }
 
     func selectNextTab(scope: WorkspaceCycleScope = .window) {
@@ -4618,12 +3832,12 @@ class TabManager: ObservableObject {
 #if DEBUG
         debugPrimeWorkspaceSwitchTrigger("select_index", to: tabs[index].id)
 #endif
-        selectWorkspaceId(tabs[index].id, notificationDismissalContext: .explicitWorkspaceResume)
+        selectWorkspaceId(tabs[index].id)
     }
 
     func selectLastTab() {
         guard let lastTab = tabs.last else { return }
-        selectWorkspaceId(lastTab.id, notificationDismissalContext: .explicitWorkspaceResume)
+        selectWorkspaceId(lastTab.id)
     }
 
     // MARK: - Surface Navigation
@@ -4920,473 +4134,12 @@ class TabManager: ObservableObject {
         guard tab.panels[surfaceId] != nil,
               tab.surfaceIdFromPanelId(surfaceId) != nil else { return false }
         tab.closePanel(surfaceId)
-        AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: tabId, surfaceId: surfaceId)
         return true
-    }
-
-    /// Create a new browser panel in a split
-    func newBrowserSplit(
-        tabId: UUID,
-        fromPanelId: UUID,
-        orientation: SplitOrientation,
-        insertFirst: Bool = false,
-        url: URL? = nil,
-        preferredProfileID: UUID? = nil,
-        focus: Bool = true,
-        initialDividerPosition: CGFloat? = nil
-    ) -> UUID? {
-        guard BrowserAvailabilitySettings.isEnabled() else { return nil }
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return nil }
-        guard let panel = tab.newBrowserSplit(
-            from: fromPanelId,
-            orientation: orientation,
-            insertFirst: insertFirst,
-            url: url,
-            preferredProfileID: preferredProfileID,
-            focus: focus,
-            initialDividerPosition: initialDividerPosition
-        ) else { return nil }
-        // An explicit divider position wins over equalize-on-create.
-        if initialDividerPosition == nil {
-            tab.equalizeSplitsAfterCreatingSplitIfEnabled(newPanelId: panel.id)
-        }
-        return panel.id
-    }
-
-    /// Create a new browser surface in a pane
-    func newBrowserSurface(
-        tabId: UUID,
-        inPane paneId: PaneID,
-        url: URL? = nil,
-        preferredProfileID: UUID? = nil
-    ) -> UUID? {
-        guard BrowserAvailabilitySettings.isEnabled() else { return nil }
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return nil }
-        return tab.newBrowserSurface(
-            inPane: paneId,
-            url: url,
-            preferredProfileID: preferredProfileID
-        )?.id
-    }
-
-    /// Get a browser panel by ID
-    func browserPanel(tabId: UUID, panelId: UUID) -> BrowserPanel? {
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return nil }
-        return tab.browserPanel(for: panelId)
-    }
-
-    /// Open a browser in a specific workspace, optionally preferring a split-right layout.
-    @discardableResult
-    func openBrowser(
-        inWorkspace tabId: UUID,
-        url: URL? = nil,
-        preferSplitRight: Bool = false,
-        preferredProfileID: UUID? = nil,
-        insertAtEnd: Bool = false
-    ) -> UUID? {
-        guard BrowserAvailabilitySettings.isEnabled() else { return nil }
-        guard let workspace = tabs.first(where: { $0.id == tabId }) else { return nil }
-        if selectedTabId != tabId {
-            selectWorkspaceId(tabId, notificationDismissalContext: .explicitWorkspaceResume)
-        }
-
-        if preferSplitRight {
-            if let targetPaneId = workspace.topRightBrowserReusePane(),
-               let browserPanel = workspace.newBrowserSurface(
-                   inPane: targetPaneId,
-                   url: url,
-                   focus: true,
-                   insertAtEnd: insertAtEnd,
-                   preferredProfileID: preferredProfileID
-               ) {
-                rememberFocusedSurface(tabId: tabId, surfaceId: browserPanel.id)
-                return browserPanel.id
-            }
-
-            let splitSourcePanelId: UUID? = {
-                if let focusedPanelId = workspace.focusedPanelId,
-                   workspace.panels[focusedPanelId] != nil {
-                    return focusedPanelId
-                }
-                if let rememberedPanelId = lastFocusedPanelByTab[tabId],
-                   workspace.panels[rememberedPanelId] != nil {
-                    return rememberedPanelId
-                }
-                if let orderedPanelId = workspace.sidebarOrderedPanelIds().first(where: { workspace.panels[$0] != nil }) {
-                    return orderedPanelId
-                }
-                return workspace.panels.keys.sorted { $0.uuidString < $1.uuidString }.first
-            }()
-
-            if let splitSourcePanelId,
-               let browserPanel = workspace.newBrowserSplit(
-                   from: splitSourcePanelId,
-                   orientation: .horizontal,
-                   url: url,
-                   preferredProfileID: preferredProfileID,
-                   focus: true
-               ) {
-                rememberFocusedSurface(tabId: tabId, surfaceId: browserPanel.id)
-                return browserPanel.id
-            }
-        }
-
-        guard let paneId = workspace.bonsplitController.focusedPaneId ?? workspace.bonsplitController.allPaneIds.first,
-              let browserPanel = workspace.newBrowserSurface(
-                  inPane: paneId,
-                  url: url,
-                  focus: true,
-                  insertAtEnd: insertAtEnd,
-                  preferredProfileID: preferredProfileID
-              ) else {
-            return nil
-        }
-        rememberFocusedSurface(tabId: tabId, surfaceId: browserPanel.id)
-        return browserPanel.id
-    }
-
-    /// Open a browser in the currently focused pane (as a new surface)
-    @discardableResult
-    func openBrowser(
-        url: URL? = nil,
-        preferredProfileID: UUID? = nil,
-        insertAtEnd: Bool = false
-    ) -> UUID? {
-        guard let tabId = selectedTabId else { return nil }
-        return openBrowser(
-            inWorkspace: tabId,
-            url: url,
-            preferSplitRight: false,
-            preferredProfileID: preferredProfileID,
-            insertAtEnd: insertAtEnd
-        )
-    }
-
-    /// Reopen the most recently closed item, retaining the legacy API name.
-    /// Falls back to the pre-unified browser-panel history when needed.
-    @discardableResult
-    func reopenMostRecentlyClosedBrowserPanel() -> Bool {
-        if reopenMostRecentlyClosedItem() {
-            return true
-        }
-
-        return reopenMostRecentlyClosedBrowserPanelFromLegacyStack()
-    }
-
-    @discardableResult
-    func reopenMostRecentlyClosedBrowserPanelFromLegacyStack() -> Bool {
-        guard BrowserAvailabilitySettings.isEnabled() else { return false }
-
-        while let snapshot = browserModel.popMostRecentlyClosedBrowserPanel() {
-            // The legacy stack must restore into the workspace that originally owned the
-            // browser. If that workspace is gone, the snapshot is stale and we drop it
-            // instead of barging into whatever workspace happens to be selected now
-            // (which surfaced yesterday's browser inside today's unrelated workspaces).
-            guard let targetWorkspace = tabs.first(where: { $0.id == snapshot.workspaceId }) else {
-                continue
-            }
-            let preReopenFocusedPanelId = focusedPanelId(for: targetWorkspace.id)
-
-            if selectedTabId != targetWorkspace.id {
-                selectWorkspaceId(
-                    targetWorkspace.id,
-                    notificationDismissalContext: .explicitWorkspaceResume
-                )
-            }
-
-            if let reopenedPanelId = reopenClosedBrowserPanel(snapshot, in: targetWorkspace) {
-                enforceReopenedBrowserFocus(
-                    tabId: targetWorkspace.id,
-                    reopenedPanelId: reopenedPanelId,
-                    preReopenFocusedPanelId: preReopenFocusedPanelId
-                )
-                return true
-            }
-        }
-
-        return false
-    }
-
-    func clearRecentlyClosedBrowserPanelHistory() {
-        browserModel.clearRecentlyClosedBrowserPanels()
-    }
-
-    func mostRecentLegacyClosedBrowserPanelClosedAt() -> Date? {
-        browserModel.mostRecentClosedBrowserPanelClosedAt
-    }
-
-    @discardableResult
-    func reopenMostRecentlyClosedItem() -> Bool {
-        if let appDelegate = AppDelegate.shared {
-            return appDelegate.reopenMostRecentlyClosedItem(preferredTabManager: self)
-        }
-
-        if ClosedItemHistoryStore.shared.restoreFirstRestorable(using: { entry in
-            switch entry {
-            case .panel(let panelEntry):
-                return restoreClosedPanel(panelEntry)
-            case .workspace(let workspaceEntry):
-                return restoreClosedWorkspace(workspaceEntry)
-            case .window:
-                return false
-            }
-        }) {
-            return true
-        }
-
-        return false
-    }
-
-    @discardableResult
-    func reopenClosedHistoryItem(id: UUID) -> Bool {
-        if let appDelegate = AppDelegate.shared {
-            return appDelegate.reopenClosedHistoryItem(id: id, preferredTabManager: self)
-        }
-
-        guard let removed = ClosedItemHistoryStore.shared.removeRecord(id: id) else {
-            return false
-        }
-
-        let didRestore: Bool
-        switch removed.record.entry {
-        case .panel(let panelEntry):
-            didRestore = restoreClosedPanel(panelEntry)
-        case .workspace(let workspaceEntry):
-            didRestore = restoreClosedWorkspace(workspaceEntry)
-        case .window:
-            didRestore = false
-        }
-
-        if !didRestore {
-            ClosedItemHistoryStore.shared.insert(removed.record, at: removed.index)
-        }
-        return didRestore
-    }
-
-    @discardableResult
-    func restoreClosedPanel(_ entry: ClosedPanelHistoryEntry) -> Bool {
-        let promptBatch = SurfaceResumeRunPromptBatch.shared
-        promptBatch.beginRestorePass()
-        defer { promptBatch.endRestorePass() }
-
-        guard let workspace = tabs.first(where: { $0.id == entry.workspaceId }) else {
-            return false
-        }
-
-        let preRestoreFocus = currentFocusHistoryEntry
-        let panelId = withFocusHistoryRecordingSuppressed {
-            workspace.restoreClosedPanel(entry, excludingStableIdentities: liveStableIdentitySet())
-        }
-
-        guard let panelId else { return false }
-        ClosedItemHistoryStore.shared.remapPanelAnchorIds(from: entry.snapshot.id, to: panelId)
-        withFocusHistoryRecordingSuppressed {
-            if selectedTabId != workspace.id {
-                selectedTabId = workspace.id
-            }
-        }
-        focusHistoryNavigation.recordFocusInHistory(preRestoreFocus, preservingForwardBranch: true)
-        rememberFocusedSurface(tabId: workspace.id, surfaceId: panelId)
-        focusHistoryNavigation.recordFocusInHistory(workspaceId: workspace.id, panelId: panelId, preservingForwardBranch: true)
-        return true
-    }
-
-    @discardableResult
-    func restoreClosedWorkspace(
-        _ entry: ClosedWorkspaceHistoryEntry,
-        excludingStableIdentities callerExcludedStableIdentities: Set<UUID> = [],
-        excludingWorkspaceIds callerExcludedWorkspaceIds: Set<UUID> = []
-    ) -> Bool {
-        guard !managedDevicePolicy.isEnforced(.disableCloud)
-                || !Self.isCloudVMWorkspaceSnapshotForManagedPolicy(entry.snapshot) else {
-            return false
-        }
-        let promptBatch = SurfaceResumeRunPromptBatch.shared
-        promptBatch.beginRestorePass()
-        defer { promptBatch.endRestorePass() }
-
-        let preRestoreFocus = currentFocusHistoryEntry
-        var reservedWorkspaceIds = callerExcludedWorkspaceIds
-        reservedWorkspaceIds.formUnion(liveWorkspaceIdSet())
-        let sourceWorkspaceIdIsAmbiguous = reservedWorkspaceIds.contains(entry.workspaceId)
-        var excludedStableIdentities = callerExcludedStableIdentities
-        excludedStableIdentities.formUnion(liveStableIdentitySet())
-        let identitySelector = WorkspaceSessionRestoreIdentity()
-        let restoredWorkspaceId = identitySelector.restoredWorkspaceId(
-            persistedWorkspaceId: entry.snapshot.workspaceId,
-            stableId: entry.snapshot.stableId,
-            reservedWorkspaceIds: &reservedWorkspaceIds,
-            excludingStableIdentities: excludedStableIdentities
-        )
-        guard let workspace = addWorkspaceIfActive(
-            id: restoredWorkspaceId,
-            title: entry.snapshot.customTitle ?? entry.snapshot.processTitle,
-            workingDirectory: entry.snapshot.currentDirectory,
-            select: false,
-            autoWelcomeIfNeeded: false,
-            applyCreationTitleAsCustomTitle: false
-        ) else { return false }
-        let restoredPanelIds = workspace.restoreSessionSnapshot(entry.snapshot, excludingStableIdentities: excludedStableIdentities)
-        guard !entry.snapshot.hasRestorablePanels || !restoredPanelIds.isEmpty else {
-            closeWorkspace(workspace, recordHistory: false)
-            return false
-        }
-        guard !workspace.panels.isEmpty else {
-            closeWorkspace(workspace, recordHistory: false)
-            return false
-        }
-        reconcileWorkspaceCustomization(afterRestoring: entry.snapshot, to: workspace)
-        // The snapshot may carry a groupId for a group that no longer exists
-        // in this TabManager (e.g. the group was dissolved between close and
-        // reopen). Drop those stale references so the restored workspace
-        // doesn't render as an orphaned indented row under no header.
-        if let groupId = workspace.groupId,
-           !workspaceGroups.contains(where: { $0.id == groupId }) {
-            workspace.groupId = nil
-        }
-        // When the group DOES still exist, the workspace is about to be
-        // reinserted at its old absolute index, which may now sit inside a
-        // different group section after intervening reorders. Renormalize
-        // so the restored member lands beside its group.
-        let needsNormalize = workspace.groupId != nil && !workspaceGroups.isEmpty
-        if !sourceWorkspaceIdIsAmbiguous {
-            ClosedItemHistoryStore.shared.remapPanelWorkspaceIds(
-                from: entry.workspaceId,
-                to: workspace.id,
-                panelIdMap: restoredPanelIds
-            )
-        }
-
-        if let currentIndex = tabs.firstIndex(where: { $0.id == workspace.id }) {
-            let removed = tabs.remove(at: currentIndex)
-            let insertIndex = min(max(entry.workspaceIndex, 0), tabs.count)
-            tabs.insert(removed, at: insertIndex)
-        }
-        if needsNormalize {
-            workspaces.normalizeWorkspaceGroupContiguity()
-        }
-
-        withFocusHistoryRecordingSuppressed {
-            selectedTabId = workspace.id
-        }
-        focusHistoryNavigation.recordFocusInHistory(preRestoreFocus, preservingForwardBranch: true)
-        if let focusedPanelId = workspace.focusedPanelId {
-            rememberFocusedSurface(tabId: workspace.id, surfaceId: focusedPanelId)
-            workspace.triggerFocusFlash(panelId: focusedPanelId)
-            focusHistoryNavigation.recordFocusInHistory(workspaceId: workspace.id, panelId: focusedPanelId, preservingForwardBranch: true)
-        } else {
-            focusHistoryNavigation.recordFocusInHistory(workspaceId: workspace.id, panelId: nil, preservingForwardBranch: true)
-        }
-        return true
-    }
-
-    private func enforceReopenedBrowserFocus(
-        tabId: UUID,
-        reopenedPanelId: UUID,
-        preReopenFocusedPanelId: UUID?
-    ) {
-        // Keep workspace-switch restoration pinned to the reopened browser panel.
-        rememberFocusedSurface(tabId: tabId, surfaceId: reopenedPanelId)
-        enforceReopenedBrowserFocusIfNeeded(
-            tabId: tabId,
-            reopenedPanelId: reopenedPanelId,
-            preReopenFocusedPanelId: preReopenFocusedPanelId
-        )
-
-        // Some stale focus callbacks can land one runloop turn later. Re-assert focus in two
-        // consecutive turns, but only when focus drifted back to the pre-reopen panel.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.enforceReopenedBrowserFocusIfNeeded(
-                tabId: tabId,
-                reopenedPanelId: reopenedPanelId,
-                preReopenFocusedPanelId: preReopenFocusedPanelId
-            )
-            DispatchQueue.main.async { [weak self] in
-                self?.enforceReopenedBrowserFocusIfNeeded(
-                    tabId: tabId,
-                    reopenedPanelId: reopenedPanelId,
-                    preReopenFocusedPanelId: preReopenFocusedPanelId
-                )
-            }
-        }
-    }
-
-    private func enforceReopenedBrowserFocusIfNeeded(
-        tabId: UUID,
-        reopenedPanelId: UUID,
-        preReopenFocusedPanelId: UUID?
-    ) {
-        guard selectedTabId == tabId,
-              let tab = tabs.first(where: { $0.id == tabId }),
-              tab.panels[reopenedPanelId] != nil else {
-            return
-        }
-
-        rememberFocusedSurface(tabId: tabId, surfaceId: reopenedPanelId)
-
-        guard tab.focusedPanelId != reopenedPanelId else { return }
-
-        if let focusedPanelId = tab.focusedPanelId,
-           let preReopenFocusedPanelId,
-           focusedPanelId != preReopenFocusedPanelId {
-            return
-        }
-
-        tab.focusPanel(reopenedPanelId)
-    }
-
-    private func reopenClosedBrowserPanel(
-        _ snapshot: ClosedBrowserPanelRestoreSnapshot,
-        in workspace: Workspace
-    ) -> UUID? {
-        if let originalPane = workspace.bonsplitController.allPaneIds.first(where: { $0.id == snapshot.originalPaneId }),
-           let browserPanel = workspace.newBrowserSurface(
-               inPane: originalPane,
-               url: snapshot.url,
-               focus: true,
-               preferredProfileID: snapshot.profileID
-           ) {
-            let tabCount = workspace.bonsplitController.tabs(inPane: originalPane).count
-            let maxIndex = max(0, tabCount - 1)
-            let targetIndex = min(max(snapshot.originalTabIndex, 0), maxIndex)
-            _ = workspace.reorderSurface(panelId: browserPanel.id, toIndex: targetIndex)
-            return browserPanel.id
-        }
-
-        if let orientation = snapshot.fallbackSplitOrientation,
-           let fallbackAnchorPaneId = snapshot.fallbackAnchorPaneId,
-           let anchorPane = workspace.bonsplitController.allPaneIds.first(where: { $0.id == fallbackAnchorPaneId }),
-           let anchorTab = workspace.bonsplitController.selectedTab(inPane: anchorPane) ?? workspace.bonsplitController.tabs(inPane: anchorPane).first,
-           let anchorPanelId = workspace.panelIdFromSurfaceId(anchorTab.id),
-           let browserPanelId = workspace.withSplitSpaceAdmissionBypass({
-               workspace.newBrowserSplit(
-                   from: anchorPanelId,
-                   orientation: orientation,
-                   insertFirst: snapshot.fallbackSplitInsertFirst,
-                   url: snapshot.url,
-                   preferredProfileID: snapshot.profileID
-               )?.id
-           }) {
-            return browserPanelId
-        }
-
-        guard let focusedPane = workspace.bonsplitController.focusedPaneId ?? workspace.bonsplitController.allPaneIds.first else {
-            return nil
-        }
-        return workspace.newBrowserSurface(
-            inPane: focusedPane,
-            url: snapshot.url,
-            focus: true,
-            preferredProfileID: snapshot.profileID
-        )?.id
     }
 
     /// Flash the currently focused panel so the user can visually confirm focus.
     func triggerFocusFlash() {
-        guard let tab = selectedWorkspace,
-              let panelId = tab.focusedPanelId else { return }
-        tab.triggerUserInitiatedFocusFlash(panelId: panelId)
+        guard selectedWorkspace?.focusedPanelId != nil else { return }
     }
 
     /// Ensure AppKit first responder matches the currently focused terminal panel.
@@ -6626,14 +5379,10 @@ class TabManager: ObservableObject {
 }
 
 extension TabManager {
-    func sessionAutosaveFingerprint(
-        restorableAgentIndex: RestorableAgentSessionIndex = .empty,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex = .empty
-    ) -> Int {
+    func sessionAutosaveFingerprint() -> Int {
         var hasher = Hasher()
         hasher.combine(selectedTabId)
         hasher.combine(tabs.count)
-        let notificationStore = AppDelegate.shared?.notificationStore
         // Workspace groups participate in the session snapshot, so changes
         // that only touch group metadata (rename / collapse / pin a group,
         // or move a workspace between groups without reordering tabs) must
@@ -6673,13 +5422,7 @@ extension TabManager {
             hasher.combine(workspace.panelTitles.count)
             hasher.combine(workspace.panelPullRequests.count)
             hasher.combine(workspace.panelGitBranches.count)
-            hasher.combine(workspace.surfaceListeningPorts.count); workspace.combineTodoStateIntoSessionAutosaveFingerprint(into: &hasher)
-            hasher.combine(notificationStore?.hasManualUnread(forTabId: workspace.id) ?? false)
-            hasher.combine(notificationStore?.workspaceIsUnread(forTabId: workspace.id) ?? false)
-            Self.hashNotifications(
-                notificationStore?.notifications(forTabId: workspace.id, surfaceId: nil) ?? [],
-                into: &hasher
-            )
+            hasher.combine(workspace.surfaceListeningPorts.count)
             let panelIds = workspace.panels.keys.sorted { $0.uuidString < $1.uuidString }
             hasher.combine(panelIds.count)
             for panelId in panelIds {
@@ -6690,40 +5433,6 @@ extension TabManager {
                 hasher.combine(workspace.manualUnreadPanelIds.contains(panelId))
                 hasher.combine(workspace.restoredUnreadPanelIds.contains(panelId))
                 hasher.combine(workspace.restoredUnreadIndicatorContributesToWorkspace(panelId: panelId))
-                hasher.combine(
-                    notificationStore?.hasVisibleNotificationIndicator(
-                        forTabId: workspace.id,
-                        surfaceId: panelId
-                    ) ?? false
-                )
-                Self.hashNotifications(
-                    notificationStore?.notifications(forTabId: workspace.id, surfaceId: panelId) ?? [],
-                    into: &hasher
-                )
-                Self.hashRestorableAgentSnapshot(
-                    restorableAgentIndex.snapshot(
-                        workspaceId: workspace.id,
-                        panelId: panelId
-                    ),
-                    into: &hasher
-                )
-                hasher.combine(
-                    restorableAgentIndex.entry(
-                        workspaceId: workspace.id,
-                        panelId: panelId
-                    )?.processLiveness
-                )
-                Self.hashAgentHibernationPanelState(
-                    (workspace.panels[panelId] as? TerminalPanel)?.agentHibernationState,
-                    into: &hasher
-                )
-                Self.hashSurfaceResumeBindingSnapshot(
-                    workspace.effectiveSurfaceResumeBinding(
-                        panelId: panelId,
-                        surfaceResumeBindingIndex: surfaceResumeBindingIndex
-                    ),
-                    into: &hasher
-                )
                 if let terminalPanel = workspace.terminalPanel(for: panelId) {
                     Self.hashTextBoxDraftSnapshot(
                         terminalPanel.sessionTextBoxDraftSnapshot(),
@@ -6752,75 +5461,6 @@ extension TabManager {
         return hasher.finalize()
     }
 
-    nonisolated static func restorableAgentSnapshotFingerprint(
-        _ snapshot: SessionRestorableAgentSnapshot?
-    ) -> Int {
-        var hasher = Hasher()
-        hashRestorableAgentSnapshot(snapshot, into: &hasher)
-        return hasher.finalize()
-    }
-
-    nonisolated private static func hashRestorableAgentSnapshot(
-        _ snapshot: SessionRestorableAgentSnapshot?,
-        into hasher: inout Hasher
-    ) {
-        guard let snapshot else {
-            hasher.combine(false)
-            return
-        }
-        hasher.combine(true)
-        hasher.combine(snapshot.kind.rawValue)
-        hasher.combine(snapshot.sessionId)
-        hashOptionalString(snapshot.workingDirectory, into: &hasher)
-        hashAgentLaunchCommand(snapshot.launchCommand, into: &hasher)
-    }
-
-    nonisolated private static func hashAgentLaunchCommand(
-        _ launchCommand: AgentLaunchCommandSnapshot?,
-        into hasher: inout Hasher
-    ) {
-        guard let launchCommand else {
-            hasher.combine(false)
-            return
-        }
-
-        hasher.combine(true)
-        hashOptionalString(launchCommand.launcher, into: &hasher)
-        hashOptionalString(launchCommand.externalLauncher, into: &hasher)
-        hashOptionalString(launchCommand.executablePath, into: &hasher)
-        hasher.combine(launchCommand.arguments)
-        hashOptionalString(launchCommand.workingDirectory, into: &hasher)
-        hashOptionalString(launchCommand.verificationHome, into: &hasher)
-        hasher.combine(launchCommand.launcherPrefix)
-        if let environment = launchCommand.environment {
-            hasher.combine(true)
-            hasher.combine(environment.count)
-            for key in environment.keys.sorted() {
-                hasher.combine(key)
-                hasher.combine(environment[key])
-            }
-        } else {
-            hasher.combine(false)
-        }
-        hashOptionalDouble(launchCommand.capturedAt, into: &hasher)
-        hashOptionalString(launchCommand.source, into: &hasher)
-    }
-
-    private static func hashAgentHibernationPanelState(
-        _ state: AgentHibernationPanelState?,
-        into hasher: inout Hasher
-    ) {
-        guard let state else {
-            hasher.combine(false)
-            return
-        }
-
-        hasher.combine(true)
-        hashRestorableAgentSnapshot(state.agent, into: &hasher)
-        hasher.combine(state.hibernatedAt.timeIntervalSince1970)
-        hasher.combine(state.lastActivityAt.timeIntervalSince1970)
-    }
-
     nonisolated private static func hashSurfaceResumeBindingSnapshot(
         _ snapshot: SurfaceResumeBindingSnapshot?,
         into hasher: inout Hasher
@@ -6838,11 +5478,9 @@ extension TabManager {
         hashOptionalString(snapshot.checkpointId, into: &hasher)
         hashOptionalString(snapshot.source, into: &hasher)
         hashStringMap(snapshot.environment, into: &hasher)
-        hashAgentLaunchCommand(snapshot.launchCommand, into: &hasher)
         hashOptionalString(snapshot.permissionMode, into: &hasher)
         hashOptionalString(snapshot.resumeEvidenceProvenance, into: &hasher)
         hasher.combine(snapshot.allowsAutomaticResume)
-        hasher.combine(snapshot.launchFlavor)
         if snapshot.isProcessDetected {
             hasher.combine(false)
         } else {
@@ -6920,11 +5558,9 @@ extension TabManager {
 
     func sessionSnapshot(
         includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex = .empty,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil,
         downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable: Bool = false
     ) -> SessionTabManagerSnapshot {
-        panelTitleUpdateCoalescer.flushNow()
+        flushPendingPanelTitleUpdates()
         let restorableTabs = tabs
             .filter(\.isRestorableInSessionSnapshot)
             .prefix(SessionPersistencePolicy.maxWorkspacesPerWindow)
@@ -6932,8 +5568,6 @@ extension TabManager {
             .map {
                 $0.sessionSnapshot(
                     includeScrollback: includeScrollback,
-                    restorableAgentIndex: restorableAgentIndex,
-                    surfaceResumeBindingIndex: surfaceResumeBindingIndex,
                     downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
                         downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
                 )
@@ -7001,7 +5635,6 @@ extension TabManager {
         // restored ones. Tear the old graph down after the atomic swap so late
         // panel/socket callbacks cannot keep mutating hidden pre-restore state.
         if clearNotifications {
-            AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: workspace.id)
         }
         workspace.retireFromOwningTabManager()
     }
@@ -7068,25 +5701,12 @@ extension TabManager {
         workspaceCreateIdempotencyCache: TerminalController.WorkspaceCreateIdempotencyCache? = nil
     ) -> [[UUID: UUID]] {
         guard !isFinalizedForWindowClose else { return [] }
-        let promptBatch = SurfaceResumeRunPromptBatch.shared
-        promptBatch.beginRestorePass()
-        defer { promptBatch.endRestorePass() }
-
         isRestoringSessionSnapshot = true
         defer { isRestoringSessionSnapshot = false }
         // A snapshot that explicitly has no workspaces restores the
         // user-intended empty window (Issue #2); keep the startup recovery
         // (#399) from refilling it. Any other restore is a fresh start.
         hasEmptiedAllWorkspaces = snapshot.workspaces.isEmpty
-        let previousTabs = tabs
-        for tab in previousTabs {
-            unwireClosedBrowserTracking(for: tab)
-        }
-        ClosedItemHistoryStore.shared.removePanelRecords(
-            forWorkspaceIds: Set(previousTabs.map(\.id))
-        )
-        sidebarGitMetadataService.resetAllWorkspaceGitProbeTracking()
-
         // Clear non-@Published state without touching tabs/selectedTabId yet.
         lastFocusedPanelByTab.removeAll()
         pendingPanelTitleUpdates.removeAll()
@@ -7094,7 +5714,6 @@ extension TabManager {
         focusHistoryRevision &+= 1
         pendingWorkspaceUnfocusTarget = nil
         selectionSideEffectsGeneration &+= 1
-        browserModel.clearRecentlyClosedBrowserPanels()
 
         // Build locally to avoid intermediate @Published emissions (empty tabs, nil selectedTabId) that can leave SwiftUI's
         // mountedWorkspaceIds empty and cause a frozen blank launch state (#399).
@@ -7132,10 +5751,7 @@ extension TabManager {
                 portOrdinal: ordinal,
                 tabDragTransferRegistry: tabDragTransferRegistry,
                 settings: settings,
-                closeTabWarningDefaults: closeTabWarningDefaults,
-                agentChatResumeIntentRecorder: agentChatResumeIntentRecorder,
-                fileContentChangeCoordinator: fileContentChangeCoordinator,
-                nativeSSHConnectionBroker: nativeSSHConnectionBroker
+                closeTabWarningDefaults: closeTabWarningDefaults
             )
             workspace.owningTabManager = self
             let restoredPanelIds = workspace.restoreSessionSnapshot(
@@ -7150,7 +5766,6 @@ extension TabManager {
                 cachedCustomizations: restoredCustomizations
             )
             Self.recordRestoredTaskCreateProvenance(for: workspace, in: workspaceCreateIdempotencyCache)
-            wireClosedBrowserTracking(for: workspace)
             newTabs.append(workspace)
             restoredPanelIdsByWorkspaceIndex.append(restoredPanelIds)
             restoredOriginalWorkspaceIds.append(workspaceSnapshot.workspaceId)
@@ -7171,13 +5786,9 @@ extension TabManager {
                 portOrdinal: ordinal,
                 tabDragTransferRegistry: tabDragTransferRegistry,
                 settings: settings,
-                closeTabWarningDefaults: closeTabWarningDefaults,
-                agentChatResumeIntentRecorder: agentChatResumeIntentRecorder,
-                fileContentChangeCoordinator: fileContentChangeCoordinator,
-                nativeSSHConnectionBroker: nativeSSHConnectionBroker
+                closeTabWarningDefaults: closeTabWarningDefaults
             )
             fallback.owningTabManager = self
-            wireClosedBrowserTracking(for: fallback)
             newTabs.append(fallback)
         }
 
@@ -7196,11 +5807,6 @@ extension TabManager {
         for workspace in newTabs {
             workspace.terminalStartupRestoreCoordinator.commitPendingRestores()
         }
-        restoreWorkspaceDockSessionSnapshots(
-            from: snapshot,
-            excludingStableIdentities: excludingStableIdentities,
-            deferBrowserPanels: deferBrowserPanels
-        )
         let restoredGroups: [WorkspaceGroup] = {
             guard let groupSnapshots = snapshot.workspaceGroups else { return [] }
             let workspaceIdsByGroupId: [UUID: [UUID]] = {
@@ -7292,13 +5898,7 @@ extension TabManager {
                 )
             }
         }
-        if remapClosedPanelHistory {
-            remapClosedPanelHistoryAfterSessionRestore(
-                originalWorkspaceIds: restoredOriginalWorkspaceIds,
-                restoredPanelIdsByWorkspaceIndex: restoredPanelIdsByWorkspaceIndex,
-                ambiguousOriginalWorkspaceIds: excludingWorkspaceIds
-            )
-        }
+        _ = remapClosedPanelHistory
 
         if let selectedTabId {
             NotificationCenter.default.post(
@@ -7310,72 +5910,7 @@ extension TabManager {
         return restoredPanelIdsByWorkspaceIndex
     }
 
-    func remapClosedPanelHistoryAfterSessionRestore(
-        originalWorkspaceIds: [UUID?],
-        restoredPanelIdsByWorkspaceIndex: [[UUID: UUID]],
-        ambiguousOriginalWorkspaceIds: Set<UUID> = []
-    ) {
-        let count = min(originalWorkspaceIds.count, tabs.count)
-        guard count > 0 else { return }
-        let originalWorkspaceIdCounts = originalWorkspaceIds.reduce(into: [UUID: Int]()) { counts, workspaceId in
-            guard let workspaceId else { return }
-            counts[workspaceId, default: 0] += 1
-        }
-        var didRequestHistoryRemap = false
-        for index in 0..<count {
-            guard let originalWorkspaceId = originalWorkspaceIds[index],
-                  originalWorkspaceIdCounts[originalWorkspaceId] == 1,
-                  !ambiguousOriginalWorkspaceIds.contains(originalWorkspaceId),
-                  originalWorkspaceId != tabs[index].id else {
-                continue
-            }
-            didRequestHistoryRemap = true
-            let panelIdMap = restoredPanelIdsByWorkspaceIndex.indices.contains(index)
-                ? restoredPanelIdsByWorkspaceIndex[index]
-                : [:]
-            ClosedItemHistoryStore.shared.remapPanelWorkspaceIds(
-                from: originalWorkspaceId,
-                to: tabs[index].id,
-                panelIdMap: panelIdMap
-            )
-        }
-        if didRequestHistoryRemap {
-            ClosedItemHistoryStore.shared.flushPendingSaves()
-        }
-    }
 
-    func remapClosedPanelHistoryAfterWindowRestore(
-        originalWorkspaceIds: [UUID],
-        restoredPanelIdsByWorkspaceIndex: [[UUID: UUID]],
-        ambiguousOriginalWorkspaceIds: Set<UUID> = []
-    ) {
-        guard !originalWorkspaceIds.isEmpty else { return }
-        let count = min(originalWorkspaceIds.count, tabs.count)
-        guard count > 0 else { return }
-        let originalWorkspaceIdCounts = originalWorkspaceIds.reduce(into: [UUID: Int]()) { counts, workspaceId in
-            counts[workspaceId, default: 0] += 1
-        }
-        var didRequestHistoryRemap = false
-        for index in 0..<count {
-            let originalWorkspaceId = originalWorkspaceIds[index]
-            guard originalWorkspaceIdCounts[originalWorkspaceId] == 1,
-                  !ambiguousOriginalWorkspaceIds.contains(originalWorkspaceId) else {
-                continue
-            }
-            didRequestHistoryRemap = true
-            let panelIdMap = restoredPanelIdsByWorkspaceIndex.indices.contains(index)
-                ? restoredPanelIdsByWorkspaceIndex[index]
-                : [:]
-            ClosedItemHistoryStore.shared.remapPanelWorkspaceIds(
-                from: originalWorkspaceId,
-                to: tabs[index].id,
-                panelIdMap: panelIdMap
-            )
-        }
-        if didRequestHistoryRemap {
-            ClosedItemHistoryStore.shared.flushPendingSaves()
-        }
-    }
 }
 
 // The hook methods live in the class body (they touch private selection /

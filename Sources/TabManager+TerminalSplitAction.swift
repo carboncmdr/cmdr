@@ -1,7 +1,6 @@
 import AppKit
 import Bonsplit
 import CmdrPanes
-import CmdrProductAnalytics
 import Foundation
 
 /// Preserves asynchronous acceptance through the shared terminal split action.
@@ -25,23 +24,8 @@ extension TabManager {
         // A projected tmux pane is owned by its mirror, outside workspace.panels.
         // Route to that exact pane instead of rejecting it or splitting its
         // container's currently active pane.
-        if let remotePane = workspace.remoteTmuxControlPane(surfaceID: surfaceId) {
-            workspace.clearSplitZoom()
-            sentryBreadcrumb("split.create", data: ["direction": String(describing: direction)])
-            let accepted = remotePane.owner.requestSplit(
-                fromPane: remotePane.pane.tmuxPaneID,
-                vertical: direction.orientation == .vertical,
-                focusIntent: focus ? .focusCreatedPane : .preserveActivePane,
-                insertBefore: direction.insertFirst,
-                shellCommand: nil,
-                workingDirectory: nil
-            )
-            if accepted { ProductAnalytics.app.featureUsed(.split) }
-            return accepted ? .routedToRemote : .failed
-        }
         guard workspace.panels[surfaceId] != nil else { return .failed }
         workspace.clearSplitZoom()
-        sentryBreadcrumb("split.create", data: ["direction": String(describing: direction)])
         let outcome = workspace.newTerminalSplitOutcome(
             from: surfaceId,
             orientation: direction.orientation,
@@ -51,9 +35,6 @@ extension TabManager {
         )
         if let panel = outcome.panel {
             workspace.equalizeSplitsAfterCreatingSplitIfEnabled(newPanelId: panel.id)
-            ProductAnalytics.app.featureUsed(.split)
-        } else if case .routedToRemote = outcome {
-            ProductAnalytics.app.featureUsed(.split)
         } else if case .noSpace = outcome {
             // Shortcut, menu, palette and Ghostty split actions all land here:
             // a split with no room for another pane beeps instead of doing
@@ -74,7 +55,6 @@ extension TabManager {
     ) -> TerminalPanelCreationOutcome {
         guard let workspace = tabs.first(where: { $0.id == tabId }),
               workspace.panels[surfaceId] != nil else { return .failed }
-        sentryBreadcrumb("split.create", data: ["direction": "autoLayout"])
         return workspace.newTerminalSplitOutcome(
             from: surfaceId,
             orientation: .horizontal,
