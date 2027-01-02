@@ -1,4 +1,3 @@
-import CMDRAgentLaunch
 import Darwin
 import Foundation
 
@@ -169,10 +168,22 @@ extension CMDRCLI {
     /// match how Claude itself treats those positions (including options that follow
     /// the prompt positional).
     func claudeTeamsHasDangerousSkipPermissions(commandArgs: [String]) -> Bool {
-        AgentLaunchSanitizer.claudeTeamsLaunchHasOption(
-            "--dangerously-skip-permissions",
-            args: commandArgs
-        )
+        cliLaunchHasOption("--dangerously-skip-permissions", args: commandArgs)
+    }
+
+    /// Minimal option scan matching the deleted launch sanitizer semantics:
+    /// stop at `--`, and never treat option values as flags.
+    private func cliLaunchHasOption(_ option: String, args: [String]) -> Bool {
+        var index = 0
+        while index < args.count {
+            let arg = args[index]
+            if arg == "--" { return false }
+            if arg == option { return true }
+            if arg.hasPrefix(option + "=") { return true }
+            if option.hasPrefix("--"), !arg.hasPrefix("-") { return false }
+            index += 1
+        }
+        return false
     }
 
     /// Whether a Claude-backed launcher will exit after printing help or version
@@ -180,13 +191,19 @@ extension CMDRCLI {
     /// cannot downgrade a real agent session to launcher-only tmux compatibility.
     func tmuxCompatIsInformationalInvocation(commandArgs: [String]) -> Bool {
         ["--help", "-h", "--version", "-v"].contains { option in
-            AgentLaunchSanitizer.claudeTeamsLaunchHasOption(option, args: commandArgs)
+            cliLaunchHasOption(option, args: commandArgs)
         }
     }
 
     func claudeTeamsIsNonLaunchInvocation(commandArgs: [String]) -> Bool {
         tmuxCompatIsInformationalInvocation(commandArgs: commandArgs)
-            || AgentLaunchInvocationClassifier().claudeTeamsLaunchIsManagementCommand(args: commandArgs)
+            || claudeTeamsIsManagementCommand(commandArgs: commandArgs)
+    }
+
+    private func claudeTeamsIsManagementCommand(commandArgs: [String]) -> Bool {
+        guard let first = commandArgs.first, !first.hasPrefix("-") else { return false }
+        return ["config", "doctor", "install", "login", "logout", "mcp",
+                "setup-token", "uninstall", "update", "upgrade"].contains(first.lowercased())
     }
 
     /// Whether cmdr delegates the complete argument tail to a managed provider.
@@ -222,15 +239,15 @@ extension CMDRCLI {
     }
 
     func codexTeamsIsInformationalInvocation(commandArgs: [String]) -> Bool {
-        AgentLaunchInvocationClassifier().codexTeamsLaunchIsInformational(args: commandArgs)
+        tmuxCompatIsInformationalInvocation(commandArgs: commandArgs)
     }
 
     func omoIsNonLaunchInvocation(commandArgs: [String]) -> Bool {
-        AgentLaunchInvocationClassifier().omoLaunchIsNonLaunch(args: commandArgs)
+        commandArgs.isEmpty || tmuxCompatIsInformationalInvocation(commandArgs: commandArgs)
     }
 
     func omxIsNonLaunchInvocation(commandArgs: [String]) -> Bool {
-        AgentLaunchInvocationClassifier().omxLaunchIsNonLaunch(args: commandArgs)
+        commandArgs.isEmpty || tmuxCompatIsInformationalInvocation(commandArgs: commandArgs)
     }
 
     /// Environment the lead `claude` is launched with. CLAUDE_CODE_SANDBOXED skips
@@ -317,10 +334,7 @@ extension CMDRCLI {
     }
 
     func clearInheritedClaudeLaunchEnvironment() {
-        for key in ClaudeSessionEnvironmentPolicy().inheritedIndependentLaunchKeys {
-            unsetenv(key)
-        }
-        unsetenv(ClaudeTeamsRespawnEnvironmentTransport.environmentKey)
+        unsetenv("CMDR_CLAUDE_TEAMS_RESPAWN_ENVIRONMENT")
         unsetenv("CMDR_CLAUDE_TEAMS_WRAPPER_LAUNCH")
     }
 
@@ -349,9 +363,18 @@ extension CMDRCLI {
             "/bin"
         ])
 
-        return AgentExecutableSearchPathResolver()
-            .normalizedDirectories(from: directories)
-            .filter { !isCmdrAppBundleResourceBinDirectory($0) }
+        var seen: Set<String> = []
+        var normalized: [String] = []
+        for directory in directories {
+            let trimmed = directory.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let path = URL(fileURLWithPath: trimmed, isDirectory: true)
+                .standardizedFileURL.path
+            if seen.insert(path).inserted {
+                normalized.append(path)
+            }
+        }
+        return normalized.filter { !isCmdrAppBundleResourceBinDirectory($0) }
     }
 
     private func providerNodeVersionBinDirectories(root: String, suffix: String) -> [String] {
