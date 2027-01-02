@@ -1,5 +1,4 @@
 import CmdrControlSocket
-import CmdrRemoteSession
 import Foundation
 import CmdrWorkspaces
 import CmdrSidebar
@@ -22,13 +21,7 @@ extension TerminalController {
         branch: String,
         isDirty: Bool?
     ) {
-        TerminalMutationBus.shared.enqueueReplacingMainActorMutation(
-            replaceKey: TerminalMutationReplaceKey.scoped(
-                tabId: scope.workspaceID,
-                surfaceId: scope.panelID,
-                kind: .gitBranch
-            )
-        ) {
+        Task { @MainActor in
             guard let tabManager = AppDelegate.shared?.tabManagerFor(tabId: scope.workspaceID),
                   let tab = tabManager.tabs.first(where: { $0.id == scope.workspaceID }) else {
                 return
@@ -52,8 +45,6 @@ extension TerminalController {
         guard let tab = controlSidebarResolveTabForReport(tabArg: tabArg) else {
             return false
         }
-        if tab.cloudVMBinding != nil { tab.clearSidebarGitMetadata(); return true }
-        if let focusedPanelId = tab.focusedPanelId, tab.cloudDirectoryProvenanceRequired(panelId: focusedPanelId) { tab.clearPanelGitBranch(panelId: focusedPanelId); return true }
         guard SidebarWorkspaceDetailDefaults.gitMetadataActivity(defaults: .standard).acceptsPassiveReports else {
             tab.gitBranch = nil
             return true
@@ -70,13 +61,7 @@ extension TerminalController {
     /// clear-then-update) coalesces to the newest write, matching what the
     /// serialized path leaves as the final state.
     nonisolated func controlSidebarScheduleScopedGitBranchClear(scope: ControlSidebarPanelScope) {
-        TerminalMutationBus.shared.enqueueReplacingMainActorMutation(
-            replaceKey: TerminalMutationReplaceKey.scoped(
-                tabId: scope.workspaceID,
-                surfaceId: scope.panelID,
-                kind: .gitBranch
-            )
-        ) {
+        Task { @MainActor in
             guard let tabManager = AppDelegate.shared?.tabManagerFor(tabId: scope.workspaceID),
                   let tab = tabManager.tabs.first(where: { $0.id == scope.workspaceID }) else {
                 return
@@ -249,24 +234,22 @@ extension TerminalController {
             }
             admittedTerminalLifecycleID = currentTerminalLifecycleID
         }
-        return TerminalMutationBus.shared.enqueueReplacingMainActorMutation(
-            replaceKey: .shellActivity(surfaceId: scope.panelID),
-            admitting: {
-                guard registry.isCurrentSurface(
-                    id: scope.panelID,
-                    terminalLifecycleID: admittedTerminalLifecycleID
-                ) else {
-                    return false
-                }
-                return fastPathState.shouldPublishShellActivity(
-                    workspaceId: scope.workspaceID,
-                    panelId: scope.panelID,
-                    terminalLifecycleID: admittedTerminalLifecycleID,
-                    relayConnectionID: scope.remoteRelayConnectionID,
-                    state: state.rawValue
-                )
-            }
-        ) { [weak self] in
+        guard registry.isCurrentSurface(
+            id: scope.panelID,
+            terminalLifecycleID: admittedTerminalLifecycleID
+        ) else {
+            return false
+        }
+        guard fastPathState.shouldPublishShellActivity(
+            workspaceId: scope.workspaceID,
+            panelId: scope.panelID,
+            terminalLifecycleID: admittedTerminalLifecycleID,
+            relayConnectionID: scope.remoteRelayConnectionID,
+            state: state.rawValue
+        ) else {
+            return false
+        }
+        Task { @MainActor [weak self] in
             guard let self else { return }
             self.controlApplyScopedShellActivityState(
                 workspaceID: scope.workspaceID,
@@ -277,6 +260,7 @@ extension TerminalController {
                 remoteRelayConnectionID: scope.remoteRelayConnectionID
             )
         }
+        return true
     }
 
     nonisolated func controlSidebarInvalidTerminalLifecycleIDError() -> String {
@@ -309,7 +293,7 @@ extension TerminalController {
     /// fires once per shell start, not per prompt, so unbounded growth is
     /// not a practical concern on this path.
     nonisolated func controlSidebarScheduleScopedTTY(scope: ControlSidebarPanelScope, ttyName: String) {
-        TerminalMutationBus.shared.enqueueMainActorMutation {
+        Task { @MainActor in
             guard let tabManager = AppDelegate.shared?.tabManagerFor(tabId: scope.workspaceID),
                   let tab = tabManager.tabs.first(where: { $0.id == scope.workspaceID }) else {
                 return
@@ -318,12 +302,6 @@ extension TerminalController {
             tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
             guard validSurfaceIds.contains(scope.panelID) else { return }
             tab.registerReportedSurfaceTTYName(ttyName, panelId: scope.panelID)
-            if tab.isRemoteWorkspace {
-                tab.syncRemotePortScanTTYs()
-                _ = tab.applyPendingRemoteSurfacePortKickIfNeeded(to: scope.panelID)
-            } else {
-                PortScanner.shared.registerTTY(workspaceId: scope.workspaceID, panelId: scope.panelID, ttyName: ttyName)
-            }
         }
     }
 
@@ -335,61 +313,21 @@ extension TerminalController {
             requireLiveSurface: true
         ) { tab, surfaceId in
             tab.registerReportedSurfaceTTYName(ttyName, panelId: surfaceId)
-            if tab.isRemoteWorkspace {
-                tab.syncRemotePortScanTTYs()
-                _ = tab.applyPendingRemoteSurfacePortKickIfNeeded(to: surfaceId)
-            } else {
-                PortScanner.shared.registerTTY(workspaceId: tab.id, panelId: surfaceId, ttyName: ttyName)
-            }
         }
     }
 
     nonisolated func controlSidebarScheduleScopedPortsKick(scope: ControlSidebarPanelScope, reasonRawValue: String) {
-        guard let reason = PortScanKickReason(rawValue: reasonRawValue) else {
-            // Unreachable: the coordinator only forwards a value this app produced.
-            return
-        }
-        // Keyed by reason: a kick is an idempotent rescan trigger, so
-        // same-reason duplicates collapse while distinct reasons each run.
-        TerminalMutationBus.shared.enqueueReplacingMainActorMutation(
-            replaceKey: TerminalMutationReplaceKey.scoped(
-                tabId: scope.workspaceID,
-                surfaceId: scope.panelID,
-                kind: .portsKick(reason)
-            )
-        ) {
-            guard let tabManager = AppDelegate.shared?.tabManagerFor(tabId: scope.workspaceID),
-                  let tab = tabManager.tabs.first(where: { $0.id == scope.workspaceID }) else {
-                return
-            }
-            let validSurfaceIds = Set(tab.panels.keys)
-            tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
-            guard validSurfaceIds.contains(scope.panelID) else { return }
-            if tab.isRemoteWorkspace {
-                tab.kickRemotePortScan(panelId: scope.panelID, reason: reason)
-            } else {
-                PortScanner.shared.kick(workspaceId: scope.workspaceID, panelId: scope.panelID)
-            }
-        }
+        _ = (scope, reasonRawValue)
     }
 
     func controlSidebarPortsKick(tabArg: String?, panelArg: String?, reasonRawValue: String) -> ControlSidebarPanelWriteResolution {
-        guard let reason = PortScanKickReason(rawValue: reasonRawValue) else {
-            // Unreachable: the coordinator only forwards a value this app produced.
-            return .tabNotFound
-        }
+        _ = reasonRawValue
         return controlSidebarResolvePanelWrite(
             tabArg: tabArg,
             panelArg: panelArg,
             prune: false,
             requireLiveSurface: false
-        ) { tab, surfaceId in
-            if tab.isRemoteWorkspace {
-                tab.kickRemotePortScan(panelId: surfaceId, reason: reason)
-            } else {
-                PortScanner.shared.kick(workspaceId: tab.id, panelId: surfaceId)
-            }
-        }
+        ) { _, _ in }
     }
 
     // MARK: - State / reset / right sidebar
@@ -472,25 +410,7 @@ extension TerminalController {
     }
 
     func controlSidebarApplyRightSidebarRemoteCommand(tokens: [String]) -> ControlSidebarRightSidebarResolution {
-        let parsed = RightSidebarRemoteRequest.parse(tokens: tokens)
-        let request: RightSidebarRemoteRequest
-        switch parsed {
-        case .success(let value):
-            request = value
-        case .failure(let error):
-            return .failure(message: error.message)
-        }
-
-        guard let app = AppDelegate.shared else {
-            return .failure(message: String(localized: "rightSidebar.remote.error.appDelegateUnavailable", defaultValue: "ERROR: App delegate not available"))
-        }
-        switch app.applyRightSidebarRemoteCommand(request.command, target: request.target) {
-        case .ok:
-            return .ok
-        case .state(let state):
-            return .state(visible: state.visible, modeRawValue: state.modeRawValue)
-        case .failure(let message):
-            return .failure(message: message)
-        }
+        _ = tokens
+        return .failure(message: "Right sidebar remote commands are unavailable")
     }
 }

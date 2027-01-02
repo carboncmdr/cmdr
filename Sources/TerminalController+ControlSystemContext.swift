@@ -1,7 +1,6 @@
 import AppKit
 import Bonsplit
 import CmdrControlSocket
-import CmdrFeedback
 import CmdrWorkspaces
 import Foundation
 
@@ -74,10 +73,6 @@ extension TerminalController: ControlSystemContext {
                         workspace: workspace,
                         index: workspaceIndex,
                         selected: workspace.id == manager.selectedTabId,
-                        dockStores: controlTopologyDocks(
-                            workspace: workspace,
-                            tabManager: manager
-                        )
                     )
                     windows = [
                         ControlSystemTreeWindowNode(
@@ -100,11 +95,6 @@ extension TerminalController: ControlSystemContext {
                         workspace: workspace,
                         index: workspaceIndex,
                         selected: selected,
-                        dockStores: controlTopologyDocks(
-                            workspace: workspace,
-                            tabManager: manager,
-                            includeGlobalDock: selected
-                        )
                     )
                 }
 
@@ -143,69 +133,63 @@ extension TerminalController: ControlSystemContext {
         workspace: Workspace,
         index: Int,
         selected: Bool,
-        dockStores: [DockSplitStore]
+        dockStores: [Any] = []
     ) -> ControlSystemTreeWorkspaceNode {
+        _ = dockStores
+        let layoutSnapshot = workspace.bonsplitController.layoutSnapshot()
+        let focusedPaneID = workspace.bonsplitController.focusedPaneId?.id
+        let orderedPaneIDs = workspace.bonsplitController.allPaneIds.map(\.id)
         var surfacesByPane: [UUID: [ControlSystemTreeSurfaceNode]] = [:]
-        let surfaceSummaries = controlSurfaceSummaries(workspace: workspace) +
-            dockStores.flatMap { controlDockSurfaceSummaries(dock: $0) }
-        for (surfaceIndex, surface) in surfaceSummaries.enumerated() {
-            let panel = workspace.controlSurfaceTarget(for: surface.surfaceID)?.panel ??
-                dockStores.lazy.compactMap { $0.panels[surface.surfaceID] }.first
-            let browserPanel = panel as? BrowserPanel
-            let node = ControlSystemTreeSurfaceNode(
-                surfaceID: surface.surfaceID,
-                index: surfaceIndex,
-                typeRawValue: surface.typeRawValue,
-                title: surface.title,
-                isFocused: surface.isFocused,
-                isSelected: surface.selectedInPane ?? false,
-                selectedInPane: surface.selectedInPane,
-                paneID: surface.paneID,
-                indexInPane: surface.indexInPane,
-                tty: workspace.surfaceTTYNames[surface.surfaceID],
-                isBrowser: browserPanel != nil,
-                url: browserPanel?.currentURL?.absoluteString,
-                renderHealthRawValue: (panel as? TerminalPanel)?.surface.renderHealth.rawValue,
-                dockScopeRawValue: surface.dockScopeRawValue
-            )
-            if let paneUUID = surface.paneID {
-                surfacesByPane[paneUUID, default: []].append(node)
-            }
+        var surfaceIndex = 0
+        for paneID in orderedPaneIDs {
+            let tabs = workspace.bonsplitController.tabs(inPane: paneID)
+            _ = tabs
         }
 
-        for paneUUID in surfacesByPane.keys {
-            surfacesByPane[paneUUID]?.sort {
-                ($0.indexInPane ?? $0.index) < ($1.indexInPane ?? $1.index)
+        var panes: [ControlSystemTreePaneNode] = []
+        for (paneIndex, paneID) in orderedPaneIDs.enumerated() {
+            let paneIDType = workspace.bonsplitController.allPaneIds.first(where: { $0.id == paneID })
+            let tabs = paneIDType.map { workspace.bonsplitController.tabs(inPane: $0) } ?? []
+            let selectedTab = paneIDType.flatMap { workspace.bonsplitController.selectedTab(inPane: $0) }
+            var surfaceIDs: [UUID] = []
+            var surfaces: [ControlSystemTreeSurfaceNode] = []
+            for (indexInPane, tab) in tabs.enumerated() {
+                let panelId = workspace.panelIdFromSurfaceId(tab.id) ?? tab.id
+                let panel = workspace.panels[panelId]
+                surfaceIDs.append(panelId)
+                let node = ControlSystemTreeSurfaceNode(
+                    surfaceID: panelId,
+                    index: surfaceIndex,
+                    typeRawValue: panel?.panelType.rawValue ?? "terminal",
+                    title: panel?.displayTitle ?? "",
+                    isFocused: workspace.focusedPanelId == panelId,
+                    isSelected: tab.id == selectedTab?.id,
+                    selectedInPane: tab.id == selectedTab?.id,
+                    paneID: paneID,
+                    indexInPane: indexInPane,
+                    tty: workspace.surfaceTTYNames[panelId],
+                    isBrowser: false,
+                    url: nil,
+                    renderHealthRawValue: (panel as? TerminalPanel)?.surface.renderHealth.rawValue,
+                    dockScopeRawValue: nil
+                )
+                surfaces.append(node)
+                surfacesByPane[paneID, default: []].append(node)
+                surfaceIndex += 1
             }
-        }
-
-        let dockPaneSummaries = dockStores.flatMap { controlDockPaneSummaries(dock: $0) }
-        let paneSummaries = controlPaneSummaries(
-            workspace: workspace,
-            snapshot: workspace.bonsplitController.layoutSnapshot()
-        ) + dockPaneSummaries
-        let panes: [ControlSystemTreePaneNode] = paneSummaries.enumerated().map { paneIndex, pane in
-            ControlSystemTreePaneNode(
-                paneID: pane.paneID,
+            let selectedSurfaceID = selectedTab.map { workspace.panelIdFromSurfaceId($0.id) ?? $0.id }
+            panes.append(ControlSystemTreePaneNode(
+                paneID: paneID,
                 index: paneIndex,
-                isFocused: pane.isFocused,
-                surfaceIDs: pane.surfaceIDs,
-                selectedSurfaceID: pane.selectedSurfaceID,
-                surfaces: surfacesByPane[pane.paneID] ?? [],
-                dockScopeRawValue: pane.dockScopeRawValue
-            )
+                isFocused: paneID == focusedPaneID,
+                surfaceIDs: surfaceIDs,
+                selectedSurfaceID: selectedSurfaceID,
+                surfaces: surfaces,
+                dockScopeRawValue: nil
+            ))
         }
-
-        // The flat `panes` array above discards how the workspace panes are
-        // arranged. Capture the live split tree so the wire carries direction
-        // + ratio + nesting; pane leaves reference the same UUIDs as `panes`.
-        // Dock panes live in separate Bonsplit trees, so they cannot be placed
-        // faithfully in this workspace tree. Fail closed when a Dock contributes
-        // panes rather than emitting a partial layout whose leaves disagree
-        // with the authoritative flat `panes` array.
-        let layout = dockPaneSummaries.isEmpty
-            ? systemTreeLayoutNode(from: workspace.bonsplitController.treeSnapshot())
-            : nil
+        _ = layoutSnapshot
+        let layout = systemTreeLayoutNode(from: workspace.bonsplitController.treeSnapshot())
 
         return ControlSystemTreeWorkspaceNode(
             workspaceID: workspace.id,
@@ -501,29 +485,19 @@ extension TerminalController: ControlSystemContext {
 
     func controlFeedbackOpen(workspaceID: UUID?, windowID: UUID?, requestedActivate: Bool) {
         let shouldActivate = v2FocusAllowed(requested: requestedActivate)
-        DispatchQueue.main.async {
-            let targetWindow: NSWindow?
-            if let windowID, let app = AppDelegate.shared {
-                targetWindow = app.mainWindow(for: windowID)
-            } else if let workspaceID, let app = AppDelegate.shared {
-                targetWindow = app.mainWindowContainingWorkspace(workspaceID)
-            } else {
-                targetWindow = nil
-            }
-
-            if shouldActivate {
-                if let targetWindow {
-                    _ = AppDelegate.shared?.focusWindowForAppActivation(targetWindow, reason: .feedback)
-                } else {
-                    // The legacy body also passed .activateIgnoringOtherApps; the
-                    // option is deprecated and documented as a no-op on macOS 14+
-                    // (this target's minimum), so dropping it is behavior-neutral
-                    // and keeps this file deprecation-warning-free.
-                    NSRunningApplication.current.activate(options: [.activateAllWindows])
-                }
-            }
-
-            FeedbackComposerBridge().openComposer(in: targetWindow)
+        guard shouldActivate else { return }
+        let targetWindow: NSWindow?
+        if let windowID, let app = AppDelegate.shared {
+            targetWindow = app.mainWindow(for: windowID)
+        } else if let workspaceID, let app = AppDelegate.shared {
+            targetWindow = app.mainWindowContainingWorkspace(workspaceID)
+        } else {
+            targetWindow = nil
+        }
+        if let targetWindow {
+            _ = AppDelegate.shared?.focusWindowForAppActivation(targetWindow, reason: .feedback)
+        } else {
+            NSRunningApplication.current.activate(options: [.activateAllWindows])
         }
     }
 
@@ -559,11 +533,6 @@ extension TerminalController: ControlSystemContext {
         index: Int,
         selected: Bool
     ) -> ControlExtensionSidebarWorkspace {
-        let latestNotificationText = TerminalNotificationStore.shared.latestNotification(forTabId: workspace.id).flatMap {
-            let text = $0.body.isEmpty ? $0.title : $0.body
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
-        }
         let presentedDirectory = workspace.presentedCurrentDirectory ?? ""
         let trimmedPresentedDirectory = presentedDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
         return ControlExtensionSidebarWorkspace(
@@ -574,18 +543,18 @@ extension TerminalController: ControlSystemContext {
             isSelected: selected,
             isPinned: workspace.isPinned,
             rootPath: trimmedPresentedDirectory.isEmpty ? nil : trimmedPresentedDirectory,
-            projectRootPath: workspace.extensionSidebarProjectRootPath,
+            projectRootPath: nil,
             branchSummary: workspace.sidebarGitBranchesInDisplayOrder().first?.branch,
-            remoteDisplayTarget: workspace.remoteDisplayTarget,
-            remoteConnectionStateRawValue: workspace.remoteConnectionState.rawValue,
-            remotePayload: JSONValue(foundationObject: workspace.remoteStatusPayload()) ?? .object([:]),
+            remoteDisplayTarget: nil,
+            remoteConnectionStateRawValue: "",
+            remotePayload: .null,
             currentDirectory: presentedDirectory,
             customColor: workspace.customColor,
-            unreadCount: TerminalNotificationStore.shared.unreadCount(forTabId: workspace.id),
-            latestNotificationText: latestNotificationText,
-            latestConversationMessage: workspace.latestConversationMessage,
-            latestSubmittedMessage: workspace.latestSubmittedMessage,
-            latestSubmittedAtISO: workspace.latestSubmittedAt.map(CmdrEventBus.isoTimestamp),
+            unreadCount: 0,
+            latestNotificationText: nil,
+            latestConversationMessage: nil,
+            latestSubmittedMessage: nil,
+            latestSubmittedAtISO: nil,
             listeningPorts: workspace.listeningPorts,
             pullRequestURLs: workspace.sidebarPullRequestsInDisplayOrder().map { $0.url.absoluteString },
             panelDirectories: workspace.sidebarFilesystemDirectoriesInDisplayOrder(),
