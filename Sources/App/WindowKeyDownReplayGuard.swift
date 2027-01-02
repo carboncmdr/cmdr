@@ -1,5 +1,4 @@
 import AppKit
-import CmdrBrowser
 import CmdrTerminal
 
 extension NSEvent {
@@ -78,22 +77,15 @@ extension NSWindow {
         guard event.cmdrIsUndoRedoCommandEquivalent else { return false }
 
         let terminalView = firstResponder.cmdrTerminalKeyEquivalentOwningGhosttyView()
-        let webView = firstResponder.flatMap {
-            NSWindow.cmdrOwningWebViewForKeyRouting(for: $0, in: self, event: event)
-        } ?? firstResponder.flatMap { cmdrOwningUndoableWebView(for: $0) }
         return cmdrRouteUndoRedoCommandEquivalentAwayFromAppKit(
             event,
-            terminalView: terminalView,
-            webView: webView,
-            webKitKeyDownReentry: webView?.browserNativeInputDeliveryOwner.isDispatchActive ?? false
+            terminalView: terminalView
         )
     }
 
     func cmdrRouteUndoRedoCommandEquivalentAwayFromAppKit(
         _ event: NSEvent,
-        terminalView: GhosttyNSView?,
-        webView: CmdrUndoableWebView?,
-        webKitKeyDownReentry: Bool
+        terminalView: GhosttyNSView?
     ) -> Bool {
         guard event.cmdrIsUndoRedoCommandEquivalent,
               !cmdrFirstResponderPreservesLocalUndoRedo,
@@ -113,30 +105,6 @@ extension NSWindow {
 #endif
                 return true
             }
-            return true
-        }
-        if let webView {
-            if webKitKeyDownReentry {
-#if DEBUG
-                cmdrDebugLog("  -> undo/redo browser reentry suppressed before AppKit menu")
-#endif
-                return true
-            }
-            if webView.performKeyEquivalent(with: event) {
-#if DEBUG
-                cmdrDebugLog("  -> undo/redo routed to browser before AppKit menu")
-#endif
-                return true
-            }
-            if cmdrForceDispatchKeyDownOnce(event, to: webView, reason: "browser undo/redo") {
-#if DEBUG
-                cmdrDebugLog("  -> undo/redo keyDown fallback routed to browser")
-#endif
-                return true
-            }
-            // Do not fall through to AppKit Undo from generic browser focus:
-            // that is the stale NSUndoManager path this router avoids. Focused
-            // editable AppKit responders and Web Inspector are exempted above.
             return true
         }
         // No cmdr surface owns an application-level undo operation here. Do

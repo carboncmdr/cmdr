@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import Foundation
 
@@ -77,15 +76,15 @@ extension AppDelegate {
         cmdrConfigStore: CmdrConfigStore,
         isAuthenticated: Bool? = nil
     ) -> NSMenu? {
-        let isAuthenticated = isAuthenticated ?? (AppDelegate.shared?.auth?.accountFlow.isAuthenticated == true)
+        _ = isAuthenticated
         let model = NewWorkspaceMenuModel.build(
             newWorkspaceContextMenuItems: cmdrConfigStore.newWorkspaceContextMenuItems.filter { item in
                 guard case .action(let menuAction) = item,
                       case .builtIn(let builtIn) = menuAction.action.action else { return true }
-                return Self.isBuiltInActionAvailableInNewWorkspaceMenu(builtIn, isAuthenticated: isAuthenticated)
+                return Self.isBuiltInActionAvailableInNewWorkspaceMenu(builtIn)
             },
-            agentChatAction: resolvedBuiltInNewAgentChatAction(cmdrConfigStore: cmdrConfigStore),
-            templateNames: savedLayoutNames(),
+            agentChatAction: nil,
+            templateNames: [],
             loadedActions: cmdrConfigStore.loadedActions,
             newWorkspaceActionID: cmdrConfigStore.newWorkspaceActionID,
             deletable: { [weak self, weak cmdrConfigStore] action in
@@ -104,61 +103,18 @@ extension AppDelegate {
     /// opens (not at config load) so flag and setting flips apply at once.
     /// Mirrors the command palette's gates for the same actions.
     static func isBuiltInActionAvailableInNewWorkspaceMenu(
-        _ action: CmdrSurfaceTabBarBuiltInAction,
-        isAuthenticated: Bool? = nil
+        _ action: CmdrSurfaceTabBarBuiltInAction
     ) -> Bool {
         switch action {
-        case .newCloudWorkspace, .newCloudMachine, .cloudVM:
-            return CloudMachinesFeature.isEnabled
-                && (isAuthenticated ?? (AppDelegate.shared?.auth?.accountFlow.isAuthenticated == true))
-        case .newBrowser, .newAgentChat:
-            return BrowserAvailabilitySettings.isEnabled()
+        case .newCloudWorkspace, .newCloudMachine, .cloudVM,
+             .newBrowser, .newAgentChat, .mobileConnect:
+            return false
         case .newSimulator:
             return CmdrFeatureFlags.shared.isSimulatorEnabled
-        case .mobileConnect:
-            return false
         case .newWorkspace, .newTerminal, .splitRight, .splitDown,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
             return true
         }
-    }
-
-    private func savedLayoutNames() -> [String] {
-        ((try? SavedLayoutStore().list()) ?? []).map(\.name)
-    }
-
-    private func resolvedBuiltInNewAgentChatAction(
-        cmdrConfigStore: CmdrConfigStore
-    ) -> CmdrResolvedConfigAction? {
-        // Agent chat opens a browser surface; hide it when browser surfaces
-        // are disabled, matching the command palette's browserDisabled gate.
-        guard CmdrFeatureFlags.shared.isAgentChatUIEnabled else { return nil }
-        guard BrowserAvailabilitySettings.isEnabled() else { return nil }
-        let actionID = CmdrSurfaceTabBarBuiltInAction.newAgentChat.configID
-        let action = cmdrConfigStore.resolvedAction(id: actionID)
-            ?? .builtIn(.newAgentChat)
-        guard shouldAppendBuiltInNewAgentChatMenuItem(
-            action,
-            actionID: actionID,
-            cmdrConfigStore: cmdrConfigStore
-        ) else {
-            return nil
-        }
-        return action
-    }
-
-    private func shouldAppendBuiltInNewAgentChatMenuItem(
-        _ action: CmdrResolvedConfigAction,
-        actionID: String,
-        cmdrConfigStore: CmdrConfigStore
-    ) -> Bool {
-        if action.newWorkspaceMenu == false { return false }
-        let configuredActionIDs = Set(cmdrConfigStore.newWorkspaceContextMenuItems.compactMap { item -> String? in
-            guard case .action(let menuAction) = item else { return nil }
-            return menuAction.action.id
-        })
-        if configuredActionIDs.contains(actionID) { return false }
-        return true
     }
 
     @objc func performNewWorkspaceContextMenuItem(_ sender: NSMenuItem) {
