@@ -1,8 +1,29 @@
 import AppKit
-import CmdrBrowser
 
 #if DEBUG
 extension TerminalController {
+    private static func parseShortcutCombo(_ combo: String) -> StoredShortcut? {
+        let tokens = combo.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let last = tokens.last, !last.isEmpty else { return nil }
+        var command = false, shift = false, option = false, control = false
+        for token in tokens.dropLast() {
+            switch token {
+            case "cmd", "command", "⌘": command = true
+            case "shift", "⇧": shift = true
+            case "opt", "option", "alt", "⌥": option = true
+            case "ctrl", "control", "⌃": control = true
+            default: return nil
+            }
+        }
+        return StoredShortcut(
+            key: last,
+            command: command,
+            shift: shift,
+            option: option,
+            control: control
+        )
+    }
+
     func setShortcut(_ args: String) -> String {
         let trimmed = args.trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
@@ -57,17 +78,9 @@ extension TerminalController {
             return "OK"
         }
 
-        guard let parsed = SyntheticKeyEventFactory.parseShortcutCombo(combo) else {
+        guard let shortcut = Self.parseShortcutCombo(combo) else {
             return "ERROR: Invalid combo. Example: cmd+ctrl+h"
         }
-
-        let shortcut = StoredShortcut(
-            key: parsed.storedKey,
-            command: parsed.modifierFlags.contains(.command),
-            shift: parsed.modifierFlags.contains(.shift),
-            option: parsed.modifierFlags.contains(.option),
-            control: parsed.modifierFlags.contains(.control)
-        )
         if action.usesNumberedDigitMatching,
            action.normalizedRecordedShortcut(shortcut) == nil {
             return "ERROR: Numbered shortcuts must use a digit key (1-9). Example: ctrl+1"

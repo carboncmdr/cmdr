@@ -1,5 +1,4 @@
 import CmdrFoundation
-import CmdrNotifications
 @_spi(CmdrHostTransport) import CmdrSidebar
 @_spi(CmdrHostTransport) import CmdrExtensionKit
 import AppKit
@@ -135,28 +134,8 @@ private struct CMDRSidebarExtensionLimitedChoiceStore {
 
 @MainActor
 final class CMDRSidebarSnapshotCache {
-    private struct CachedUnreadState: Equatable {
-        let unreadCount: Int
-        let latestNotification: String?
-
-        init(workspace: CmdrSidebarWorkspace) {
-            unreadCount = workspace.unreadCount
-            latestNotification = workspace.latestNotification
-        }
-
-        init(summary: SidebarWorkspaceUnreadSummary) {
-            unreadCount = summary.unreadCount
-            latestNotification = summary.latestNotificationText
-        }
-
-        var isEmpty: Bool {
-            unreadCount == 0 && latestNotification == nil
-        }
-    }
-
     private(set) var snapshot: CmdrSidebarSnapshot?
     private var workspaceIndexByID: [UUID: Int] = [:]
-    private var unreadStateByWorkspaceID: [UUID: CachedUnreadState] = [:]
 
     func replace(with next: CmdrSidebarSnapshot) -> CmdrSidebarSnapshot {
         guard let current = snapshot else {
@@ -173,40 +152,10 @@ final class CMDRSidebarSnapshotCache {
         return updated
     }
 
-    func applyUnread(_ unread: SidebarUnreadSnapshot) -> CmdrSidebarSnapshot? {
-        guard var next = snapshot else { return nil }
-        var candidateWorkspaceIDs = Set(unreadStateByWorkspaceID.keys)
-        candidateWorkspaceIDs.formUnion(unread.summaryByWorkspaceId.keys)
-        var changed = false
-        for workspaceID in candidateWorkspaceIDs {
-            guard let index = workspaceIndexByID[workspaceID] else { continue }
-            let state = CachedUnreadState(summary: unread.summary(forWorkspaceId: workspaceID))
-            guard unreadStateByWorkspaceID[workspaceID] != state else { continue }
-            next.workspaces[index].unreadCount = state.unreadCount
-            next.workspaces[index].latestNotification = state.latestNotification
-            if state.isEmpty {
-                unreadStateByWorkspaceID[workspaceID] = nil
-            } else {
-                unreadStateByWorkspaceID[workspaceID] = state
-            }
-            changed = true
-        }
-        guard changed else { return nil }
-        next.sequence &+= 1
-        snapshot = next
-        return next
-    }
-
     private func store(_ next: CmdrSidebarSnapshot) {
         snapshot = next
         workspaceIndexByID = Dictionary(
             uniqueKeysWithValues: next.workspaces.enumerated().map { ($1.id, $0) }
-        )
-        unreadStateByWorkspaceID = Dictionary(
-            uniqueKeysWithValues: next.workspaces.compactMap { workspace in
-                let state = CachedUnreadState(workspace: workspace)
-                return state.isEmpty ? nil : (workspace.id, state)
-            }
         )
     }
 }
@@ -217,7 +166,6 @@ struct CMDRInstalledExtensionSidebarHostView: View {
 
     var snapshotProvider: @MainActor () -> CmdrSidebarSnapshot
     var snapshotUpdateToken: UInt64 = 0
-    let unreadSource: SidebarUnreadModel
     var actionHandler: @MainActor (CmdrSidebarAction) -> CmdrSidebarActionResult
     var onUseDefaultSidebar: @MainActor () -> Void = {}
 
@@ -342,14 +290,6 @@ struct CMDRInstalledExtensionSidebarHostView: View {
                 actionHandler: actionHandler
             )
             await observeExtensionAvailability()
-        }
-        .background {
-            SidebarUnreadSnapshotObserver(source: unreadSource) { unreadSnapshot in
-                guard let snapshot = snapshotCache.applyUnread(unreadSnapshot) else {
-                    return
-                }
-                xpcHost.sendSnapshotDidChange(snapshot)
-            }
         }
         .onChange(of: snapshotUpdateToken) { _, _ in
             let snapshot = snapshotCache.replace(with: snapshotProvider())
@@ -504,7 +444,7 @@ struct CMDRInstalledExtensionSidebarHostView: View {
         .padding(.top, SidebarWorkspaceScrollInsets.workspaceList.top + 8)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TitlebarControlAnchorView { browserAnchorView = $0 })
+        .background(ExtensionSidebarAnchorView { browserAnchorView = $0 })
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.86))
     }
 
@@ -1461,5 +1401,24 @@ private final class CMDRSidebarHostXPCObject: NSObject, CMDRSidebarHostXPC {
                 reply(nil, error.localizedDescription as NSString)
             }
         }
+    }
+}
+
+
+private struct ExtensionSidebarAnchorView: NSViewRepresentable {
+    let onAnchor: (NSView?) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        onAnchor(view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        onAnchor(nsView)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: ()) {
+        _ = nsView
     }
 }

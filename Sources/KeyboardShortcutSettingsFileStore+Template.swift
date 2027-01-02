@@ -1,4 +1,3 @@
-import CmdrBrowser
 import CmdrFoundation
 import CmdrSettings
 import Foundation
@@ -50,7 +49,6 @@ extension CmdrSettingsFileStore {
     }
 
     private static func defaultTemplateSections() -> [[String: Any]] {
-        let fileEditorSettings = FilePreviewEditorSettings(defaults: .standard)
         let shortcutsBindings = Dictionary(
             uniqueKeysWithValues: KeyboardShortcutSettings.publicShortcutActions.map { action in
                 (action.rawValue, shortcutTemplateValue(action.defaultShortcut, usesNumberedDigits: action.usesNumberedDigitMatching))
@@ -68,7 +66,6 @@ extension CmdrSettingsFileStore {
                     "menuBarOnly": MenuBarOnlySettings.defaultMenuBarOnly,
                     "newWorkspacePlacement": SettingCatalog().app.newWorkspacePlacement.defaultValue.rawValue,
                     "goToWorkspaceOrder": SettingCatalog().app.goToWorkspaceOrder.defaultValue.rawValue,
-                    "forkConversationDefaultDestination": AgentConversationForkDefaultSettings.defaultDestination.rawValue,
                     "workspaceInheritWorkingDirectory": SettingCatalog().app.workspaceInheritWorkingDirectory.defaultValue,
                     "minimalMode": false,
                     "keepWorkspaceOpenWhenClosingLastSurface": !SettingCatalog().app.keepWorkspaceOpenWhenClosingLastSurface.defaultValue,
@@ -130,19 +127,9 @@ extension CmdrSettingsFileStore {
             ],
             [
                 "notifications": [
-                    "dockBadge": NotificationBadgeSettings.defaultDockBadgeEnabled,
-                    "titlebarBadge": NotificationBadgeSettings.defaultTitlebarBadgeEnabled,
                     "showInMenuBar": MenuBarExtraSettings.defaultShowInMenuBar,
-                    "unreadPaneRing": NotificationPaneRingSettings.defaultEnabled,
-                    "paneFlash": NotificationPaneFlashSettings.defaultEnabled,
-                    "paneFlashDoubleBlink": NotificationPaneFlashSettings.defaultDoubleBlink,
-                    "paneFlashOnTyping": NotificationPaneFlashSettings.defaultOnTyping,
-                    "paneFlashThemeColor": NotificationPaneFlashSettings.defaultThemeColor,
                     "paneFlashColor": NSNull(),
-                    "sound": NotificationSoundSettings.defaultValue,
-                    "customSoundFilePath": NotificationSoundSettings.defaultCustomFilePath,
                     "soundOverrides": [:],
-                    "command": NotificationSoundSettings.defaultCustomCommand,
                     "hooksMode": "append",
                     "hooks": [],
                 ],
@@ -174,8 +161,6 @@ extension CmdrSettingsFileStore {
                     "showPullRequests": SidebarWorkspaceDetailDefaults.showPullRequests,
                     "watchGitStatus": SidebarWorkspaceDetailDefaults.watchGitStatus,
                     "makePullRequestsClickable": SettingCatalog().sidebar.makePullRequestsClickable.defaultValue,
-                    "openPullRequestLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPullRequestLinksInCmdrBrowser,
-                    "openPortLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenSidebarPortLinksInCmdrBrowser,
                     "showSSH": SidebarWorkspaceDetailDefaults.showSSH,
                     "showPorts": SidebarWorkspaceDetailDefaults.showPorts,
                     "showLog": SidebarWorkspaceDetailDefaults.showLog,
@@ -234,22 +219,11 @@ extension CmdrSettingsFileStore {
                     "customSearchEngineName": BrowserSearchSettingsStore.defaultCustomSearchEngineName,
                     "customSearchEngineURLTemplate": BrowserSearchSettingsStore.defaultCustomSearchEngineURLTemplate,
                     "showSearchSuggestions": BrowserSearchSettingsStore.defaultSearchSuggestionsEnabled,
-                    "theme": BrowserThemeSettings.defaultMode.rawValue,
-                    "discardHiddenWebViews": BrowserHiddenWebViewDiscardPolicy.defaultEnabled,
-                    "hiddenWebViewDiscardMode": BrowserHiddenWebViewDiscardPolicy.defaultMode.rawValue,
-                    "hiddenWebViewMemoryBudgetMB": BrowserHiddenWebViewDiscardPolicy.defaultMemoryBudgetMB,
-                    "hiddenWebViewDiscardDelaySeconds": BrowserHiddenWebViewDiscardPolicy.defaultHiddenDelay,
-                    "autoRestoreUnloadedPages": BrowserHiddenWebViewDiscardPolicy.defaultAutoRestore,
                     "askWhereToSaveDownloads": SettingCatalog().browser.askWhereToSaveDownloads.defaultValue,
                     "showLinkHoverURL": SettingCatalog().browser.showLinkHoverURL.defaultValue,
-                    "openTerminalLinksInCmdrBrowser": BrowserLinkOpenSettings.defaultOpenTerminalLinksInCmdrBrowser,
-                    "interceptTerminalOpenCommandInCmdrBrowser": BrowserLinkOpenSettings.defaultInterceptTerminalOpenCommandInCmdrBrowser,
                     "hostsToOpenInEmbeddedBrowser": [String](),
                     "urlsToAlwaysOpenExternally": [String](),
-                    "insecureHttpHostsAllowedInEmbeddedBrowser": BrowserInsecureHTTPSettings.defaultAllowlistPatterns,
                     "urlAllowlist": BrowserURLAllowlistPolicy.defaultPatterns,
-                    "showImportHintOnBlankTabs": BrowserImportHintSettings.defaultShowOnBlankTabs,
-                    "reactGrabVersion": ReactGrabSettings.defaultVersion,
                 ],
             ],
             [
@@ -258,31 +232,6 @@ extension CmdrSettingsFileStore {
                     "browserTunnel": [
                         "allowOtherHosts": SettingCatalog().mobile.browserTunnelAllowOtherHosts.defaultValue,
                     ],
-                ],
-            ],
-            [
-                "markdown": [
-                    "fontSize": Int(MarkdownFontSizeSettings.defaultPointSize),
-                    "fontFamily": "",
-                    "maxWidth": Int(MarkdownMaxWidthSettings.defaultCSSPixels),
-                    "loadRemoteImages": MarkdownRemoteImageSettings.builtInDefault,
-                ],
-            ],
-            [
-                "fileEditor": [
-                    "wordWrap": FilePreviewWordWrapSettings.defaultEnabled,
-                    "syntaxHighlighting": fileEditorSettings.catalog.syntaxHighlighting.defaultValue,
-                    "lineNumbers": fileEditorSettings.catalog.lineNumbers.defaultValue,
-                    "indentGuides": fileEditorSettings.catalog.indentGuides.defaultValue,
-                    "currentLineHighlight": fileEditorSettings.catalog.currentLineHighlight.defaultValue,
-                    "tabWidth": fileEditorSettings.catalog.tabWidth.defaultValue,
-                    "autoSave": fileEditorSettings.catalog.autoSave.defaultValue,
-                    "autoSaveDelay": fileEditorSettings.catalog.autoSaveDelay.defaultValue,
-                ],
-            ],
-            [
-                "fileExplorer": [
-                    "doubleClickAction": FileExplorerDoubleClickActionSettings.defaultValue.rawValue,
                 ],
             ],
             [
