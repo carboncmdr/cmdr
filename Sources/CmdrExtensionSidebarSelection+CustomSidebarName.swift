@@ -1,4 +1,3 @@
-import CmdrSwiftRenderUI
 import Foundation
 import Darwin
 
@@ -48,9 +47,28 @@ extension CmdrExtensionSidebarSelection {
         sidebarsDirectory: URL,
         fileManager: FileManager = .default
     ) -> [String] {
-        CustomSidebarValidator(fileManager: fileManager)
-            .discover(in: sidebarsDirectory)
-            .map { $0.deletingPathExtension().lastPathComponent }
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: sidebarsDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return [] }
+        // Priority when several extensions share a base name: js > swift > json.
+        func priority(_ ext: String) -> Int {
+            switch ext {
+            case "js": return 3
+            case "swift": return 2
+            case "json": return 1
+            default: return 0
+            }
+        }
+        var nameByFile: [String: Int] = [:]
+        for url in entries {
+            let ext = url.pathExtension.lowercased()
+            let rank = priority(ext)
+            guard rank > 0 else { continue }
+            let name = url.deletingPathExtension().lastPathComponent
+            nameByFile[name] = max(nameByFile[name] ?? 0, rank)
+        }
+        return nameByFile.keys.sorted()
     }
 
     @discardableResult
@@ -81,7 +99,6 @@ extension CmdrExtensionSidebarSelection {
 
         do {
             try ensureCustomSidebarsDirectory(sidebarsDirectory, fileManager: fileManager)
-            let validator = CustomSidebarValidator(fileManager: fileManager)
             // Snapshot occupied names once. This includes entries the
             // validator cannot render (including dangling symlinks), so a
             // suffix candidate can never replace another process's path.
@@ -100,7 +117,7 @@ extension CmdrExtensionSidebarSelection {
             defer { try? fileManager.removeItem(at: stagingDirectory) }
             let stagedFile = stagingDirectory.appendingPathComponent("sidebar.\(normalizedExtension)")
             try source.write(to: stagedFile, atomically: false, encoding: .utf8)
-            guard validator.validate(fileURL: stagedFile).errorMessage == nil else {
+            guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return .invalidTemplate
             }
 

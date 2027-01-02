@@ -1,6 +1,5 @@
 import CmdrSettings
 import CmdrSidebar
-import CmdrSidebarGit
 import Foundation
 
 extension CmdrSettingsFileStore {

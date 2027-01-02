@@ -1,8 +1,66 @@
-import CmdrCloud
 import CmdrFoundation
 import CmdrSettings
+import AppKit
 import Darwin
 import Foundation
+
+/// MDM master switch for cmdr-mediated file transfer (`DisableFileTransfer`).
+///
+/// A managed refusal must be distinguishable from a transport failure so drop
+/// and paste handlers can explain it instead of beeping.
+enum ManagedFileTransferPolicy: Sendable {
+    private static let policy = ManagedDevicePolicy()
+
+    /// Whether a profile forces `DisableFileTransfer`.
+    static var isDisabled: Bool {
+        policy.isEnforced(.disableFileTransfer)
+    }
+
+    /// The user-facing message shown wherever a refusal surfaces.
+    static var disabledMessage: String {
+        String(
+            localized: "managedPolicy.fileTransfer.disabled",
+            defaultValue: "File transfer is disabled by your organization."
+        )
+    }
+
+    /// The failure handed to upload callers.
+    static func refusalError() -> NSError {
+        NSError(
+            domain: refusalErrorDomain,
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: disabledMessage]
+        )
+    }
+
+    static let refusalErrorDomain = "cmdr.managedPolicy.fileTransfer"
+
+    /// Whether `error` is this policy's refusal, as opposed to a transport failure.
+    static func isRefusal(_ error: Error) -> Bool {
+        (error as NSError).domain == refusalErrorDomain
+    }
+
+    /// Tells the user why the drop or paste did nothing.
+    static func presentRefusal() {
+        let message = disabledMessage
+        let detail = String(
+            localized: "managedPolicy.fileTransfer.refusalDetail",
+            defaultValue: "Cmdr did not upload the file. Your organization's device policy disables file transfer through Cmdr."
+        )
+        let present: @MainActor () -> Void = {
+            let alert = NSAlert()
+            alert.messageText = message
+            alert.informativeText = detail
+            alert.alertStyle = .informational
+            alert.runModal()
+        }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated(present)
+        } else {
+            DispatchQueue.main.async { MainActor.assumeIsolated(present) }
+        }
+    }
+}
 
 /// Runs a user-configured custom upload command (see ``TerminalUploadCommand``)
 /// in place of the built-in `scp`, once per dropped/pasted file, and produces the

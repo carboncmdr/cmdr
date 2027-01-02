@@ -1,10 +1,8 @@
-import CMDRAgentLaunch
-import CmdrFoundation
 import Foundation
 
 /// Resolves the shell command to save for each live terminal when capturing a
 /// workspace action: the tty's foreground process argv, cleaned so re-running
-/// it starts a fresh session (known agent resume flags stripped).
+/// it starts a fresh session.
 enum TerminalForegroundCommandCapture {
     /// Maximum UTF-8 byte length for a command replayed by typing it into a fresh shell.
     ///
@@ -14,60 +12,19 @@ enum TerminalForegroundCommandCapture {
     /// limit leaves room for the trailing newline and shell-integration prefix bytes.
     static let maxReplayableCommandUTF8Length = 1000
 
-    /// Foreground, non-shell command lines keyed by tty device id. Identity
-    /// comes from the workspace-owned panel→tty mapping — never from the
-    /// child process's ambient CMDR_* environment, which any foreground
-    /// process can override or carry stale.
+    /// Foreground, non-shell command lines keyed by tty device id.
+    ///
+    /// The foreground process snapshot service is not part of this slim build, so
+    /// live command capture reports no commands and layout capture falls back to
+    /// directories only.
     #if compiler(>=6.2)
     @concurrent
     #else
     @Sendable
     #endif
     static func liveCommands(forTTYDevices ttyDevices: Set<Int64>) async throws -> [Int64: String] {
-        guard !ttyDevices.isEmpty else { return [:] }
-        try Task.checkCancellation()
-        let snapshot = await CmdrTopProcessSnapshot.capture(
-            includeProcessDetails: true, includeCMDRScope: false, includeResources: false
-        )
-        guard snapshot.captureIsAvailable, snapshot.enumerationIsComplete else { throw ProcessSnapshotError.unavailable }
-        let processes = Array(snapshot.processesByPID.values)
-        var bestByTTY: [Int64: CmdrTopProcessInfo] = [:]
-        for process in processes {
-            guard let ttyDevice = process.ttyDevice,
-                  ttyDevices.contains(ttyDevice),
-                  let processGroupID = process.processGroupID,
-                  let terminalProcessGroupID = process.terminalProcessGroupID,
-                  processGroupID == terminalProcessGroupID,
-                  !isShellProcessName(process.name) else { continue }
-            if let existing = bestByTTY[ttyDevice] {
-                if isPreferred(process, over: existing) {
-                    bestByTTY[ttyDevice] = process
-                }
-            } else {
-                bestByTTY[ttyDevice] = process
-            }
-        }
-
-        var commands: [Int64: String] = [:]
-        for (ttyDevice, process) in bestByTTY {
-            guard process.processIdentity != nil,
-                  let arguments = CmdrTopProcessSnapshot.processArgumentsAndEnvironment(for: process),
-                  let command = commandLine(fromArgv: arguments.arguments),
-                  !command.isEmpty else { continue }
-            commands[ttyDevice] = command
-        }
-        return commands
-    }
-
-    /// Prefer the process-group leader (the command the shell launched); break
-    /// ties toward the older (lower) pid.
-    private static func isPreferred(_ candidate: CmdrTopProcessInfo, over existing: CmdrTopProcessInfo) -> Bool {
-        let candidateIsLeader = candidate.processGroupID == candidate.pid
-        let existingIsLeader = existing.processGroupID == existing.pid
-        if candidateIsLeader != existingIsLeader {
-            return candidateIsLeader
-        }
-        return candidate.pid < existing.pid
+        _ = ttyDevices
+        return [:]
     }
 
     static func isShellProcessName(_ rawName: String) -> Bool {
@@ -80,55 +37,17 @@ enum TerminalForegroundCommandCapture {
     ]
 
     /// Turns a captured argv into a re-runnable one-liner. argv[0] is preserved
-    /// verbatim for ordinary commands (it is the form the user invoked — bare
-    /// name, `./gradlew`, or an absolute path — and panes replay from their
-    /// saved cwd). node/bun-hosted package-manager agents keep their captured
-    /// runtime/script path while their agent tail is cleaned. Known agent argv
-    /// then goes through the shared provider-aware
-    /// `AgentLaunchSanitizer` so stale session/resume artifacts never replay,
-    /// and every token including the executable is shell-quoted so nothing
-    /// replays as shell syntax.
+    /// verbatim for ordinary commands (it is the form the user invoked). Every
+    /// token including the executable is shell-quoted so nothing replays as
+    /// shell syntax.
     static func commandLine(fromArgv argv: [String]) -> String? {
-        let runtimeUnwrapper = JavaScriptRuntimeAgentLaunchUnwrapper(
-            isKnownAgentExecutableName: { knownAgentKind(forExecutableName: $0) != nil },
-            stripsCmdrHookArguments: true
-        )
-        let argv = runtimeUnwrapper.unwrappedArgv(argv) ?? argv
         guard let executable = argv.first, !executable.isEmpty else { return nil }
         let executableName = (executable as NSString).lastPathComponent
         guard !executableName.isEmpty, !isShellProcessName(executableName) else { return nil }
-        var sanitizedArgv = argv
-        if let agentKind = knownAgentKind(forExecutableName: executableName) {
-            if let sanitized = AgentLaunchSanitizer.sanitizedLaunchArguments(
-                argv,
-                launcher: "",
-                fallbackKind: agentKind,
-                stripCmdrHookArguments: true
-            ) {
-                sanitizedArgv = sanitized
-            } else {
-                // Non-restorable launch form: save the bare CLI so the action
-                // starts a fresh session.
-                sanitizedArgv = [executable]
-            }
-            // A future strong wrapper marker may prove the user launched by
-            // bare name and the shim resolved it to this absolute binary. Hook
-            // config argv is user-controllable, so marker-less argv keeps its
-            // executable verbatim.
-            if !sanitizedArgv.isEmpty,
-               runtimeUnwrapper.containsCmdrWrapperInjectedHookArguments(argv) {
-                sanitizedArgv[0] = executableName
-            }
-        }
-        return sanitizedArgv.map(shellQuoted).joined(separator: " ")
+        return argv.map(shellQuoted).joined(separator: " ")
     }
 
-    /// Maps a foreground executable basename to the agent kind the shared
-    /// sanitizer understands. Built-in kinds match by raw value; binaries
-    /// whose basename differs from their kind (agy, cursor-agent, hermes,
-    /// arch-suffixed grok builds) map explicitly. Anything else is left
-    /// untouched — `RestorableAgentKind(rawValue:)` would also accept
-    /// arbitrary custom ids and sanitize flags of unrelated commands.
+    /// Maps a foreground executable basename to a known agent kind.
     static func knownAgentKind(forExecutableName name: String) -> String? {
         if knownAgentExecutables.contains(name) {
             return name
@@ -139,18 +58,13 @@ enum TerminalForegroundCommandCapture {
         if name.hasPrefix("grok-") {
             return "grok"
         }
-        if MuseExecutableName(name).isVersionedBinary {
-            return "muse"
-        }
         return nil
     }
 
-    /// `allCases` intentionally omits the registry-owned kinds (grok, pi,
-    /// antigravity, kimi, muse, ollama) so Vault registrations can override them; the
-    /// sanitizer still understands those kinds, so add their exact
-    /// executables back.
-    private static let knownAgentExecutables = Set(RestorableAgentKind.allCases.map(\.rawValue))
-        .union(["grok", "pi", "antigravity", "kimi", "muse", "ollama"])
+    private static let knownAgentExecutables: Set<String> = [
+        "claude", "codex", "cursor", "opencode", "rovodev", "grok", "pi",
+        "antigravity", "kimi", "muse", "ollama",
+    ]
 
     private static let agentExecutableAliases: [String: String] = [
         "agy": "antigravity",

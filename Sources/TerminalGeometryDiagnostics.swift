@@ -1,6 +1,13 @@
 import AppKit
-import CMDRMobileCore
 import CmdrTerminal
+
+/// App-owned diagnostics ring shared by terminal work measurement and geometry
+/// diagnostics.
+enum AppDiagnostics {
+    nonisolated static let log = DiagnosticLog()
+
+    private init() {}
+}
 
 /// App boundary for privacy-safe snapshots; it never reads terminal contents.
 @MainActor

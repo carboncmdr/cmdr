@@ -1,8 +1,6 @@
 import Foundation
-import CmdrCloudImagePaste
 import CmdrTerminal
 import AppKit
-import CmdrRemoteSession
 import UniformTypeIdentifiers
 
 enum TerminalImageTransferMode: Codable, Sendable {
@@ -11,6 +9,26 @@ enum TerminalImageTransferMode: Codable, Sendable {
     /// A clipboard read the terminal program started, such as OSC 52. It
     /// takes the pasteboard's plain-text flavor only, never files or images.
     case plainText
+}
+
+/// A detected SSH session a file drop or paste can upload into.
+struct DetectedSSHSession: Equatable, Sendable {
+    let destination: String
+    let port: Int?
+    let identityFile: String?
+    let sshOptions: [String]
+
+    init(
+        destination: String,
+        port: Int? = nil,
+        identityFile: String? = nil,
+        sshOptions: [String] = []
+    ) {
+        self.destination = destination
+        self.port = port
+        self.identityFile = identityFile
+        self.sshOptions = sshOptions
+    }
 }
 
 enum TerminalRemoteUploadTarget: Equatable {
@@ -36,16 +54,6 @@ enum TerminalImageTransferPreparedContent: Codable, Equatable, Sendable {
 
 enum TerminalImageTransferExecutionError: Error {
     case cancelled
-}
-
-// The app-side conformer of the session coordinator's transfer-cancellation
-// seam; the operation already provided every member by contract, the
-// extension only names the cancellation error the legacy controller threw
-// directly.
-extension TerminalImageTransferOperation: RemoteTransferCancelling {
-    var cancellationError: any Error {
-        TerminalImageTransferExecutionError.cancelled
-    }
 }
 
 final class TerminalImageTransferOperation: @unchecked Sendable {
@@ -307,7 +315,7 @@ enum TerminalImageTransferPlanner {
             // The native Cloud session owns both upload and remote paste. A
             // caller without that transport must fail instead of inserting a path.
             if let operation, !operation.finish() { return operation }
-            onFailure(CloudImagePasteError.unavailable)
+            onFailure(NSError(domain: "cmdr.imageTransfer", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "terminal.cloudPaste.unavailable", defaultValue: "Cloud image paste is unavailable.")]))
             return operation
         case .insertText(let text):
             if let operation, !operation.finish() {

@@ -22,7 +22,6 @@ let package = Package(
     dependencies: [
         .package(path: "../CmdrFoundation"),
         .package(path: "../CmdrTerminalCore"),
-        .package(path: "../../Shared/CMDRMobileCore"),
         .package(path: "../../Shared/CmdrTerminalPrediction"),
         .package(path: "../../Shared/CmdrGhosttyKit"),
         .package(path: "../../../vendor/bonsplit"),
@@ -34,7 +33,6 @@ let package = Package(
                 .product(name: "CmdrFoundation", package: "CmdrFoundation"),
                 .product(name: "CmdrTerminalCore", package: "CmdrTerminalCore"),
                 .product(name: "CmdrGhosttyKit", package: "CmdrGhosttyKit"),
-                .product(name: "CMDRMobileCore", package: "CMDRMobileCore"),
                 .product(name: "CmdrTerminalPrediction", package: "CmdrTerminalPrediction"),
                 .product(name: "Bonsplit", package: "bonsplit"),
             ],

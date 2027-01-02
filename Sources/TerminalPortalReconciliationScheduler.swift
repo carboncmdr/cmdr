@@ -1,5 +1,5 @@
 import Foundation
-import CMDRMobileCore
+import CmdrTerminal
 
 /// Owns the boundary between SwiftUI/AppKit callbacks and terminal portal mutations.
 ///
