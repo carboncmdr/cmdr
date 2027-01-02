@@ -1,5 +1,4 @@
 import AppKit
-import CMDRMobileCore
 import ObjectiveC
 import CmdrAppKitSupportUI
 import CmdrFoundation
@@ -852,7 +851,7 @@ final class WindowTerminalPortal: NSObject {
     /// evaluation site — when the AppKit sidebar branch mounts. The portal
     /// consumes a plain bool so the feature-flag lint's one-file rule holds.
     static var usesCoalescedAnchorFailsafe = false
-    private var pendingDeferredSurfaceRefreshes: [ObjectIdentifier: (reason: String, transition: TerminalWorkContext.Transition)] = [:]
+    private var pendingDeferredSurfaceRefreshes: [ObjectIdentifier: (reason: String)] = [:]
     private var lastDeferredSurfaceRefreshFrames: [ObjectIdentifier: NSRect] = [:]
     private var hasDeferredSurfaceRefreshScheduled = false
     private var hasExternalGeometrySyncScheduled = false
@@ -1238,9 +1237,6 @@ final class WindowTerminalPortal: NSObject {
         // runs pending inner layout before display on its own.
         let signature = externalGeometrySignature()
         if let last = lastHierarchySyncSignature, last == signature { return true }
-#if DEBUG
-        RemoteTmuxSizingDiagnostics.fullHierarchySyncCount += 1
-#endif
         installedContainerView?.layoutSubtreeIfNeeded()
         installedReferenceView?.layoutSubtreeIfNeeded()
         hostView.superview?.layoutSubtreeIfNeeded()
@@ -1305,9 +1301,6 @@ final class WindowTerminalPortal: NSObject {
             return
         }
         Self.currentlySynchronizingPortalId = ObjectIdentifier(self)
-#if DEBUG
-        RemoteTmuxSizingDiagnostics.externalGeometrySyncPassCount += 1
-#endif
         defer {
             Self.currentlySynchronizingPortalId = nil
             if resyncRequestedDuringPass {
@@ -1508,9 +1501,6 @@ final class WindowTerminalPortal: NSObject {
     }
 
     private func markDividerOverlayNeedingDisplay() {
-#if DEBUG
-        RemoteTmuxSizingDiagnostics.dividerOverlayRepaintCount += 1
-#endif
         dividerOverlayView.needsDisplay = true
 
         if paneSwapOverlayView.superview !== hostView {
@@ -1542,17 +1532,11 @@ final class WindowTerminalPortal: NSObject {
         guard let window else { return false }
         guard let (container, reference) = installedTargetIfStillValid(for: window) ?? installationTarget(for: window)
         else { return false }
-        let browserHost = preferredBrowserHost(in: container)
-
         if hostView.superview !== container ||
             installedContainerView !== container ||
             installedReferenceView !== reference {
             hostView.removeFromSuperview()
-            if let browserHost {
-                container.addSubview(hostView, positioned: .below, relativeTo: browserHost)
-            } else {
-                container.addSubview(hostView, positioned: .above, relativeTo: reference)
-            }
+            container.addSubview(hostView, positioned: .above, relativeTo: reference)
 
             // The portal owns hostView.frame — synchronizeHostFrameToReference
             // writes it from the reference's ACTUAL bounds on every sync pass,
@@ -1663,10 +1647,6 @@ final class WindowTerminalPortal: NSObject {
             return false
         }
         return viewIndex > referenceIndex
-    }
-
-    private func preferredBrowserHost(in container: NSView) -> WindowBrowserHostView? {
-        container.subviews.last(where: { $0 is WindowBrowserHostView }) as? WindowBrowserHostView
     }
 
 #if DEBUG
@@ -2114,9 +2094,9 @@ final class WindowTerminalPortal: NSObject {
                 // sidebar drag tick), a synchronous display here wedges in
                 // Metal. Defer to the next main-queue turn.
                 if syncLayout {
-                    hostedView.refreshSurfaceNow(reason: reason, transition: hostedView.terminalWorkTransition)
+                    hostedView.reconcileGeometryNow()
                 } else {
-                    deferSurfaceRefresh(forHostedId: hostedId, reason: reason + ".deferred", transition: hostedView.terminalWorkTransition)
+                    deferSurfaceRefresh(forHostedId: hostedId, reason: reason + ".deferred")
                 }
             }
         }
@@ -2151,14 +2131,14 @@ final class WindowTerminalPortal: NSObject {
         }
     }
 
-    func deferSurfaceRefresh(forHostedId hostedId: ObjectIdentifier, reason: String, transition: TerminalWorkContext.Transition) {
+    func deferSurfaceRefresh(forHostedId hostedId: ObjectIdentifier, reason: String) {
         guard let entry = entriesByHostedId[hostedId], let hostedView = entry.hostedView else { return }
         let frame = hostedView.frame
         guard lastDeferredSurfaceRefreshFrames[hostedId].map({ !Self.rectApproximatelyEqual($0, frame) }) ?? true else {
-            if transition != .unknown { pendingDeferredSurfaceRefreshes[hostedId] = (reason, transition) }; return
+            return
         }
         lastDeferredSurfaceRefreshFrames[hostedId] = frame
-        pendingDeferredSurfaceRefreshes[hostedId] = (reason, transition)
+        pendingDeferredSurfaceRefreshes[hostedId] = (reason)
         guard !hasDeferredSurfaceRefreshScheduled else { return }
         hasDeferredSurfaceRefreshScheduled = true
         DispatchQueue.main.async { [weak self] in
@@ -2172,7 +2152,7 @@ final class WindowTerminalPortal: NSObject {
                       entry.visibleInUI,
                       let hostedView = entry.hostedView,
                       !hostedView.isHidden else { continue }
-                hostedView.refreshSurfaceNow(reason: pendingReason.reason, transition: pendingReason.transition)
+                hostedView.reconcileGeometryNow()
             }
         }
     }
@@ -2573,9 +2553,9 @@ final class WindowTerminalPortal: NSObject {
                 // on Metal inside a live-resize transaction.
                 if entry.visibleInUI, !shouldHide, !hostedView.isHidden, !isWindowLiveResizeActive {
                     if syncLayout {
-                        hostedView.refreshSurfaceNow(reason: "portal.frameChange", transition: hostedView.terminalWorkTransition)
+                        hostedView.reconcileGeometryNow()
                     } else {
-                        deferSurfaceRefresh(forHostedId: hostedId, reason: "portal.frameChange.deferred", transition: hostedView.terminalWorkTransition)
+                        deferSurfaceRefresh(forHostedId: hostedId, reason: "portal.frameChange.deferred")
                     }
                 }
                 // A frame the user is watching move (drag tick) publishes now;
@@ -2624,9 +2604,9 @@ final class WindowTerminalPortal: NSObject {
             // a reveal cannot skip its redraw outright — the surface would
             // sit blank until later churn — so defer it one main-queue turn.
             if syncLayout, !isWindowLiveResizeActive {
-                hostedView.refreshSurfaceNow(reason: "portal.reveal", transition: hostedView.terminalWorkTransition == .unknown ? .reveal : hostedView.terminalWorkTransition)
+                hostedView.reconcileGeometryNow()
             } else {
-                deferSurfaceRefresh(forHostedId: hostedId, reason: "portal.reveal.deferred", transition: hostedView.terminalWorkTransition == .unknown ? .reveal : hostedView.terminalWorkTransition)
+                deferSurfaceRefresh(forHostedId: hostedId, reason: "portal.reveal.deferred")
             }
         }
 
