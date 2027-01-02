@@ -72,7 +72,7 @@ extension TerminalController: ControlSystemContext {
                     let workspaceNode = controlSystemTreeWorkspaceNode(
                         workspace: workspace,
                         index: workspaceIndex,
-                        selected: workspace.id == manager.selectedTabId,
+                        selected: workspace.id == manager.selectedTabId
                     )
                     windows = [
                         ControlSystemTreeWindowNode(
@@ -94,7 +94,7 @@ extension TerminalController: ControlSystemContext {
                     return controlSystemTreeWorkspaceNode(
                         workspace: workspace,
                         index: workspaceIndex,
-                        selected: selected,
+                        selected: selected
                     )
                 }
 
