@@ -1,8 +1,6 @@
-import CMDRMobileCore
 import CmdrSettings
 import Foundation
 import Observation
-import PostHog
 import os
 
 /// PostHog-backed runtime feature flags for the macOS app (PostHog project
@@ -53,12 +51,22 @@ final class CmdrFeatureFlags {
 
     private static let overrideKeyPrefix = "cmdr.flags.override."
     private static let remoteCacheKeyPrefix = "cmdr.flags.remote."
-    private static let releaseControlProductWideDistinctID = "cmdr-desktop-release-control"
-    private static let releaseControlDistinctIDKey = "cmdr.flags.releaseControlDistinctID"
-    private static let releaseControlDistinctIDPrefix =
-        releaseControlProductWideDistinctID + "-"
-    private nonisolated static let maximumPostHogControlPlaneResponseBytes = 1_048_576
-    private nonisolated static let releaseControlRetryAfterGate = CmxRetryAfterGate()
+    // FLAG(key: cloud-machines-enabled-release, owner: lawrencecchen,
+    //      reviewBy: 2027-01-19, defaultWhenUnavailable: true)
+    // Kept only so the flag inspector and MDM override capability keep a
+    // stable Cloud key; Cloud delivery itself is retired in this build.
+    nonisolated static let cloudMachinesFlag = CmdrFeatureFlagDefinition(
+        key: "cloud-machines-enabled-release",
+        title: String(
+            localized: "featureFlags.cloudMachines.title",
+            defaultValue: "Cloud Machines"
+        ),
+        flagDescription: String(
+            localized: "featureFlags.cloudMachines.description",
+            defaultValue: "Runs workspaces on managed Cloud Machines."
+        ),
+        defaultWhenUnavailable: CmdrFeatureFlags.cloudMachinesDefault
+    )
 
     // FLAG(key: sidebar-appkit-list-experiment, owner: lawrencecchen,
     //      reviewBy: 2026-11-16, defaultWhenUnavailable: true)
@@ -401,7 +409,7 @@ final class CmdrFeatureFlags {
     }
 
     var isWindowHintsEnabled: Bool {
-        effectiveValue(for: Self.windowHintsFlag) || ClickByHintPreview.isOptedIn()
+        effectiveValue(for: Self.windowHintsFlag)
     }
 
     var isConversationSidebarAvailable: Bool {
@@ -434,10 +442,6 @@ final class CmdrFeatureFlags {
     private let remoteFlagValueProvider: (String) -> Any?
     @ObservationIgnored
     private let remoteFlagLoader: @Sendable () async -> [String: Bool]?
-    @ObservationIgnored
-    private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored
-    private var refreshTimer: Timer?
 
     private var localOverridesByKey: [String: Bool] = [:]
     private var remoteValuesByKey: [String: Bool] = [:]
@@ -454,8 +458,8 @@ final class CmdrFeatureFlags {
     init(
         defaults: UserDefaults = .standard,
         overrideCapability: CmdrFeatureFlagOverrideCapability = .init(),
-        telemetryEnabled: Bool = TelemetrySettings.enabledForCurrentLaunch,
-        remoteFlagValueProvider: @escaping (String) -> Any? = { PostHogSDK.shared.getFeatureFlag($0) },
+        telemetryEnabled: Bool = false,
+        remoteFlagValueProvider: @escaping (String) -> Any? = { _ in nil },
         remoteFlagLoader: (@Sendable () async -> [String: Bool]?)? = nil,
         publishesOffMainSnapshot: Bool = false,
         pinsFlagsToLocalValues: Bool = CmdrFeatureFlags.pinsFlagsToLocalValuesForCurrentLaunch
@@ -479,20 +483,7 @@ final class CmdrFeatureFlags {
                 defaults.set(false, forKey: Self.overrideDefaultsKey(for: Self.cloudMachinesFlag.key))
             }
         }
-        if let remoteFlagLoader {
-            self.remoteFlagLoader = remoteFlagLoader
-        } else {
-            let target = Self.releaseControlTarget(
-                telemetryEnabled: telemetryEnabled,
-                defaults: defaults
-            )
-            self.remoteFlagLoader = {
-                await CmdrFeatureFlags.loadPostHogControlPlaneFlags(
-                    distinctID: target.distinctID,
-                    personProperties: target.personProperties
-                )
-            }
-        }
+        self.remoteFlagLoader = remoteFlagLoader
         localOverridesByKey = Self.allFlags.reduce(into: [:]) { values, definition in
             if let value = Self.storedOverrideValue(for: definition.key, defaults: defaults) {
                 values[definition.key] = value
@@ -521,199 +512,8 @@ final class CmdrFeatureFlags {
     /// enabled. Opted-out launches use one product-wide ID without targeting
     /// properties, preserving a non-identifying emergency kill switch.
     func start() {
-        guard refreshTimer == nil else { return }
-        refreshRemoteFlags()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshRemoteFlags() }
-        }
-    }
-
-    private func refreshRemoteFlags() {
-        guard !pinsFlagsToLocalValues else { return }
-        guard refreshTask == nil else { return }
-        let loader = remoteFlagLoader
-        refreshTask = Task { @MainActor [weak self] in
-            let values = await loader()
-            guard let self else { return }
-            self.refreshTask = nil
-            guard let values, !Task.isCancelled else { return }
-            self.applyRemoteFlagValues(values)
-        }
-    }
-
-    private func applyRemoteFlagValues(_ values: [String: Bool]) {
-        let previousResolutions = resolutionsByKey
-        for definition in Self.allFlags {
-            if let value = values[definition.key] {
-                remoteValuesByKey[definition.key] = value
-                defaults.set(value, forKey: Self.remoteCacheKey(for: definition.key))
-            } else {
-                remoteValuesByKey.removeValue(forKey: definition.key)
-                defaults.removeObject(forKey: Self.remoteCacheKey(for: definition.key))
-            }
-        }
-        recomputeEffectiveValues()
-        postChangeIfNeeded(previousResolutions: previousResolutions)
-    }
-
-    static func postHogControlPlaneRequest(
-        telemetryEnabled: Bool = TelemetrySettings.enabledForCurrentLaunch,
-        defaults: UserDefaults = .standard,
-        bundle: Bundle = .main
-    ) -> URLRequest? {
-        let target = releaseControlTarget(
-            telemetryEnabled: telemetryEnabled,
-            defaults: defaults,
-            bundle: bundle
-        )
-        return postHogControlPlaneRequest(
-            distinctID: target.distinctID,
-            personProperties: target.personProperties
-        )
-    }
-
-    private static func releaseControlTarget(
-        telemetryEnabled: Bool,
-        defaults: UserDefaults,
-        bundle: Bundle = .main
-    ) -> (distinctID: String, personProperties: [String: String]) {
-        guard telemetryEnabled else {
-            return (releaseControlProductWideDistinctID, [:])
-        }
-        return (
-            releaseControlDistinctID(defaults: defaults),
-            releaseControlPersonProperties(bundle: bundle)
-        )
-    }
-
-    private static func releaseControlDistinctID(defaults: UserDefaults) -> String {
-        if let existing = defaults.string(forKey: releaseControlDistinctIDKey),
-           existing.hasPrefix(releaseControlDistinctIDPrefix),
-           UUID(uuidString: String(existing.dropFirst(releaseControlDistinctIDPrefix.count))) != nil {
-            return existing
-        }
-        let distinctID = releaseControlDistinctIDPrefix + UUID().uuidString.lowercased()
-        defaults.set(distinctID, forKey: releaseControlDistinctIDKey)
-        return distinctID
-    }
-
-    private static func releaseControlPersonProperties(
-        bundle: Bundle = .main
-    ) -> [String: String] {
-        var properties = [
-            "$os": "macOS",
-            "cmdr_architecture": releaseControlArchitecture,
-        ]
-        if let version = bundle.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String, !version.isEmpty {
-            properties["$app_version"] = version
-        }
-        if let build = bundle.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String, !build.isEmpty {
-            properties["$app_build"] = build
-        }
-        return properties
-    }
-
-    private static var releaseControlArchitecture: String {
-        #if arch(arm64)
-        "arm64"
-        #elseif arch(x86_64)
-        "x86_64"
-        #else
-        "unknown"
-        #endif
-    }
-
-    nonisolated private static func postHogControlPlaneRequest(
-        distinctID: String,
-        personProperties: [String: String]
-    ) -> URLRequest? {
-        guard let url = URL(string: "https://cmdr.com/api/client-config") else { return nil }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 10
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let context: [String: Any] = personProperties.isEmpty
-            ? [:]
-            : ["personProperties": personProperties]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "distinctId": distinctID,
-            "context": context,
-        ])
-        return request
-    }
-
-    nonisolated private static func loadPostHogControlPlaneFlags(
-        distinctID: String,
-        personProperties: [String: String]
-    ) async -> [String: Bool]? {
-        guard (try? await releaseControlRetryAfterGate.wait()) != nil else { return nil }
-        guard let request = postHogControlPlaneRequest(
-            distinctID: distinctID,
-            personProperties: personProperties
-        ) else { return nil }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 10
-        configuration.timeoutIntervalForResource = 15
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        guard let (bytes, response) = try? await session.bytes(for: request),
-              let http = response as? HTTPURLResponse else { return nil }
-        if http.statusCode == 429 {
-            let seconds = CmxRetryAfterPolicy().seconds(
-                from: http,
-                defaultSeconds: CmxRetryAfterPolicy().defaultRateLimitSeconds
-            ) ?? CmxRetryAfterPolicy().defaultRateLimitSeconds
-            await releaseControlRetryAfterGate.extend(by: seconds)
-            return nil
-        }
-        guard (200..<300).contains(http.statusCode),
-              response.expectedContentLength < 0
-                || response.expectedContentLength <= maximumPostHogControlPlaneResponseBytes,
-              let data = try? await boundedPostHogControlPlaneData(
-                  from: bytes,
-                  maximumByteCount: maximumPostHogControlPlaneResponseBytes
-              )
-        else { return nil }
-        return postHogControlPlaneFlagValues(from: data)
-    }
-
-    nonisolated static func boundedPostHogControlPlaneData<Bytes: AsyncSequence>(
-        from bytes: Bytes,
-        maximumByteCount: Int
-    ) async throws -> Data? where Bytes.Element == UInt8 {
-        guard maximumByteCount >= 0 else { return nil }
-        var data = Data()
-        data.reserveCapacity(min(maximumByteCount, 16 * 1_024))
-        for try await byte in bytes {
-            guard data.count < maximumByteCount else { return nil }
-            data.append(byte)
-        }
-        return data
-    }
-
-    nonisolated static func postHogControlPlaneFlagValues(
-        from data: Data
-    ) -> [String: Bool]? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              object["errorsWhileComputingFlags"] as? Bool == false,
-              let values = object["featureFlags"] as? [String: Any] else { return nil }
-        return values.reduce(into: [String: Bool]()) { result, entry in
-            if let value = entry.value as? Bool {
-                result[entry.key] = value
-            } else if let value = entry.value as? NSNumber {
-                result[entry.key] = value.boolValue
-            } else if let value = entry.value as? String {
-                switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-                case "true", "1", "yes", "on": result[entry.key] = true
-                case "false", "0", "no", "off": result[entry.key] = false
-                default: break
-                }
-            }
-        }
+        // Remote flag delivery is retired in this build; values come from
+        // persisted overrides and each flag's local default.
     }
 
     func effectiveValue(for definition: CmdrFeatureFlagDefinition) -> Bool {

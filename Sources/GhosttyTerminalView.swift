@@ -1,9 +1,6 @@
-import CmdrCloudBannerCore
-import CmdrCloud
 import Foundation
 import CmdrAppKitSupportUI
 import CmdrTerminal
-import CmdrTerminalSharing
 import CmdrFoundation
 import CmdrPanes
 import CmdrTerminalCore
@@ -21,8 +18,6 @@ import Darwin
 import Carbon.HIToolbox
 import os
 import Bonsplit
-import CMDRAgentLaunch
-import CMDRMobileCore
 import IOSurface
 import UniformTypeIdentifiers
 enum GhosttyStartupAppearancePreviewState {
@@ -76,7 +71,8 @@ private func cmdrRuntimeReadClipboardCallback(
 /// rules the embedded browser uses.
 struct TerminalBrowserHostNormalizer: BrowserHostNormalizing {
     func normalizedHost(_ rawHost: String) -> String? {
-        BrowserInsecureHTTPSettings.normalizeHost(rawHost)
+        let trimmed = rawHost.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     func navigableWebURL(_ input: String) -> URL? {
@@ -233,7 +229,6 @@ class GhosttyApp {
     }
 
     static let shared = GhosttyApp()
-    fileprivate let desktopNotificationIngress = GhosttyDesktopNotificationIngress()
 
     // MARK: Transitional terminal engine/services composition
     //
@@ -3300,17 +3295,7 @@ class GhosttyApp {
                 return performOnMain {
                     guard let app = AppDelegate.shared,
                           let tabManager = app.tabManagerFor(tabId: tabId) ?? app.tabManager else { return false }
-                    let result = tabManager.cycleSplitFocus(tabId: tabId, forward: forward)
-#if DEBUG
-                    if result {
-                        GotoSplitCycleUITestSupport().recordCycleMoveIfNeeded(
-                            tabManager: tabManager,
-                            tabId: tabId,
-                            forward: forward
-                        )
-                    }
-#endif
-                    return result
+                    return tabManager.cycleSplitFocus(tabId: tabId, forward: forward)
                 }
             }
             // Directional navigation uses spatial positioning
@@ -3467,33 +3452,13 @@ class GhosttyApp {
             return true
         case GHOSTTY_ACTION_PWD:
             let pwdAction = action.action.pwd
-            let geometry = pwdAction.scrollbar.map {
-                NotificationScrollRestoreGeometry(
-                    scrollbar: GhosttyScrollbar(c: $0.pointee),
-                    rowSpaceRevision: pwdAction.scrollbar_revision
-                )
-            }
             handleCurrentDirectoryAction(
                 pwdAction.pwd.flatMap { String(cString: $0) } ?? "",
-                authoritativeGeometry: geometry,
+                authoritativeGeometry: nil,
                 surfaceView: surfaceView
             )
             return true
         case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
-            guard let tabId = callbackTabId ?? surfaceView.tabId,
-                  let surfaceId = callbackSurfaceId ?? surfaceView.terminalSurface?.id else { return true }
-            let actionTitle = action.action.desktop_notification.title
-                .flatMap { String(cString: $0) } ?? ""
-            let actionBody = action.action.desktop_notification.body
-                .flatMap { String(cString: $0) } ?? ""
-            desktopNotificationIngress.submit(GhosttyDesktopNotificationRequest(
-                tabId: tabId,
-                surfaceId: surfaceId,
-                hookDirectory: surfaceView.currentDirectoryActionDispatcher.directorySnapshot()
-                    ?? surfaceView.terminalSurface?.requestedWorkingDirectory,
-                title: actionTitle,
-                body: actionBody
-            ))
             return true
         case GHOSTTY_ACTION_COLOR_CHANGE:
             let change = action.action.color_change
@@ -3851,15 +3816,9 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         #endif
     }
 
-    private lazy var remoteFilePreviewCoordinator = RemoteTerminalFilePreviewCoordinator(
-        defaults: .standard,
-        transport: ProcessSSHFileExplorerTransport.shared,
-        cacheDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("cmdr-remote-terminal-previews")
-    )
-
     func openRemoteFilePreview(tokens: [String]) -> Bool {
-        guard let terminalSurface, let workspace = terminalSurface.owningWorkspace() else { return false }
-        return remoteFilePreviewCoordinator.open(workspace: workspace, sourcePanelID: terminalSurface.id, tokens: tokens)
+        _ = tokens
+        return false
     }
 
     weak var terminalSurface: TerminalSurface?
@@ -5864,11 +5823,9 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
             TerminalPredictionCenter.shared.register(
                 surfaceID: surfaceID,
                 isRemote: { [weak self] in
-                    guard let terminalSurface = self?.terminalSurface else { return false }
-                    return TerminalRemoteMachineClassification.runsOnAnotherMachine(
-                        surfaceID: terminalSurface.id,
-                        workspaceID: terminalSurface.tabId
-                    )
+                    guard let terminalSurface = self?.terminalSurface,
+                          let workspace = terminalSurface.owningWorkspace() else { return false }
+                    return workspace.isRemoteTerminalSurface(terminalSurface.id)
                 },
                 isAlternateScreen: { [weak self] in
                     self?.terminalSurface?.isAlternateScreenActive() ?? false
@@ -6676,9 +6633,9 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         case .startSearch:
             _ = performBindingAction("start_search")
         case .searchNext:
-            _ = TerminalSearchNavigation.next.perform { performBindingAction($0, repeatCount: count) }
+            _ = performBindingAction("search_next")
         case .searchPrevious:
-            _ = TerminalSearchNavigation.previous.perform { performBindingAction($0, repeatCount: count) }
+            _ = performBindingAction("search_previous")
         case let .adjustSelection(direction):
             if keyboardCopyModeVisualLineActive {
                 adjustKeyboardCopyModeVisualLineSelection(direction, count: count, surface: surface)
@@ -10191,41 +10148,8 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         onTextCompletion: @escaping () -> Void = {}
     ) -> Bool {
         guard plan != .reject else { return false }
-        if case .pasteCloudImages(let urls) = plan {
-            MainActor.assumeIsolated {
-                guard let terminalSurface else {
-                    GhosttyApp.terminalPasteboard.cleanupTransferredTemporaryImageFiles(urls)
-                    return
-                }
-                let operation = operation ?? TerminalImageTransferOperation()
-                let lease = CloudImagePasteInputLease(view: self, operation: operation)
-                terminalSurface.hostedView.beginImageTransferIndicator(
-                    for: operation,
-                    onCancel: {
-                        lease.finish()
-                        onCancel()
-                    }
-                )
-                let task = Task { @MainActor in
-                    defer {
-                        lease.finish()
-                        terminalSurface.hostedView.endImageTransferIndicator(for: operation)
-                        onTextCompletion()
-                    }
-                    do {
-                        try await terminalSurface.pasteCloudImages(
-                            urls,
-                            operation: operation
-                        )
-                    } catch is CancellationError {
-                        _ = operation.cancel()
-                    } catch {
-                        _ = operation.finish()
-                    }
-                }
-                operation.installCancellationHandler { task.cancel() }
-            }
-            return true
+        if case .pasteCloudImages = plan {
+            return false
         }
         let operation = operation ?? {
             if case .uploadFiles = plan {
@@ -10272,15 +10196,9 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
                     }
                 )
             },
-            uploadDetectedSSH: { session, fileURLs, operation, finish in
-                session.uploadDroppedFiles(
-                    fileURLs,
-                    operation: operation,
-                    completion: { result in
-                        finish(result)
-                        GhosttyApp.terminalPasteboard.cleanupTransferredTemporaryImageFiles(fileURLs)
-                    }
-                )
+            uploadDetectedSSH: { _, fileURLs, _, finish in
+                GhosttyApp.terminalPasteboard.cleanupTransferredTemporaryImageFiles(fileURLs)
+                finish(.failure(NSError(domain: "cmdr.remote.drop", code: 4)))
             },
             insertText: { [weak self, weak originHostedView] text in
                 let send = {
@@ -10489,9 +10407,6 @@ final class GhosttySurfaceScrollView: NSView {
     private let scrollView: GhosttyScrollView
     private let documentView: NSView
     let surfaceView: GhosttyNSView
-    /// Shared-terminal bounds (docs/shared-terminal-sizing.md); supersedes the
-    /// legacy phone border while a snapshot is shown.
-    let terminalSizeBoundsOverlayView = TerminalSizeBoundsOverlayView()
     private let inactiveOverlayView: GhosttyFlashOverlayView
     private var inactiveOverlayColor: NSColor = .clear
     private var inactiveOverlayOpacity: CGFloat = 0
@@ -10502,8 +10417,6 @@ final class GhosttySurfaceScrollView: NSView {
     private let notificationRingLayer: CAShapeLayer
     private let flashOverlayView: GhosttyFlashOverlayView
     private let flashLayer: CAShapeLayer
-    let cloudTerminalOverlay = CloudTerminalOverlayCoordinator()
-    private var cloudTerminalReconnectOverlayView: CloudTerminalReconnectOverlayView? { cloudTerminalOverlay.overlay }
     var hasVisibilityRevealRefreshScheduled = false
     var pendingVisibilityRefreshTransition: TerminalWorkContext.Transition = .unknown
     /// Active reconciliation origin; asynchronous refreshes capture it before return.
@@ -10537,20 +10450,15 @@ final class GhosttySurfaceScrollView: NSView {
     private let imageTransferIndicatorView: NSVisualEffectView
     private let imageTransferIndicatorSpinner: NSProgressIndicator
     private let imageTransferCancelButton: NSButton
-    private var searchOverlayHostingView: NSHostingView<SurfaceSearchOverlayRoot>?
-    private let deferredSearchOverlayMutationScheduler = MainActorDeferredActionScheduler()
     private let imageTransferIndicatorShowScheduler = MainActorDeferredActionScheduler()
     private lazy var pasteFailureNoticePresenter = TerminalPasteFailureNoticePresenter()
     private var activeImageTransferOperation: TerminalImageTransferOperation?
     private var activeImageTransferCancelHandler: (() -> Void)?
-    private var lastSearchOverlayStateID: ObjectIdentifier?
-    private var searchOverlayMutationGeneration: UInt64 = 0
     private var observers: [NSObjectProtocol] = []
     private var windowObservers: [NSObjectProtocol] = []
     private var scrollbarTrackingArea: NSTrackingArea?
     private var isLiveScrolling = false
     private var lastSentRow: Int?
-    var notificationScrollRestoreState = NotificationScrollRestoreState()
     /// Single source of truth for terminal follow/review intent. Layout and
     /// document reflow may move AppKit bounds transiently, but they never write
     /// this state; only user scroll gestures, explicit restores, and
@@ -10823,7 +10731,6 @@ final class GhosttySurfaceScrollView: NSView {
         backgroundView.terminalScrollView = scrollView
         addSubview(backgroundView)
         addSubview(scrollView)
-        addSubview(terminalSizeBoundsOverlayView, positioned: .above, relativeTo: scrollView)
         paneDropTargetView.hostedView = self
         addSubview(paneDropTargetView, positioned: .above, relativeTo: nil)
         synchronizeScrollbarAppearance()
@@ -11075,13 +10982,6 @@ final class GhosttySurfaceScrollView: NSView {
             self.scheduleAutomaticFirstResponderApply(reason: "surfaceDidBecomeReady")
         })
         observers.append(NotificationCenter.default.addObserver(
-            forName: .workspaceRemoteConnectionPresentationDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            self?.handleWorkspaceRemoteConnectionPresentationDidChange(notification)
-        })
-        observers.append(NotificationCenter.default.addObserver(
             forName: .ghosttyDidReceiveWheelScroll,
             object: surfaceView,
             // Every producer is ``GhosttyNSView.scrollWheel`` on the main
@@ -11095,7 +10995,6 @@ final class GhosttySurfaceScrollView: NSView {
                     as? Bool == true {
                     self.scrollbackViewportIntent = self.scrollbackViewportIntent
                         .cancellingExplicitScrollbarSync()
-                    self.cancelPendingNotificationScrollRestoreForUserInput()
                     return
                 }
                 let requiresAuthoritativeResponse =
@@ -11104,7 +11003,6 @@ final class GhosttySurfaceScrollView: NSView {
                 self.beginExplicitScrollbarSync(
                     requiresAuthoritativeResponse: requiresAuthoritativeResponse
                 )
-                self.cancelPendingNotificationScrollRestoreForUserInput()
             }
         })
         observers.append(NotificationCenter.default.addObserver(
@@ -11184,12 +11082,7 @@ final class GhosttySurfaceScrollView: NSView {
     override var safeAreaInsets: NSEdgeInsets { NSEdgeInsetsZero }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        if let overlay = cloudTerminalReconnectOverlayView,
-           overlay.superview === self,
-           let hit = overlay.hitTest(convert(point, to: overlay)) {
-            return hit
-        }
-        return super.hitTest(point)
+        super.hitTest(point)
     }
 
     // Avoid stealing focus on scroll; focus is managed explicitly by the surface view.
@@ -11304,9 +11197,6 @@ final class GhosttySurfaceScrollView: NSView {
             size: CGSize(width: targetSize.width, height: documentView.frame.height)
         )
         _ = setFrameIfNeeded(documentView, to: targetDocumentFrame)
-        if setFrameIfNeeded(terminalSizeBoundsOverlayView, to: contentFrame) {
-            terminalSizeBoundsOverlayView.refreshGeometry()
-        }
         _ = setFrameIfNeeded(inactiveOverlayView, to: bounds)
         _ = setFrameIfNeeded(paneDropTargetView, to: bounds)
         if let zone = activeDropZone {
@@ -11329,11 +11219,6 @@ final class GhosttySurfaceScrollView: NSView {
         _ = setFrameIfNeeded(flashOverlayView, to: bounds)
         _ = setFrameIfNeeded(linkHoverIndicatorView, to: contentFrame)
         _ = setFrameIfNeeded(passwordInputIndicatorView, to: contentFrame)
-        if let cloudTerminalReconnectOverlayView { _ = setFrameIfNeeded(cloudTerminalReconnectOverlayView, to: contentFrame) }
-        synchronizeCloudTerminalReconnectOverlay()
-        if let overlay = searchOverlayHostingView {
-            _ = setFrameIfNeeded(overlay, to: contentFrame)
-        }
         bringPaneDropTargetToFrontIfNeeded()
         updateNotificationRingPath()
         updateFlashPath(style: lastFlashStyle)
@@ -11360,65 +11245,11 @@ final class GhosttySurfaceScrollView: NSView {
         sessionContentWidthPresentation.contentFrame(in: bounds)
     }
 
-    /// Shows (or clears) a shared terminal's size state over this pane.
-    func setTerminalSharingSnapshot(
-        _ snapshot: TerminalSharingSnapshot?,
-        surface: TerminalSurface?,
-        onShowSizePanel: @escaping () -> Void,
-        onReattach: @escaping (Bool) -> Void
-    ) {
-        let overlay = terminalSizeBoundsOverlayView
-        overlay.terminalSurface = surface
-        overlay.onShowSizePanel = onShowSizePanel
-        overlay.onReattach = onReattach
-        overlay.update(snapshot: snapshot)
-    }
-
     @discardableResult
     private func setFrameIfNeeded(_ view: NSView, to frame: CGRect) -> Bool {
         guard !Self.rectApproximatelyEqual(view.frame, frame) else { return false }
         view.frame = frame
         return true
-    }
-
-    private func handleWorkspaceRemoteConnectionPresentationDidChange(_ notification: Notification) {
-        guard let terminalSurface = surfaceView.terminalSurface else {
-            synchronizeCloudTerminalReconnectOverlay()
-            return
-        }
-        if let workspace = notification.object as? Workspace,
-           workspace.id != terminalSurface.tabId {
-            return
-        }
-        synchronizeCloudTerminalReconnectOverlay()
-    }
-
-    private func currentCloudTerminalReconnectPresentation() -> CloudTerminalReconnectOverlayPolicy.Presentation? {
-        guard let terminalSurface = surfaceView.terminalSurface,
-              let workspace = terminalSurface.owningWorkspace() else {
-            return nil
-        }
-        return workspace.cloudTerminalReconnectOverlayPresentation(forSurfaceId: terminalSurface.id)
-    }
-
-    func synchronizeCloudTerminalReconnectOverlay() {
-        let legacyPresentation = cloudTerminalOverlay.session == nil ? currentCloudTerminalReconnectPresentation() : nil
-        guard cloudTerminalOverlay.session != nil || cloudTerminalOverlay.endedPresentation != nil
-            || legacyPresentation != nil || cloudTerminalOverlay.overlay != nil else { return }
-        cloudTerminalOverlay.synchronize(
-            hostedView: self,
-            contentFrame: sessionContentFrame,
-            legacyPresentation: legacyPresentation,
-            onReconnect: { [weak self] in
-                guard let terminalSurface = self?.surfaceView.terminalSurface,
-                      let workspace = terminalSurface.owningWorkspace() else { return }
-                _ = workspace.reconnectCloudTerminalSurface(surfaceId: terminalSurface.id)
-            }
-        )
-        if let overlay = cloudTerminalReconnectOverlayView, overlay.superview === self {
-            updateKeyboardCopyModeBadgeZOrder(relativeTo: overlay)
-            updateImageTransferIndicatorZOrder(relativeTo: overlay)
-        }
     }
 
     private func sizeApproximatelyEqual(_ lhs: CGSize, _ rhs: CGSize, epsilon: CGFloat = 0.0001) -> Bool {
@@ -11602,7 +11433,6 @@ final class GhosttySurfaceScrollView: NSView {
         // has produced a real host size instead of a transient 1x1 placeholder.
         guard bounds.width > 1, bounds.height > 1 else { return }
         _ = synchronizeGeometryAndContent()
-        synchronizeCloudTerminalReconnectOverlay()
     }
 
     func setFocusHandler(_ handler: (() -> Void)?) {
@@ -11740,21 +11570,6 @@ final class GhosttySurfaceScrollView: NSView {
         CATransaction.commit()
     }
 
-    private func cancelDeferredSearchOverlayMutation() {
-        deferredSearchOverlayMutationScheduler.cancel()
-    }
-
-    private func scheduleDeferredSearchOverlayMutation(
-        generation: UInt64,
-        _ mutation: @escaping () -> Void
-    ) {
-        deferredSearchOverlayMutationScheduler.schedule { [weak self] in
-            guard let self else { return }
-            guard self.searchOverlayMutationGeneration == generation else { return }
-            mutation()
-        }
-    }
-
     private func cancelImageTransferIndicatorShow() {
         imageTransferIndicatorShowScheduler.cancel()
     }
@@ -11818,7 +11633,7 @@ final class GhosttySurfaceScrollView: NSView {
             guard !operation.isCancelled else { return }
             self.imageTransferIndicatorSpinner.startAnimation(nil)
             self.imageTransferIndicatorContainerView.isHidden = false
-            self.updateImageTransferIndicatorZOrder(relativeTo: self.searchOverlayHostingView)
+            self.updateImageTransferIndicatorZOrder(relativeTo: nil)
         }
     }
 
@@ -11847,33 +11662,6 @@ final class GhosttySurfaceScrollView: NSView {
     func showPasteFailureNotice(_ notice: TerminalPasteFailureNotice) {
         pasteFailureNoticePresenter.show(notice, over: self)
     }
-    private func makeSearchOverlayRootView(
-        terminalSurface: TerminalSurface,
-        searchState: TerminalSurface.SearchState
-    ) -> SurfaceSearchOverlayRoot {
-        SurfaceSearchOverlay(
-            tabId: terminalSurface.tabId,
-            surfaceId: terminalSurface.id,
-            searchState: searchState,
-            canApplyFocusRequest: { [weak self] in
-                self?.canApplyMountedSearchFieldFocusRequest() ?? false
-            },
-            onNavigateSearch: { [weak terminalSurface] direction in
-                _ = direction.perform { terminalSurface?.performExplicitInputBindingAction($0) ?? false }
-            },
-            onSearchTextChanged: { [weak terminalSurface] in terminalSurface?.didReceiveExplicitInput() },
-            onFieldDidFocus: { [weak self, weak terminalSurface] in
-                self?.searchFocusTarget = .searchField
-                terminalSurface?.setFocus(false)
-            },
-            onClose: { [weak self, weak terminalSurface] in
-                terminalSurface?.closeSearchFromExplicitInput()
-                self?.moveFocus()
-            }
-        )
-        .cmdrAccentColorEnvironment()
-    }
-
     private func findEditableSearchField(in view: NSView?) -> NSTextField? {
         guard let view else { return nil }
         if let field = view as? NSTextField, field.isEditable {
@@ -11888,30 +11676,20 @@ final class GhosttySurfaceScrollView: NSView {
     }
 
     private func mountedSearchFieldIfAvailable() -> NSTextField? {
-        guard let overlay = searchOverlayHostingView,
-              overlay.superview === self else {
-            return nil
-        }
-        return findEditableSearchField(in: overlay)
+        nil
     }
 
     private func mountedSearchFieldOwnsResponder(
         _ responder: NSResponder?,
         field: NSTextField? = nil
     ) -> Bool {
+        _ = field
         guard let responder else { return false }
-        guard let field = field ?? mountedSearchFieldIfAvailable() else { return false }
-        return responder === field || field.currentEditor() === responder
+        return false
     }
 
     private func resolvedKeyboardFocusOwnerView(for responder: NSResponder?) -> NSView? {
         guard let responder else { return nil }
-
-        let mountedSearchField = mountedSearchFieldIfAvailable()
-        if mountedSearchFieldOwnsResponder(responder, field: mountedSearchField) {
-            return mountedSearchField
-        }
-
         if let editor = responder as? NSTextView,
            editor.isFieldEditor {
             var current = editor.nextResponder
@@ -11923,19 +11701,11 @@ final class GhosttySurfaceScrollView: NSView {
             }
             return editor.superview ?? editor
         }
-
         return responder as? NSView
     }
 
     private func canApplyMountedSearchFieldFocusRequest() -> Bool {
-        guard let terminalSurface = surfaceView.terminalSurface,
-              let app = AppDelegate.shared,
-              let manager = app.tabManagerFor(tabId: terminalSurface.tabId),
-              manager.selectedTabId == terminalSurface.tabId,
-              let workspace = manager.tabs.first(where: { $0.id == terminalSurface.tabId }) else {
-            return false
-        }
-        return workspace.isFocusedTerminalInputSurface(terminalSurface.id)
+        false
     }
 
     private func requestMountedSearchFieldFocus(
@@ -11943,144 +11713,13 @@ final class GhosttySurfaceScrollView: NSView {
         force: Bool,
         attemptsRemaining: Int = 4
     ) {
-        guard searchOverlayMutationGeneration == generation else { return }
-        guard force || searchFocusTarget == .searchField else { return }
-        guard canApplyMountedSearchFieldFocusRequest() else { return }
-        guard let overlay = searchOverlayHostingView,
-              overlay.superview === self,
-              let window,
-              window.isKeyWindow else { return }
-
-        guard let field = findEditableSearchField(in: overlay) else {
-            guard attemptsRemaining > 0 else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
-                self?.requestMountedSearchFieldFocus(
-                    generation: generation,
-                    force: force,
-                    attemptsRemaining: attemptsRemaining - 1
-                )
-            }
-            return
-        }
-
-        let firstResponder = window.firstResponder
-        let alreadyFocused = mountedSearchFieldOwnsResponder(firstResponder, field: field)
-        guard !alreadyFocused else { return }
-
-        surfaceView.terminalSurface?.setFocus(false)
-        let result = window.makeFirstResponder(field)
-#if DEBUG
-        cmdrDebugLog(
-            "find.mountedFieldFocus surface=\(surfaceView.terminalSurface?.id.uuidString.prefix(5) ?? "nil") " +
-            "result=\(result ? 1 : 0) attemptsRemaining=\(attemptsRemaining) " +
-            "firstResponder=\(String(describing: window.firstResponder))"
-        )
-#endif
-        guard !result, attemptsRemaining > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
-            self?.requestMountedSearchFieldFocus(
-                generation: generation,
-                force: force,
-                attemptsRemaining: attemptsRemaining - 1
-            )
-        }
+        _ = generation
+        _ = force
+        _ = attemptsRemaining
     }
 
     func setSearchOverlay(searchState: TerminalSurface.SearchState?) {
-        if !Thread.isMainThread {
-            DispatchQueue.main.async { [weak self] in
-                self?.setSearchOverlay(searchState: searchState)
-            }
-            return
-        }
-
-        searchOverlayMutationGeneration &+= 1
-        let mutationGeneration = searchOverlayMutationGeneration
-
-        // Layering contract: keep terminal Cmd+F UI inside this portal-hosted AppKit view.
-        // SwiftUI panel-level overlays can fall behind portal-hosted terminal surfaces.
-        guard let terminalSurface = surfaceView.terminalSurface,
-              let searchState else {
-            let hadOverlay = searchOverlayHostingView != nil
-            lastSearchOverlayStateID = nil
-            searchFocusTarget = .searchField
-            guard hadOverlay else {
-                cancelDeferredSearchOverlayMutation()
-                return
-            }
-#if DEBUG
-            cmdrDebugLog("find.setSearchOverlay REMOVE surface=\(surfaceView.terminalSurface?.id.uuidString.prefix(5) ?? "nil") hadOverlay=\(hadOverlay)")
-#endif
-            scheduleDeferredSearchOverlayMutation(generation: mutationGeneration) { [weak self] in
-                self?.searchOverlayHostingView?.removeFromSuperview()
-                self?.searchOverlayHostingView = nil
-            }
-            return
-        }
-
-        let searchStateID = ObjectIdentifier(searchState)
-        if let overlay = searchOverlayHostingView,
-           lastSearchOverlayStateID == searchStateID,
-           overlay.superview === self {
-            cancelDeferredSearchOverlayMutation()
-            _ = setFrameIfNeeded(overlay, to: sessionContentFrame)
-            updateKeyboardCopyModeBadgeZOrder(relativeTo: overlay)
-            return
-        }
-
-        let hadOverlay = searchOverlayHostingView != nil
-#if DEBUG
-        cmdrDebugLog("find.setSearchOverlay MOUNT surface=\(terminalSurface.id.uuidString.prefix(5)) existingOverlay=\(hadOverlay ? "yes(update)" : "no(create)")")
-#endif
-
-        let rootView = makeSearchOverlayRootView(
-            terminalSurface: terminalSurface,
-            searchState: searchState
-        )
-
-        if let overlay = searchOverlayHostingView {
-            overlay.rootView = rootView
-            lastSearchOverlayStateID = searchStateID
-            if overlay.superview !== self {
-                scheduleDeferredSearchOverlayMutation(generation: mutationGeneration) { [weak self, weak overlay] in
-                    guard let self, let overlay else { return }
-                    overlay.removeFromSuperview()
-                    overlay.frame = self.sessionContentFrame
-                    overlay.autoresizingMask = []
-                    self.addSubview(overlay)
-                    self.updateKeyboardCopyModeBadgeZOrder(relativeTo: overlay)
-                    self.requestMountedSearchFieldFocus(
-                        generation: mutationGeneration,
-                        force: false
-                    )
-                }
-                return
-            }
-            cancelDeferredSearchOverlayMutation()
-            _ = setFrameIfNeeded(overlay, to: sessionContentFrame)
-            updateKeyboardCopyModeBadgeZOrder(relativeTo: overlay)
-            return
-        }
-
-        searchFocusTarget = .searchField
-        let overlay = TerminalSearchOverlayHostingView(rootView: rootView, surfaceView: surfaceView)
-        overlay.frame = sessionContentFrame
-        overlay.autoresizingMask = []
-        searchOverlayHostingView = overlay
-        lastSearchOverlayStateID = searchStateID
-        scheduleDeferredSearchOverlayMutation(generation: mutationGeneration) { [weak self, weak overlay] in
-            guard let self, let overlay else { return }
-            guard self.searchOverlayHostingView === overlay else { return }
-            overlay.removeFromSuperview()
-            overlay.frame = self.sessionContentFrame
-            overlay.autoresizingMask = []
-            self.addSubview(overlay)
-            self.updateKeyboardCopyModeBadgeZOrder(relativeTo: overlay)
-            self.requestMountedSearchFieldFocus(
-                generation: mutationGeneration,
-                force: true
-            )
-        }
+        _ = searchState
     }
 
     func syncKeyStateIndicator(text: String?) {
@@ -12099,7 +11738,7 @@ final class GhosttySurfaceScrollView: NSView {
                 || subviews.last !== keyboardCopyModeBadgeContainerView
             keyboardCopyModeBadgeContainerView.isHidden = false
             if needsReorder {
-                updateKeyboardCopyModeBadgeZOrder(relativeTo: searchOverlayHostingView)
+                updateKeyboardCopyModeBadgeZOrder(relativeTo: nil)
             }
             return
         }
@@ -12314,7 +11953,6 @@ final class GhosttySurfaceScrollView: NSView {
         surfaceView.setVisibleInUI(visible)
         isHidden = !visible
         surfaceView.terminalSurface?.setRendererPortalVisible(visible)
-        synchronizeCloudTerminalReconnectOverlay()
         if wasVisible != visible, lastRequestedPortalOcclusionVisible != visible {
             lastRequestedPortalOcclusionVisible = visible
             // A portal reveal inside a hidden window (agent/socket-driven
@@ -12566,8 +12204,7 @@ final class GhosttySurfaceScrollView: NSView {
     }
 
     func debugHasSearchOverlay() -> Bool {
-        guard let overlay = searchOverlayHostingView else { return false }
-        return overlay.superview === self && !overlay.isHidden
+        false
     }
 
     func debugCanApplyMountedSearchFieldFocusRequest() -> Bool {
@@ -12575,11 +12212,7 @@ final class GhosttySurfaceScrollView: NSView {
     }
 
     func debugSearchOverlayHostingViewForTesting() -> NSView? {
-        guard let overlay = searchOverlayHostingView,
-              overlay.superview === self else {
-            return nil
-        }
-        return overlay
+        nil
     }
 
     func debugSurfaceHasPendingLeftMouseReleaseForTesting() -> Bool {
@@ -13492,7 +13125,6 @@ final class GhosttySurfaceScrollView: NSView {
               ownedPanelFocusIntent(for: firstResponder) == intent else {
             return false
         }
-        if intent == .findField { _ = cmdrRememberFindSelection(in: searchOverlayHostingView) }
         surfaceView.terminalSurface?.setFocus(false)
         pendingSuppressedFirstResponderFocusReapply = false
         resignOwnedFirstResponderIfNeeded(reason: "yieldPanelFocusIntent")
@@ -13530,14 +13162,7 @@ final class GhosttySurfaceScrollView: NSView {
     /// Handles the AppKit field-editor case: when an NSTextField is being edited,
     /// window.firstResponder is the shared NSTextView field editor, not the text field.
     private func isSearchOverlayOrDescendant(_ responder: NSResponder) -> Bool {
-        guard let view = resolvedKeyboardFocusOwnerView(for: responder) else { return false }
-        var current: NSView? = view
-        while let v = current {
-            if v is NSHostingView<SurfaceSearchOverlayRoot> { return true }
-            let typeName = String(describing: type(of: v))
-            if typeName.contains("BrowserSearchOverlay") { return true }
-            current = v.superview
-        }
+        _ = responder
         return false
     }
 
@@ -13997,7 +13622,6 @@ final class GhosttySurfaceScrollView: NSView {
     }
 
     private func handleLiveScroll() {
-        cancelPendingNotificationScrollRestoreForUserInput()
         let cellHeight = surfaceView.cellSize.height
         guard cellHeight > 0 else { return }
         let visibleRect = scrollView.contentView.documentVisibleRect
@@ -14051,14 +13675,12 @@ final class GhosttySurfaceScrollView: NSView {
                 forceViewportSync: syncDecision.shouldSynchronizeViewport,
                 preservedReviewOriginY: preservedReviewOriginY
             )
-            restorePendingNotificationScrollPositionAfterScrollbarUpdate()
             return
         }
         synchronizeScrollView(
             forceViewportSync: syncDecision.shouldSynchronizeViewport,
             preservedReviewOriginY: preservedReviewOriginY
         )
-        restorePendingNotificationScrollPositionAfterScrollbarUpdate()
     }
 
     @discardableResult
@@ -14873,5 +14495,78 @@ struct GhosttyTerminalView: NSViewRepresentable {
         /// removes the park through this because `hostedView` is weak and can
         /// already be gone by then.
         weak var vacancyParkedSurface: TerminalSurface?
+    }
+}
+
+/// Routes command-clicked file paths between the terminal and cmdr's viewers.
+///
+/// The markdown/file-preview viewers were removed in this slim build, so the
+/// router keeps the shared working-directory resolver and declines routing.
+enum CommandClickFileOpenRouter {
+    nonisolated static func shouldRouteInCmdr(
+        path: String,
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        _ = path
+        _ = defaults
+        return false
+    }
+
+    @MainActor
+    static func openInCmdr(
+        workspace: Workspace,
+        sourcePanelId: UUID,
+        filePath: String,
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        _ = workspace
+        _ = sourcePanelId
+        _ = filePath
+        _ = defaults
+        return false
+    }
+
+    /// Resolve the working directory for a terminal surface, preferring the
+    /// per-panel directory, then the panel's requested working directory,
+    /// then the workspace-level directory.
+    @MainActor
+    static func resolveWorkingDirectory(
+        workspace: Workspace,
+        surfaceId: UUID
+    ) -> String? {
+        if let dir = workspace.panelDirectories[surfaceId]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !dir.isEmpty {
+            return dir
+        }
+        if let dir = workspace.terminalPanel(for: surfaceId)?
+            .requestedWorkingDirectory?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !dir.isEmpty {
+            return dir
+        }
+        let dir = workspace.currentDirectory
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return dir.isEmpty ? nil : dir
+    }
+
+    /// Schedules a file open in cmdr, deferred to the next runloop tick.
+    @MainActor
+    static func deferredOpenFileInCmdr(
+        workspace: Workspace,
+        preferredWorkspaceId: UUID,
+        surfaceId: UUID,
+        filePath: String,
+        defaults: UserDefaults = .standard,
+        fallback: (@MainActor @Sendable () -> Void)? = nil
+    ) {
+        _ = workspace
+        _ = preferredWorkspaceId
+        _ = surfaceId
+        _ = filePath
+        _ = defaults
+        DispatchQueue.main.async {
+            fallback?()
+        }
     }
 }

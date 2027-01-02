@@ -1,12 +1,7 @@
-import CmdrCloud
-import CmdrComputerUse
 import AppKit
-import CMDRMobileCore
 import CmdrWorkspaces
 import CmdrSettings
 import CmdrSettingsUI
-import CmdrSwiftRenderUI
-import CmdrUpdater
 import CmdrFoundation
 import Foundation
 import OSLog
@@ -15,16 +10,7 @@ nonisolated private let hostSettingsLogger = Logger(subsystem: "com.cmdrterm.app
 /// Routes Settings actions to app-owned services, keeping the package independent.
 @MainActor
 final class HostSettingsActions: SettingsHostActions {
-    let computersActions: ComputersSettingsActions
-    var cloudActivationCoordinator: CloudActivationCoordinator?
     private let configFileURL: URL
-    private let browserDataImportCoordinator: BrowserDataImportCoordinator
-    private let automationConfigStore: AutomationConfigStore
-    private let openAutomationRulesFile: @MainActor (URL) -> Void
-    private let reportAutomationRulesError: @MainActor (Error) -> Void
-    let computerUseRuntimeService: ComputerUseRuntimeService
-    var runComputerUseOnboardingAction:
-        @MainActor (ComputerUseOnboardingWindowController.StartingPoint) -> Void = { _ in }
     /// Serializes font-size config writes so rapid slider saves persist in order.
     private let fontConfigWriter = FontConfigWriter()
 
@@ -49,52 +35,15 @@ final class HostSettingsActions: SettingsHostActions {
     /// window instead of stacking duplicates.
     private var configWindow: NSWindow?
     private var configWindowCloseObserver: WindowCloseObserver?
-    /// Owns the currently requested sound preview so a new selection cancels
-    /// the old one and closing Settings does not leave an untracked playback
-    /// task behind.
-    private var notificationSoundPreviewTask: Task<Void, Never>?
     private var customSidebarPreview: (id: String, providerId: String, previousProviderId: String)?
 
-    init(
-        configFileURL: URL,
-        computerUseRuntimeService: ComputerUseRuntimeService,
-        browserDataImportCoordinator: BrowserDataImportCoordinator,
-        automationConfigStore: AutomationConfigStore = AutomationConfigStore(),
-        openAutomationRulesFile: @escaping @MainActor (URL) -> Void = {
-            PreferredEditorService(defaults: .standard).open($0)
-        },
-        reportAutomationRulesError: @escaping @MainActor (Error) -> Void = { _ in
-            let alert = NSAlert()
-            alert.messageText = String(
-                localized: "settings.automation.rules.createFailed.title",
-                defaultValue: "Could Not Create Automation Rules"
-            )
-            alert.informativeText = String(
-                localized: "settings.automation.rules.createFailed.message",
-                defaultValue: "Check that the configuration folder is writable and the disk has free space, then try again."
-            )
-            alert.runModal()
-        },
-        computersActions: ComputersSettingsActions? = nil,
-        cloudActivationCoordinator: CloudActivationCoordinator? = nil,
-        runComputerUseOnboardingAction:
-            @escaping @MainActor (ComputerUseOnboardingWindowController.StartingPoint) -> Void
-    ) {
-        self.computersActions = computersActions ?? ComputersSettingsActions()
-        self.cloudActivationCoordinator = cloudActivationCoordinator
+    init(configFileURL: URL) {
         self.configFileURL = configFileURL
-        self.automationConfigStore = automationConfigStore
-        self.openAutomationRulesFile = openAutomationRulesFile
-        self.reportAutomationRulesError = reportAutomationRulesError
-        self.computerUseRuntimeService = computerUseRuntimeService
-        self.browserDataImportCoordinator = browserDataImportCoordinator
-        self.runComputerUseOnboardingAction = runComputerUseOnboardingAction
         startObservingAppIconMode()
     }
 
     deinit {
         appIconModeObservation?.invalidate()
-        notificationSoundPreviewTask?.cancel()
     }
 
     private func startObservingAppIconMode() {
@@ -114,20 +63,18 @@ final class HostSettingsActions: SettingsHostActions {
         }
     }
 
-    func clearBrowserHistory() {
-        BrowserHistoryStore.shared.clearHistory()
+    func clearBrowserHistory() {}
+
+    func computersSettingsActions() -> ComputersSettingsActions {
+        ComputersSettingsActions()
     }
 
-    func sleepyModePreview() {
-        SleepyModeController.shared.preview()
-    }
+    func sleepyModePreview() {}
 
-    func sleepyModeStart() {
-        SleepyModeController.shared.activate()
-    }
+    func sleepyModeStart() {}
 
     func sleepyModeStore() -> SleepyModeSettingsStore {
-        SleepyModeController.shared.store
+        SleepyModeSettingsStore()
     }
 
     func resetAllSettingsSideEffects() {
@@ -139,56 +86,6 @@ final class HostSettingsActions: SettingsHostActions {
 
     func terminalAdaptiveDefaultThemeDidChange() {
         TerminalAdaptiveDefaultThemeSettings.notifyDidChange()
-    }
-
-    func openTerminalThemePicker() {
-        // The native Settings entry point keeps CLI diagnostics private. The
-        // interactive picker still owns stdout/the TTY, while raw helper and
-        // launch errors on stderr are suppressed on this user-facing path.
-        openBundledCLIInTerminalTab(arguments: "themes 2>/dev/null; exit", purpose: "theme picker")
-    }
-
-    func openTerminalImport() {
-        // No trailing `exit`: the tab stays open so the import report can be read.
-        openBundledCLIInTerminalTab(arguments: "import", purpose: "terminal import")
-    }
-
-    /// Opens a focused terminal tab in the selected workspace that runs the bundled
-    /// cmdr CLI with `arguments`, the shared path for Settings rows backed by a CLI command.
-    private func openBundledCLIInTerminalTab(arguments: String, purpose: String) {
-        let cliURL = Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Resources/bin/cmdr", isDirectory: false)
-        guard FileManager.default.isExecutableFile(atPath: cliURL.path) else {
-            hostSettingsLogger.error("Settings \(purpose, privacy: .public) unavailable: bundled cmdr CLI missing")
-            return
-        }
-
-        guard let appDelegate = AppDelegate.shared,
-              let manager = appDelegate.activeTabManagerForCommands(),
-              let workspace = manager.selectedWorkspace else {
-            NSSound.beep()
-            return
-        }
-
-        let initialInput = "\(LocalSurfaceProvider.shellQuote(cliURL.path)) \(arguments)\n"
-        do {
-            let pane = try SurfacePaneFactory.makeTerminalPane(
-                initialCommand: nil,
-                initialInput: initialInput,
-                workingDirectory: nil,
-                at: .workspace(id: workspace.id, placement: .tab),
-                focus: true
-            )
-            if let windowID = appDelegate.windowId(for: manager) {
-                _ = appDelegate.focusMainWindow(windowId: windowID)
-            }
-            SurfacePaneFactory.focus(
-                panelID: pane.panelID,
-                in: pane.workspaceID
-            )
-        } catch {
-            hostSettingsLogger.error("Failed to open Settings \(purpose, privacy: .public) terminal")
-        }
     }
 
     func terminalThemeGalleryContext() -> TerminalThemeGalleryContext? {
@@ -251,57 +148,6 @@ final class HostSettingsActions: SettingsHostActions {
         PreferredEditorService(defaults: .standard).open(configFileURL)
     }
 
-    /// Reads the existing automation configuration off-main and summarizes it for Settings.
-    func automationRulesStatus() async -> AutomationRulesStatus {
-        let fileURL = automationConfigStore.fileURL
-        let configExists = FileManager.default.fileExists(atPath: fileURL.path)
-        do {
-            let configuration = try await automationConfigStore.loadOffMain()
-            let enabledCount = configuration.rules.reduce(into: 0) { count, rule in
-                if rule.enabled { count += 1 }
-            }
-            return AutomationRulesStatus(
-                configPath: fileURL.path,
-                ruleCount: configuration.rules.count,
-                enabledCount: enabledCount,
-                configExists: configExists
-            )
-        } catch {
-            hostSettingsLogger.error("Failed to load automation rules: \(String(describing: error), privacy: .private)")
-            return AutomationRulesStatus(
-                configPath: fileURL.path,
-                ruleCount: 0,
-                enabledCount: 0,
-                configExists: configExists,
-                hasError: true
-            )
-        }
-    }
-
-    /// Materializes the existing empty v1 configuration when needed, then opens it in the preferred editor.
-    func openAutomationRulesInExternalEditor() {
-        let fileURL = automationConfigStore.fileURL
-        if !FileManager.default.fileExists(atPath: fileURL.path) {
-            do {
-                try automationConfigStore.save(AutomationConfiguration())
-            } catch {
-                hostSettingsLogger.error("Failed to create automation rules: \(String(describing: error), privacy: .private)")
-                reportAutomationRulesError(error)
-                return
-            }
-        }
-        openAutomationRulesFile(fileURL)
-    }
-
-    /// Routes a reload request to the already-attached automation engine.
-    @discardableResult
-    func reloadAutomationRules() -> Bool {
-        if case .ok = TerminalController.shared.v2AutomationReload() {
-            return true
-        }
-        return false
-    }
-
     func customSidebarNames() -> [String] {
         CmdrExtensionSidebarSelection.discoveredCustomSidebarNames(
             sidebarsDirectory: CmdrExtensionSidebarSelection.customSidebarsDirectory
@@ -309,7 +155,11 @@ final class HostSettingsActions: SettingsHostActions {
     }
 
     func customSidebarNamesUpdates() async -> AsyncStream<[String]> {
-        await CustomSidebarDiscovery(directory: CmdrExtensionSidebarSelection.customSidebarsDirectory).updates()
+        let names = customSidebarNames()
+        return AsyncStream { continuation in
+            continuation.yield(names)
+            continuation.finish()
+        }
     }
 
     func createCustomSidebar() -> CustomSidebarOnboardingResult {
@@ -454,14 +304,6 @@ final class HostSettingsActions: SettingsHostActions {
     func sendFeedback() {
         guard let url = URL(string: "https://github.com/manaflow-ai/cmux/issues/new") else { return }
         NSWorkspace.shared.open(url)
-    }
-
-    func sendTestNotification() {
-        TerminalNotificationStore.shared.sendSettingsTestNotification()
-    }
-
-    func openSystemNotificationSettings() {
-        TerminalNotificationStore.shared.openNotificationSettings()
     }
 
     // MARK: - Local session persistence
@@ -638,13 +480,7 @@ final class HostSettingsActions: SettingsHostActions {
         )
     }
 
-    func openBrowserImportFlow() {
-        browserDataImportCoordinator.presentImportDialog()
-    }
-
-    func requestNotificationAuthorization() {
-        TerminalNotificationStore.shared.requestAuthorizationFromSettings()
-    }
+    func openBrowserImportFlow() {}
 
     func openTerminalConfigWindow() {
         NSApp.activate(ignoringOtherApps: true)
@@ -681,11 +517,7 @@ final class HostSettingsActions: SettingsHostActions {
     }
 
     func customizeWorkspaceLayouts() {
-        guard let appDelegate = AppDelegate.shared else {
-            SidebarWorkspaceGroupConfigOpener.openCmdrConfigInEditor()
-            return
-        }
-        appDelegate.openWorkspaceLayoutsCustomization()
+        AppDelegate.shared?.openWorkspaceLayoutsCustomization()
     }
 
     func setMenuBarOnly(_ enabled: Bool) -> Bool {
@@ -708,24 +540,6 @@ final class HostSettingsActions: SettingsHostActions {
         window.contentView = nil
         window.contentViewController = nil
         configWindow = nil
-    }
-
-    func previewNotificationSound(value: String, customFilePath: String) {
-        notificationSoundPreviewTask?.cancel()
-        let task = Task { @MainActor [weak self] in
-            _ = await NotificationSoundSettings.previewSound(
-                value: value,
-                customFilePath: customFilePath
-            )
-            guard !Task.isCancelled else { return }
-            self?.notificationSoundPreviewTask = nil
-        }
-        notificationSoundPreviewTask = task
-    }
-
-    func browserHistoryEntryCount() -> Int? {
-        guard BrowserHistoryStore.shared.isLoaded else { return nil }
-        return BrowserHistoryStore.shared.entries.count
     }
 
     func sidebarFontSize() -> SettingsFontSize {
@@ -815,6 +629,37 @@ final class HostSettingsActions: SettingsHostActions {
         return true
     }
 
+    // MARK: - Computer Use
+
+    func refreshComputerUsePermissions() async {}
+
+    func computerUseAccessibilityGranted() -> Bool { false }
+
+    func computerUseScreenRecordingGranted() -> Bool { false }
+
+    func computerUsePermissionStatusIsKnown() -> Bool { false }
+
+    func computerUseSetupStatus() -> ComputerUseSetupStatus { .disabled }
+
+    func computerUseSetupSnapshot() -> ComputerUseSettingsSnapshot {
+        ComputerUseSettingsSnapshot(
+            enabled: false,
+            status: .disabled,
+            accessibilityGranted: false,
+            screenRecordingGranted: false,
+            permissionStatusIsKnown: false
+        )
+    }
+
+    func computerUseSetupUpdates() -> AsyncStream<Void> {
+        AsyncStream { $0.finish() }
+    }
+
+    func finishComputerUseSetup() {}
+    func requestComputerUseAccessibility() {}
+    func requestComputerUseScreenRecording() {}
+    func openComputerUseAccessibilitySettings() {}
+    func openComputerUseScreenRecordingSettings() {}
 }
 
 /// Wraps the opaque observer returned by `NotificationCenter.addObserver` so the

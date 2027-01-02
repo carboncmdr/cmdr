@@ -1,4 +1,3 @@
-import CMDRAgentLaunch
 import Foundation
 
 /// The command family sharing surface-selector and restore-record semantics.
@@ -20,28 +19,6 @@ enum CMDRCLIContinuationErrorKind: Sendable, Equatable {
 }
 
 extension CMDRCLI {
-    /// Dispatches the two continuation verbs through their shared socket setup.
-    func runContinuationCommand(
-        command: String,
-        commandArgs: [String],
-        client: SocketClient,
-        processEnvironment: [String: String]
-    ) async throws {
-        if command == CMDRCLIContinuationVerb.fork.commandName {
-            try await runForkCommand(
-                commandArgs: commandArgs,
-                client: client,
-                processEnvironment: processEnvironment
-            )
-        } else {
-            try await runRestoreCommand(
-                commandArgs: commandArgs,
-                client: client,
-                processEnvironment: processEnvironment
-            )
-        }
-    }
-
     /// Maps a startup wait failure to the verb-specific localized error.
     func continuationSocketStartupError(
         command: String,
@@ -329,74 +306,4 @@ extension CMDRCLI {
             || message == "surface not found in window"
     }
 
-    /// Repairs a transient Hermes checkpoint for either continuation verb.
-    ///
-    /// Hermes can persist a short-lived TUI identity before its durable
-    /// conversation row exists. Keep this recovery seam shared so `restore`
-    /// and `fork` make the same identity decision and report the same class of
-    /// missing-checkpoint failure with their verb-specific copy.
-    func recoveredHermesContinuationRecord(
-        _ record: RestoreRecord,
-        surfaceID: String,
-        processEnvironment: [String: String],
-        verb: CMDRCLIContinuationVerb
-    ) async throws -> RestoreRecord {
-        guard record.kind == "hermes-agent",
-              let checkpointID = record.checkpointID,
-              let surfaceUUID = UUID(uuidString: surfaceID) else {
-            return record
-        }
-        var recoveryEnvironment = processEnvironment
-        recoveryEnvironment.merge(record.environment) { _, restored in restored }
-        if let captured = record.launchCommand?.environment {
-            recoveryEnvironment.merge(captured) { _, restored in restored }
-        }
-        let hookStatePath = agentHookStatePath(
-            sessionStoreSuffix: "hermes-agent",
-            env: recoveryEnvironment
-        )
-        let expectedWorkingDirectory = record.workingDirectory
-            ?? record.launchCommand?.workingDirectory
-        let resolution = await Self.resolveHermesCheckpoint(
-            surfaceID: surfaceUUID,
-            checkpointID: checkpointID,
-            expectedWorkingDirectory: expectedWorkingDirectory,
-            hookStatePath: hookStatePath,
-            environment: recoveryEnvironment
-        )
-        switch resolution {
-        case .valid, .legacyRestore, .unavailable:
-            return record
-        case .missing:
-            throw loggedContinuationError(
-                .checkpointNotFound,
-                verb: verb,
-                stage: "hermes.checkpoint.missing",
-                detail: checkpointID
-            )
-        case .recovered(let candidate):
-            return record.repairingHermesCheckpoint(
-                candidate.sessionID,
-                fallbackLaunchCommand: candidate.launchCommand
-            )
-        }
-    }
-
-    /// Performs the focused Hermes state read on Swift's concurrent executor.
-    @concurrent
-    private static func resolveHermesCheckpoint(
-        surfaceID: UUID,
-        checkpointID: String,
-        expectedWorkingDirectory: String?,
-        hookStatePath: String,
-        environment: [String: String]
-    ) async -> HermesLegacySessionIdentityRecovery.Resolution {
-        HermesLegacySessionIdentityRecovery().resolve(
-            surfaceID: surfaceID,
-            corruptSessionID: checkpointID,
-            expectedWorkingDirectory: expectedWorkingDirectory,
-            hookStateFileURL: URL(fileURLWithPath: hookStatePath),
-            environment: environment
-        )
-    }
 }

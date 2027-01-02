@@ -1,20 +1,12 @@
-import CMDRAgentLaunch
 import Foundation
 
 extension CMDRCLI {
     /// Removes private Subrouter routing metadata from a resume payload.
-    ///
-    /// A captured custom Codex path is treated as private only when the payload
-    /// carries Subrouter routing, where it can name the routed binary. An
-    /// ordinary Codex surface keeps its path and resume command.
     func publicSurfaceResumePayload(_ object: Any) -> Any {
         publicSurfaceResumePayload(object, routed: containsSubrouterRouting(object))
     }
 
     /// Removes private Subrouter routing metadata from a `surface.list` payload.
-    ///
-    /// Each listed surface is redacted on its own, so a Subrouter-routed surface
-    /// never hides the custom Codex path of an unrelated surface in the same list.
     func publicSurfaceListPayload(_ payload: [String: Any]) -> Any {
         guard let surfaces = payload["surfaces"] as? [Any] else {
             return publicSurfaceResumePayload(payload)
@@ -47,25 +39,21 @@ extension CMDRCLI {
             var selected: [String: Any] = [:]
             let directPrivateEnvironment = dictionary["environment"]
             let nestedLaunchEnvironment = (dictionary["launch_command"] as? [String: Any])?["environment"]
-            // Both rendered commands can carry values from either environment:
-            // the binding's own and the captured launch command's.
             let commandContainsPrivateEnvironment =
                 containsPrivateSubrouterRoutingKey(directPrivateEnvironment)
                 || containsPrivateSubrouterRoutingKey(nestedLaunchEnvironment)
             let privateRoutingValues = privateSubrouterRoutingValues(directPrivateEnvironment)
                 .union(privateSubrouterRoutingValues(nestedLaunchEnvironment))
-            for (key, value) in dictionary
-                where !isPrivateKey(key) {
+            for (key, value) in dictionary where !isPrivateKey(key) {
                 if key == "command", commandContainsPrivateEnvironment {
                     selected[key] = NSNull()
                 } else if key == "legacy_command", commandContainsPrivateEnvironment {
                     selected[key] = NSNull()
                 } else if (key == "arguments" || key == "prepared_arguments"),
                           let arguments = value as? [String] {
-                    selected[key] = publicRoutingArguments(
-                        arguments,
-                        privateValues: privateRoutingValues
-                    )
+                    selected[key] = arguments.map { argument -> Any in
+                        privateRoutingValues.contains(argument) ? NSNull() : argument
+                    }
                 } else if let value = value as? String, privateRoutingValues.contains(value) {
                     selected[key] = NSNull()
                 } else {
@@ -93,20 +81,9 @@ extension CMDRCLI {
         }
     }
 
-    private func publicRoutingArguments(
-        _ arguments: [String],
-        privateValues: Set<String>
-    ) -> [Any] {
-        SubrouterCodexResumeRouting()
-            .removingPrivateRoutingArguments(from: arguments)
-            .map { argument -> Any in
-                privateValues.contains(argument) ? NSNull() : argument
-            }
-    }
-
     private func isPrivateSubrouterRoutingKey(_ key: String, routed: Bool) -> Bool {
         key.hasPrefix("SUBROUTER_CODEX_")
-            || key == SubrouterCodexResumeRouting.launchBoundEnvironmentKey
+            || key == "SUBROUTER_CODEX_LAUNCH_BOUND_ENVIRONMENT"
             || (routed && key == "CMDR_CUSTOM_CODEX_PATH")
     }
 

@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import Bonsplit
 import Foundation
@@ -92,11 +91,6 @@ extension TerminalController {
                 }
                 targetWorkspace = ws
                 targetPane = ws.bonsplitController.focusedPaneId ?? ws.bonsplitController.allPaneIds.first
-            }
-
-            guard targetWorkspace.acceptsSurface(from: sourceWorkspace, panelID: surfaceId) else {
-                result = .err(code: "invalid_params", message: SurfaceTransferRejection.cloudMachineMismatch.message, data: nil)
-                return
             }
 
             guard let destinationPane = targetPane else {

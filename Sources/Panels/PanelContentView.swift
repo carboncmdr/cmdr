@@ -1,11 +1,9 @@
 import CmdrFoundation
-import CmdrNotifications
 import SwiftUI
 import Foundation
 import Bonsplit
 import AppKit
 import CmdrAppKitSupportUI
-import CmdrFeedback
 
 /// View that renders the appropriate panel view based on panel type
 struct PanelContentView: View {
@@ -22,7 +20,6 @@ struct PanelContentView: View {
     let appearance: PanelAppearance
     let windowAppearance: WindowAppearanceSnapshot
     let customSidebarTabManager: TabManager?
-    let customSidebarUnread: SidebarUnreadModel = TerminalNotificationStore.shared.sidebarUnread
     let hasUnreadNotification: Bool
     let terminalAgentContext: String
     /// Appearance inherited from the host before this view injects the
@@ -75,53 +72,6 @@ struct PanelContentView: View {
             } else {
                 TerminalPanelUnavailableView(appearance: appearance)
             }
-        case .browser:
-            if let browserPanel = panel as? BrowserPanel {
-                BrowserPanelView(
-                    panel: browserPanel,
-                    paneId: paneId,
-                    isFocused: isFocused,
-                    isVisibleInUI: isVisibleInUI,
-                    portalPriority: portalPriority,
-                    paneOwnershipOverride: paneOwnershipOverride,
-                    resolvedColorScheme: windowAppearance.resolvedColorScheme,
-                    inheritedColorScheme: inheritedColorScheme,
-                    resolvedThemeBackgroundColor: windowAppearance.resolvedChromeBackgroundColor,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-                // Browser chrome owns panel-scoped edit/focus state. Bonsplit reuses this
-                // structural slot when a pane selects another browser, so bind its lifetime
-                // to the panel instead of carrying the prior panel's omnibar draft forward.
-                .id(browserPanel.id)
-            } else if panel is DeferredBrowserPanel {
-                DeferredBrowserPanelView(
-                    isVisibleInUI: isVisibleInUI,
-                    onRequestMaterialization: onRequestDeferredBrowserMaterialization,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .markdown:
-            if let markdownPanel = panel as? MarkdownPanel {
-                MarkdownPanelView(
-                    panel: markdownPanel,
-                    isFocused: isFocused,
-                    isVisibleInUI: isVisibleInUI,
-                    portalPriority: portalPriority,
-                    appearance: appearance,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .filePreview:
-            if let filePreviewPanel = panel as? FilePreviewPanel {
-                FilePreviewPanelView(
-                    panel: filePreviewPanel,
-                    isFocused: isFocused,
-                    isVisibleInUI: isVisibleInUI,
-                    portalPriority: portalPriority,
-                    appearance: appearance,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
         case .rightSidebarTool:
             if let rightSidebarToolPanel = panel as? RightSidebarToolPanel {
                 RightSidebarToolPanelView(
@@ -131,60 +81,8 @@ struct PanelContentView: View {
                     resolvedChromeBackgroundColor: windowAppearance.resolvedChromeBackgroundColor,
                     onRequestPanelFocus: onRequestPanelFocus
                 )
-            }
-        case .customSidebar:
-            if let customSidebarPanel = panel as? CustomSidebarPanel {
-                if let customSidebarTabManager {
-                    CustomSidebarPanelView(
-                        panel: customSidebarPanel,
-                        tabManager: customSidebarTabManager,
-                        sidebarUnread: customSidebarUnread,
-                        isFocused: isFocused,
-                        isVisibleInUI: isVisibleInUI,
-                        appearance: appearance,
-                        windowAppearance: windowAppearance,
-                        onRequestPanelFocus: onRequestPanelFocus
-                    )
-                }
-            }
-        case .simulator:
-            if let simulatorPanel = panel as? SimulatorPanel {
-                if CmdrFeatureFlags.shared.isSimulatorEnabled,
-                   simulatorPanel.isFeatureReady {
-                    SimulatorPanelView(
-                        panel: simulatorPanel,
-                        isFocused: isFocused,
-                        isVisibleInUI: isVisibleInUI,
-                        allowsPointerInput: allowsPointerInput,
-                        pointerEntryEventFilter: pointerEntryEventFilter,
-                        appearance: appearance,
-                        onRequestPanelFocus: onRequestPanelFocus
-                    )
-                } else {
-                    SimulatorFeatureDisabledView(
-                        panel: simulatorPanel,
-                        appearance: appearance
-                    )
-                }
-            }
-        case .agentSession:
-            if let agentSessionPanel = panel as? AgentSessionPanel {
-                AgentSessionPanelView(
-                    panel: agentSessionPanel,
-                    isFocused: isFocused,
-                    isVisibleInUI: isVisibleInUI,
-                    portalPriority: portalPriority,
-                    appearance: appearance,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .project:
-            if let projectPanel = panel as? ProjectPanel {
-                ProjectPanelView(
-                    panel: projectPanel,
-                    isFocused: isFocused,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
+            } else {
+                TerminalPanelUnavailableView(appearance: appearance)
             }
         case .extensionBrowser:
             if let extensionBrowserPanel = panel as? CMDRSidebarExtensionBrowserPanel {
@@ -193,59 +91,17 @@ struct PanelContentView: View {
                     onRequestPanelFocus: onRequestPanelFocus
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                TerminalPanelUnavailableView(appearance: appearance)
             }
-        case .workspaceTodo:
-            if let workspaceTodoPanel = panel as? WorkspaceTodoPanel {
-                WorkspaceTodoPanelView(
-                    panel: workspaceTodoPanel,
-                    isFocused: isFocused,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .coderouterGuide:
-            if panel is CoderouterGuidePanel {
-                CoderouterGuidePanelView(
-                    isFocused: isFocused,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .notifications:
-            if panel is NotificationsPanel {
-                NotificationsPage(
-                    isFocused: isFocused,
-                    isVisibleInUI: isVisibleInUI
-                )
-                    .contentShape(Rectangle())
-                    .onTapGesture { onRequestPanelFocus() }
-            }
-        case .cloudVMLoading:
-            if let loadingPanel = panel as? CloudVMLoadingPanel {
-                CloudVMLoadingPanelView(panel: loadingPanel)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        case .accountSignIn:
-            if let accountSignInPanel = panel as? AccountSignInPanel {
-                AccountSignInPanelView(
-                    panel: accountSignInPanel,
-                    appearance: appearance,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-        case .cloudVPNSetup:
-            if let cloudVPNSetupPanel = panel as? CloudVPNSetupPanel {
-                CloudVPNSetupPanelView(
-                    model: cloudVPNSetupPanel.model,
-                    appearance: appearance,
-                    onRequestPanelFocus: onRequestPanelFocus
-                )
-            }
-
-        case .mobilePairing:
-            // Phone pairing panel was removed (#160). Old session snapshots can
-            // still reference this panel type; show the unavailable placeholder
-            // instead of crashing the view tree.
+        case .browser, .markdown, .filePreview, .customSidebar, .simulator,
+             .agentSession, .project, .workspaceTodo, .coderouterGuide,
+             .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn,
+             .cloudVPNSetup:
+            // These panel kinds belonged to features removed from the core
+            // build. Old session snapshots may still reference them, so show
+            // the unavailable placeholder instead of dropping the view tree.
             TerminalPanelUnavailableView(appearance: appearance)
-
         }
     }
 

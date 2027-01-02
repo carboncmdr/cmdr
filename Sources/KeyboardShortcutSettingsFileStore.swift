@@ -1,4 +1,3 @@
-import CmdrBrowser
 import Combine
 import CmdrFoundation
 import CmdrSettings
@@ -401,7 +400,7 @@ final class CmdrSettingsFileStore {
             return .invalid(Self.configurationIssue(path: path, data: Data(), message: "cmdr.json is empty"))
         }
         do {
-            let sanitized = try JSONCParser.preprocess(data: data)
+            let sanitized = try SettingsJSONCPreprocessor.preprocess(data: data)
             let object = try JSONSerialization.jsonObject(with: sanitized, options: [])
             guard let root = object as? [String: Any] else {
                 return .invalid(Self.configurationIssue(
@@ -531,14 +530,6 @@ final class CmdrSettingsFileStore {
         snapshot: inout ResolvedSettingsSnapshot
     ) {
         applyBooleanSettings(NotificationSettingsFileMapping.booleanSettings, from: section, sourcePath: sourcePath, snapshot: &snapshot)
-        if let raw = jsonString(section["sound"]) {
-            let allowed = Set(NotificationSoundSettings.systemSounds.map(\.value))
-            if allowed.contains(raw) {
-                snapshot.managedUserDefaults[NotificationSoundSettings.key] = .string(raw)
-            } else {
-                logInvalid("notifications.sound", sourcePath: sourcePath)
-            }
-        }
         if let raw = section["soundOverrides"] {
             if let data = NotificationSoundOverrides.boundedJSONData(
                 fromJSONObject: raw
@@ -561,13 +552,6 @@ final class CmdrSettingsFileStore {
                 snapshot.managedUserDefaults[
                     NotificationsCatalogSection().paneFlashColorHex.userDefaultsKey
                 ] = .nullableString(value)
-            }
-        }
-        if let raw = jsonString(section["agentTurnComplete"]) {
-            if AgentTurnCompleteMode(rawValue: raw) != nil {
-                snapshot.managedUserDefaults[NotificationsCatalogSection().agentTurnComplete.userDefaultsKey] = .string(raw)
-            } else {
-                logInvalid("notifications.agentTurnComplete", sourcePath: sourcePath)
             }
         }
     }
@@ -1009,13 +993,6 @@ final class CmdrSettingsFileStore {
         }
         applyBooleanSettings(BrowserSettingsFileMapping.booleanSettings, from: section, sourcePath: sourcePath, snapshot: &snapshot)
         applyStringSettings(BrowserSettingsFileMapping.stringSettings, from: section, snapshot: &snapshot)
-        if let raw = jsonString(section["theme"]) {
-            guard let mode = BrowserThemeMode(rawValue: raw) else {
-                logInvalid("browser.theme", sourcePath: sourcePath)
-                return
-            }
-            snapshot.managedUserDefaults[BrowserThemeSettings.modeKey] = .string(mode.rawValue)
-        }
         _ = parseBrowserMemorySaverSettings(section, sourcePath: sourcePath, snapshot: &snapshot)
         applyNormalizedStringArraySettings(BrowserSettingsFileMapping.stringArraySettings, from: section, sourcePath: sourcePath, snapshot: &snapshot)
     }
@@ -2106,5 +2083,175 @@ private enum BackupValue: Codable, Equatable {
             try container.encode(Kind.stringDictionary, forKey: .kind)
             try container.encode(value, forKey: .stringDictionaryValue)
         }
+    }
+}
+
+/// Minimal JSON-with-comments preprocessor for cmdr.json.
+private enum SettingsJSONCPreprocessor {
+    private enum PreprocessError: LocalizedError {
+        case invalidTextEncoding
+        case invalidTrailingComma
+        case unterminatedBlockComment
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidTextEncoding:
+                return "config file text encoding is not supported"
+            case .invalidTrailingComma:
+                return "invalid trailing comma"
+            case .unterminatedBlockComment:
+                return "unterminated block comment"
+            }
+        }
+    }
+
+    static func preprocess(data: Data) throws -> Data {
+        let source = try decodeString(from: data)
+        let withoutBOM = source.hasPrefix("\u{feff}") ? String(source.dropFirst()) : source
+        let stripped = try stripComments(from: withoutBOM)
+        let normalized = try stripTrailingCommas(from: stripped)
+        return Data(normalized.utf8)
+    }
+
+    private static func decodeString(from data: Data) throws -> String {
+        if let utf8 = String(data: data, encoding: .utf8) { return utf8 }
+        if let utf16 = String(data: data, encoding: .utf16) { return utf16 }
+        if let utf32 = String(data: data, encoding: .utf32) { return utf32 }
+        throw PreprocessError.invalidTextEncoding
+    }
+
+    private static func isLineTerminator(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first else { return false }
+        return scalar == "\n" || scalar == "\r"
+    }
+
+    private static func stripComments(from source: String) throws -> String {
+        var result = ""
+        var index = source.startIndex
+        var inString = false
+        var isEscaped = false
+
+        while index < source.endIndex {
+            let character = source[index]
+
+            if inString {
+                result.append(character)
+                if isEscaped {
+                    isEscaped = false
+                } else if character == "\\" {
+                    isEscaped = true
+                } else if character == "\"" {
+                    inString = false
+                }
+                index = source.index(after: index)
+                continue
+            }
+
+            if character == "\"" {
+                inString = true
+                result.append(character)
+                index = source.index(after: index)
+                continue
+            }
+
+            if character == "/" {
+                let nextIndex = source.index(after: index)
+                if nextIndex < source.endIndex {
+                    let next = source[nextIndex]
+                    if next == "/" {
+                        index = source.index(after: nextIndex)
+                        while index < source.endIndex && !isLineTerminator(source[index]) {
+                            index = source.index(after: index)
+                        }
+                        continue
+                    }
+                    if next == "*" {
+                        index = source.index(after: nextIndex)
+                        var didClose = false
+                        while index < source.endIndex {
+                            let current = source[index]
+                            let followingIndex = source.index(after: index)
+                            if current == "*" && followingIndex < source.endIndex && source[followingIndex] == "/" {
+                                index = source.index(after: followingIndex)
+                                didClose = true
+                                break
+                            }
+                            if isLineTerminator(current) {
+                                result.append(current)
+                            }
+                            index = followingIndex
+                        }
+                        guard didClose else {
+                            throw PreprocessError.unterminatedBlockComment
+                        }
+                        continue
+                    }
+                }
+            }
+
+            result.append(character)
+            index = source.index(after: index)
+        }
+
+        return result
+    }
+
+    private static func stripTrailingCommas(from source: String) throws -> String {
+        var result = ""
+        var index = source.startIndex
+        var inString = false
+        var isEscaped = false
+        var lastSignificantCharacter: Character?
+
+        while index < source.endIndex {
+            let character = source[index]
+
+            if inString {
+                result.append(character)
+                if isEscaped {
+                    isEscaped = false
+                } else if character == "\\" {
+                    isEscaped = true
+                } else if character == "\"" {
+                    inString = false
+                    lastSignificantCharacter = character
+                }
+                index = source.index(after: index)
+                continue
+            }
+
+            if character == "\"" {
+                inString = true
+                result.append(character)
+                index = source.index(after: index)
+                continue
+            }
+
+            if character == "," {
+                var lookahead = source.index(after: index)
+                while lookahead < source.endIndex && source[lookahead].isWhitespace {
+                    lookahead = source.index(after: lookahead)
+                }
+                if lookahead < source.endIndex && (source[lookahead] == "}" || source[lookahead] == "]") {
+                    if lastSignificantCharacter == nil ||
+                        lastSignificantCharacter == "," ||
+                        lastSignificantCharacter == "{" ||
+                        lastSignificantCharacter == "[" ||
+                        lastSignificantCharacter == ":" {
+                        throw PreprocessError.invalidTrailingComma
+                    }
+                    index = source.index(after: index)
+                    continue
+                }
+            }
+
+            result.append(character)
+            if !character.isWhitespace {
+                lastSignificantCharacter = character
+            }
+            index = source.index(after: index)
+        }
+
+        return result
     }
 }

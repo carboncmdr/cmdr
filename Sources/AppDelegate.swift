@@ -1,45 +1,158 @@
-import CmdrCloud
-import CmdrCloudBannerCore
-import CmdrProductAnalytics
-import CmdrCloudTui
-import CmdrComputerUse
-import CmdrCloudMachines
 import AppKit
 import CmdrAppKitSupportUI
-import CmdrAuthRuntime
-import CmdrBrowser
-import CmdrCommandPalette
 import CmdrPanes
 import CmdrControlSocket
-import CmdrSurfaceCatalogModel
 import CmdrWindowing
-import CmdrNotifications
 import CmdrTerminalCore
 import CmdrTerminal
 import CmdrSettings
 import CmdrSettingsUI
-import CmdrSudoBroker
-import CmdrSudoBrokerUI
-import CmdrUpdater
 import CmdrWorkspaces
-import CmdrUpdaterUI
 import SwiftUI
 import Bonsplit
-import CMDRAgentLaunch
 import CoreServices
 import CoreGraphics
-import UserNotifications
-import CMDRMobileCore
-import Sentry
-import WebKit
 import Combine
 import ObjectiveC.runtime
 import Darwin
 import CmdrFoundation
-import CmdrSentryReporting
-import CmdrSidebar
-import CmdrGit
 import os
+
+// Minimal shims for small support types whose packages were removed in the slim
+// pass. They preserve the core app surface without the removed feature logic.
+struct FocusLogStore {
+    func append(_ message: String) {}
+    func snapshot() -> String { "" }
+    func logPath() -> String { NSTemporaryDirectory() + "cmdr-focus.log" }
+}
+
+struct UITestDiagnosticsWriter {
+    struct RenderDiagnostics {}
+    func write(stage: String) {}
+}
+
+struct UpdateStateModel {}
+
+final class CommandPaletteWindowStore {
+    func registerWindow(_ windowId: UUID) {}
+    func removeWindow(_ windowId: UUID) {}
+    func markOpenRequested(_ windowId: UUID, now: TimeInterval) {}
+    func clearPendingOpen(_ windowId: UUID) {}
+    func pruneExpiredPendingOpenStates(now: TimeInterval) -> [(kind: Int, windowId: UUID, age: TimeInterval)] { [] }
+    func isPendingOpenRaw(_ windowId: UUID) -> Bool { false }
+    func beginEscapeSuppression(_ windowId: UUID, now: TimeInterval) {}
+    func endEscapeSuppression(_ windowId: UUID) {}
+    func shouldConsumeSuppressedEscape(_ windowId: UUID, now: TimeInterval) -> Bool { false }
+    func recentRequestAge(_ windowId: UUID, now: TimeInterval) -> TimeInterval? { nil }
+    func clearAllEscapeSuppression() {}
+    func setVisible(_ visible: Bool, for windowId: UUID) -> (wasVisible: Bool, retainedPending: Bool) { (false, false) }
+    func isVisible(_ windowId: UUID) -> Bool { false }
+    func setSelectionIndex(_ index: Int, for windowId: UUID) {}
+    func selectionIndex(_ windowId: UUID) -> Int { 0 }
+    func setSnapshot(_ snapshot: CommandPaletteDebugSnapshot, for windowId: UUID) {}
+    func snapshot(_ windowId: UUID) -> CommandPaletteDebugSnapshot { CommandPaletteDebugSnapshot() }
+}
+
+struct CommandPaletteDebugSnapshot {}
+
+struct CommandPaletteRenameTarget {
+    var userInfo: [AnyHashable: Any] = [:]
+}
+
+private enum CommandPaletteRequestKind {
+    case commands, switcher, agentInbox, renameTab, rename, renameWorkspace, editWorkspaceDescription
+    var marksPending: Bool { false }
+    var notificationName: String { "com.cmdrterm.commandPalette.request" }
+}
+
+// MARK: - Slim-pass shims for removed feature seams
+
+func cmdrDebugLog(_ message: @autoclosure () -> String) {}
+func dlog(_ message: @autoclosure () -> String) {}
+func cmdrCloseFocusedTerminalFindForEscape(event: NSEvent, appDelegate: AppDelegate) -> Bool { false }
+func cmdrRememberFindSelectionBeforePanelFocusMove(tabManager: TabManager, window: NSWindow?) {}
+
+private enum StubPaneFocusDirection { case left, right, up, down }
+private enum StubDockPaneKind { case terminal, browser }
+private enum StubGotoSplitDirection { case left, right, up, down }
+private enum StubGotoSplitRoute {
+    case direction(StubGotoSplitDirection)
+    case previous
+    case next
+}
+private enum StubMoveDirection { case left, right, up, down }
+private enum StubFocusedDockCommand {
+    case triggerFlash
+    case toggleTerminalCopyMode
+    case focusTextBoxInput
+    case attachTextBoxFile
+    case sendCtrlFToTerminal
+    case pasteLastScreenshot
+    case clearScreenKeepScrollback
+    case closeOtherTabsInPane
+    case renameSurface(presentingWindow: NSWindow?)
+    case selectSurface(number: Int)
+    case focusPane(StubPaneFocusDirection)
+    case cyclePaneFocus(forward: Bool)
+    case togglePaneZoom
+    case selectNextSurface
+    case selectPreviousSurface
+    case focusHistoryBack
+    case focusHistoryForward
+    case focusHistoryLast
+    case findNext
+    case findPrevious
+    case hideFind
+    case useSelectionForFind
+    case startFind
+}
+
+private func performFocusedDockShortcut(
+    _ command: StubFocusedDockCommand,
+    action: KeyboardShortcutSettings.Action,
+    event: NSEvent?
+) -> Bool { false }
+
+private func routeSplitToFocusedDock(
+    kind: StubDockPaneKind,
+    direction: SplitDirection,
+    action: KeyboardShortcutSettings.Action,
+    preferredWindow: NSWindow?
+) -> Bool { false }
+
+private func routeCreateToFocusedDock(
+    _ kind: StubDockPaneKind,
+    focusAddressBar: Bool,
+    action: KeyboardShortcutSettings.Action,
+    preferredWindow: NSWindow?
+) -> Any? { nil }
+
+private func closeFocusedDockPanelForCommand(preferredWindow: NSWindow?) -> Bool { false }
+
+private func matchesGhosttyGotoSplitFallback(event: NSEvent, route: StubGotoSplitRoute) -> Bool { false }
+private func matchesLegacyPreviousSurfaceShortcut(event: NSEvent) -> Bool { false }
+private func matchesLegacyNextSurfaceShortcut(event: NSEvent) -> Bool { false }
+private func cmdrDebugNoop() {}
+
+extension AppDelegate {
+    func startPaneMemoryGuardrailIfNeeded() {}
+    func handleMarkWorkspaceDoneShortcut(preferredWindow: NSWindow?) -> Bool { false }
+    func handleSavedLayoutShortcut(_ event: NSEvent) -> Bool { false }
+    func performToggleSplitZoomShortcut(tabManager: TabManager?) {}
+    func reopenMostRecentlyClosedWorkspace(preferredTabManager: TabManager?) -> Bool { false }
+    func isMenuBackedShortcutAction(_ action: KeyboardShortcutSettings.Action) -> Bool { false }
+    func restoreWindowDockSessionSnapshot(
+        forWindowId windowId: UUID,
+        from snapshot: SessionWindowSnapshot?,
+        excludingStableIdentities: Set<UUID>?,
+        deferBrowserPanels: Bool
+    ) {}
+    func recordGotoSplitMoveIfNeeded(direction: StubMoveDirection) {}
+    func recordGotoSplitSplitIfNeeded(direction: SplitDirection) {}
+    func recordGotoSplitZoomIfNeeded(tabManager: TabManager?) {}
+    func recordJumpUnreadFocusIfExpected(tabId: UUID, surfaceId: UUID?) {}
+    func writeJumpUnreadTestData(_ updates: [String: String]) {}
+}
 
 private nonisolated let sudoApprovalLogger = Logger(
     subsystem: "com.cmdrterm.app",
@@ -61,8 +174,6 @@ struct WorkspaceGroupNewWorkspaceTarget {
 final class CmdrDebugWindowsCoordinator {
     private let aboutTitlebarCoordinator: DebugWindowsCoordinator
 #if DEBUG
-    let cloudSidebarDebugSettings = CloudSidebarDebugSettings(defaults: .standard)
-    lazy var cloudSidebarDebugLabController = CloudSidebarDebugLabWindowController(settings: cloudSidebarDebugSettings)
     private lazy var sidebarFooterIconBalanceController =
         SidebarFooterIconBalanceDebugWindowController(decorator: decorator)
 #endif
@@ -558,27 +669,17 @@ final class CmdrMainThreadTurnProfiler {
 }
 #endif
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuItemValidation, NSMenuDelegate, CmdrConfigStoreReloadEnvironment {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate, CmdrConfigStoreReloadEnvironment {
     nonisolated(unsafe) static var shared: AppDelegate?
-    let cloudBannerDismissalStore: CloudBannerDismissalStore
     /// Stateless control-socket syscall layer (CmdrControlSocket); composition-root owned.
     nonisolated let socketTransport = SocketTransport()
-    nonisolated let processSnapshotService = CmdrTopProcessSnapshot.makeProcessSnapshotService()
     /// Owns the About Titlebar Debug subsystem (CmdrAppKitSupportUI); composition-root
     /// owned and created lazily so the window-decoration seam can point back at `self`.
     lazy var debugWindowsCoordinator = CmdrDebugWindowsCoordinator(decorator: self)
     /// About Titlebar Debug options store, applied by the About/Acknowledgments windows.
     var aboutTitlebarDebugStore: AboutTitlebarDebugStore { debugWindowsCoordinator.aboutTitlebarStore }
-    /// Coordinates remote tmux (`ssh … tmux -CC`) mirroring; composition-root owned.
-    let remoteTmuxController = RemoteTmuxController()
-    lazy var sshTuiWorkspaceCoordinator = SSHTuiWorkspaceCoordinator(
-        catalog: SurfaceCatalog.shared, clientURL: { CloudTuiClientPaths.clientURL() }, paths: CloudTuiClientPaths()
-    )
     /// Owns every main-window registration, recovery, and close phase.
     let mainWindowLifecycleCoordinator = MainWindowLifecycleCoordinator()
-    /// Owns the process-scoped idle-sleep assertion shared by every local and
-    /// mobile entrypoint.
-    let caffeineController = CaffeineController()
     /// Composition-root lifetime owner shared by every window's font-size
     /// queue. Window coordinators receive this dependency explicitly; no
     /// coordinator reaches back through `AppDelegate.shared`.
@@ -586,20 +687,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         WorkspaceTerminalFontSizeArbiter()
     /// Owns the one process-local Vault drag capability registry.
     let sessionDragRegistry = SessionDragRegistry()
-    /// Owns pane-transfer capabilities shared by every window, workspace, and Dock.
-    private var tabDragTransferRegistryStorage: TabDragTransferRegistry?
-    var tabDragTransferRegistry: TabDragTransferRegistry {
-        if let tabDragTransferRegistryStorage {
-            return tabDragTransferRegistryStorage
-        }
-        let registry = TabDragTransferRegistry()
-        tabDragTransferRegistryStorage = registry
-        return registry
-    }
-    /// Caches live pane-transfer resolution for pointer hit-testing paths.
-    lazy var liveTabDragCapabilityResolver = LiveTabDragCapabilityResolver(
-        registryProvider: { [weak self] in self?.tabDragTransferRegistry }
-    )
     private let systemAppearanceObserver = SystemAppearanceObserver()
     /// Resolves `app.accentColor` once per change. Window roots, the sidebar
     /// snapshot and AppKit chrome read ``accentColor`` from here.
@@ -607,19 +694,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// The resolved cmdr accent for chrome drawing.
     var accentColor: CmdrAccentColor { accentColorObserver.current }
     private static let reloadConfigurationMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.cmdr.reloadConfiguration")
-    private static let cachedIsRunningUnderXCTest = MacSentryStartupPolicy.isRunningUnderXCTest(
-        environment: ProcessInfo.processInfo.environment
-    )
+    private static let cachedIsRunningUnderXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     private var isRunningUnderXCTestCached: Bool {
         Self.cachedIsRunningUnderXCTest
     }
-    /// Bridges the Mac host's transport diagnostic ring into Sentry
-    /// (breadcrumbs, structured logs, throttled failure events with the ring
-    /// export attached). Created after `SentrySDK.start`; delivery no-ops when
-    /// the SDK is off.
-    private var transportSentryReporter: TransportSentryReporter?
     private let cmdrThemePreviewReloadScheduler = MainActorDeferredActionScheduler()
-    private let sudoApprovalCoordinator: SudoApprovalCoordinator?
 
     @MainActor
     final class MainWindowContext {
@@ -627,13 +706,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let tabManager: TabManager
         let sidebarState: SidebarState
         let sidebarSelectionState: SidebarSelectionState
-        var fileExplorerState: FileExplorerState?
         let keyboardFocusCoordinator: MainWindowFocusController
         var cmdrConfigStore: CmdrConfigStore?
         var closeObserver: WindowCloseObserver?
         weak var window: NSWindow?
-        /// Per-window Dock owned by this context and torn down with it.
-        var windowDock: DockSplitStore?
         private let workspaceTerminalFontSizeArbiter:
             WorkspaceTerminalFontSizeArbiter
         /// Window-scoped font-size queue. Requests contain stable workspace ids;
@@ -652,7 +728,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager: TabManager,
             sidebarState: SidebarState,
             sidebarSelectionState: SidebarSelectionState,
-            fileExplorerState: FileExplorerState?,
             cmdrConfigStore: CmdrConfigStore?,
             window: NSWindow?,
             workspaceTerminalFontSizeArbiter:
@@ -662,7 +737,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self.tabManager = tabManager
             self.sidebarState = sidebarState
             self.sidebarSelectionState = sidebarSelectionState
-            self.fileExplorerState = fileExplorerState
             self.cmdrConfigStore = cmdrConfigStore
             self.window = window
             self.workspaceTerminalFontSizeArbiter =
@@ -670,8 +744,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self.keyboardFocusCoordinator = MainWindowFocusController(
                 windowId: windowId,
                 window: window,
-                tabManager: tabManager,
-                fileExplorerState: fileExplorerState
+                tabManager: tabManager
             )
         }
     }
@@ -704,159 +777,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
 
     weak var tabManager: TabManager?
-    weak var notificationStore: TerminalNotificationStore?
     weak var sidebarState: SidebarState?
-#if DEBUG
-    private(set) var pullRequestProbeService = PullRequestProbeService(debugLog: { cmdrDebugLog($0) })
-#else
-    private(set) var pullRequestProbeService = PullRequestProbeService()
-#endif
-
-    /// Notification jump/open navigation, extracted into `CmdrNotifications`. `AppDelegate` is the
-    /// composition root: it conforms to every seam (see `AppDelegate+NotificationNavSeams.swift`)
-    /// and injects itself. Built lazily because the seams read late-bound state (`notificationStore`,
-    /// `mainWindowContexts`) that is `nil` until startup wiring completes; the seam contracts already
-    /// degrade to empty/no-op when that state is absent. Performs notification click actions
-    /// (currently reveal-in-Finder). The path-resolution logic lives in the package; `AppDelegate`
-    /// only supplies the `NSWorkspace`/`FileManager` side effect through `FinderRevealing`. The single
-    /// instance is shared by both the navigation coordinator and the `UNUserNotificationCenter`
-    /// delivery coordinator. Weak-owner adapter that satisfies every notification-nav seam by
-    /// forwarding to `AppDelegate` helpers. The coordinator and click performer strong-ref this
-    /// adapter; the adapter weak-refs `AppDelegate`, so there is no `AppDelegate → coordinator →
-    /// AppDelegate` retain cycle (which would pin the app-host test instance). See `AppDelegate+NotificationNavSeams.swift`.
-    lazy var notificationNavSeams = NotificationNavSeamAdapter(owner: self)
-    lazy var notificationClickPerformer = NotificationClickPerformer(finder: notificationNavSeams)
-    lazy var notificationNavigation: NotificationNavigationCoordinator =
-        NotificationNavigationCoordinator(
-            store: notificationNavSeams,
-            windows: notificationNavSeams,
-            unreadTargeting: notificationNavSeams,
-            openRouting: notificationNavSeams,
-            clickRouting: notificationClickPerformer,
-            focusedResolving: notificationNavSeams,
-            // Route the focused-mark jump through `AppDelegate.jumpToLatestUnread`
-            // so its `#if DEBUG` `jumpUnreadInvoked` recorder and nil-store guard
-            // still fire exactly as before; map the resolved notification back to
-            // its id for the package boundary.
-            focusedJump: {
-                [unowned self] excludedNotificationId, excludedWorkspaceId, excludedWindowDockTarget in
-                self.jumpToLatestUnread(
-                    excludingNotificationId: excludedNotificationId,
-                    excludingWorkspaceId: excludedWorkspaceId,
-                    excludingWindowDockTarget: excludedWindowDockTarget
-                )?.id
-            }
-        )
-    /// OS notification delivery/response coordination, extracted into
-    /// `CmdrNotifications`. The app target injects the concrete
-    /// `UNUserNotificationCenter`, terminal identifiers from
-    /// `TerminalNotificationStore`, localized action titles, and the weak-owner
-    /// Feed/app activation seam.
-    lazy var notificationDeliverySeams = NotificationDeliverySeamAdapter(owner: self)
-    lazy var notificationDelivery = NotificationDeliveryCoordinator(
-        center: TerminalNotificationStore.shared.userNotificationCenter,
-        terminalNavigation: notificationNavigation,
-        terminalReplying: notificationDeliverySeams,
-        feedReplying: notificationDeliverySeams,
-        applicationActivation: notificationDeliverySeams,
-        terminalIdentifiers: TerminalNotificationDeliveryIdentifiers(
-            categoryIdentifier: TerminalNotificationStore.categoryIdentifier,
-            textReplyCategoryIdentifier: TerminalNotificationStore.textReplyCategoryIdentifier,
-            showActionIdentifier: TerminalNotificationStore.actionShowIdentifier,
-            replyActionIdentifier: TerminalNotificationStore.actionReplyIdentifier,
-            retargetsToLiveSurfaceOwnerUserInfoKey: TerminalNotificationStore.retargetsToLiveSurfaceOwnerUserInfoKey
-        ),
-        actionTitles: notificationDeliveryActionTitles
-    )
-    private var notificationDeliveryActionTitles: NotificationDeliveryActionTitles {
-        NotificationDeliveryActionTitles(
-            show: String(
-                localized: "terminal.notification.action.show",
-                defaultValue: "Show"
-            ),
-            reply: String(
-                localized: "terminal.notification.action.reply",
-                defaultValue: "Reply"
-            ),
-            replySend: String(
-                localized: "terminal.notification.action.replySend",
-                defaultValue: "Send"
-            ),
-            replyPlaceholder: String(
-                localized: "terminal.notification.action.replyPlaceholder",
-                defaultValue: "Message the agent…"
-            ),
-            feedPermissionAllowOnce: String(
-                localized: "feed.notification.permission.allowOnce",
-                defaultValue: "Allow Once"
-            ),
-            feedPermissionAlways: String(
-                localized: "feed.notification.permission.always",
-                defaultValue: "Always"
-            ),
-            feedPermissionAll: String(
-                localized: "feed.notification.permission.all",
-                defaultValue: "All tools"
-            ),
-            feedPermissionDeny: String(
-                localized: "feed.notification.permission.deny",
-                defaultValue: "Deny"
-            ),
-            feedExitPlanUltraplan: String(
-                localized: "feed.notification.exitPlan.ultraplan",
-                defaultValue: "Ultraplan"
-            ),
-            feedExitPlanManual: String(
-                localized: "feed.notification.exitPlan.manual",
-                defaultValue: "Manual"
-            ),
-            feedExitPlanAutoAccept: String(
-                localized: "feed.notification.exitPlan.autoAccept",
-                defaultValue: "Auto"
-            ),
-            feedExitPlanRevise: String(
-                localized: "feed.notification.exitPlan.revise",
-                defaultValue: "Revise…"
-            ),
-            feedQuestionReply: String(
-                localized: "feed.notification.question.reply",
-                defaultValue: "Reply"
-            ),
-            feedQuestionOther: String(
-                localized: "feed.notification.question.other",
-                defaultValue: "Other…"
-            )
-        )
-    }
-    // The open-routing trio (`openNotification` / `openNotificationInContext` /
-    // `openNotificationFallback`) intentionally stays in `AppDelegate`, reached through the
-    // open-routing seam (`openRouted` / `openInWindow` / `openInActiveWindowFallback`). Those three
-    // methods weave ~15 branch-specific `#if DEBUG` jump-unread UI-test recorder payloads through
-    // their control flow (per early-return and per success path); re-homing them as injected
-    // closures could not preserve byte-identical payloads/ordering without risking a changed or
-    // duplicated payload that the jump-unread XCUITest asserts on, so they are left app-side per
-    // the wave brief's escape hatch. The coordinator's `onDidFocusForJumpUnread` hook is therefore
-    // left unwired (wiring it would double-record). The recorder-FREE members of the open/click
-    // cluster did move into the package this wave: the reveal-in-Finder side effect now lives in `NotificationClickPerformer` (behind `FinderRevealing`), and the entire focused-mark state
-    // machine lives in `FocusedNotificationMarker` (behind `FocusedNotificationResolving`).
-    /// The auth graph, injected once via `configure(...)` at app startup.
-    private(set) var auth: MacAuthComposition?
-    /// Explicit Cloud machine pins and stable fleet order, built by the composition root.
-    private(set) var cloudMachinePinStore: CloudMachinePinStore?
-    /// "Introducing cmdr cloud", shown once from the first main window.
-    private(set) lazy var cloudWelcomeWindowController = CloudWelcomeWindowController()
-    private(set) lazy var cloudActivationCoordinator = CloudActivationCoordinator(prepare: { try await CmdrTuiSurfaceProviderRegistry.shared.prepareForActivation() }, cleanup: { await CmdrTuiSurfaceProviderRegistry.shared.cancelActivationPreparation() }, analytics: .app)
-    var cloudWorkspaceCoordinator: CloudWorkspaceCoordinator?
-    var cloudWorkspaceOperationController: CloudWorkspaceOperationController?
-    var newMachineSheetPresenter: (any NewMachineSheetPresenting)?
-    private let agentChatTranscriptService = AgentChatTranscriptService()
     var settingsRuntime: SettingsRuntime?
-    /// Injected before the coordinator is used; the managed-policy extension
-    /// re-applies `DisableComputerUse` through it.
-    var computerUseRuntimeService: ComputerUseRuntimeService?
-    private(set) var browserDataImportCoordinator: BrowserDataImportCoordinator?
-    weak var fileExplorerState: FileExplorerState?
-    weak var fullscreenControlsViewModel: TitlebarControlsViewModel?
     weak var sidebarSelectionState: SidebarSelectionState?
     var shortcutLayoutCharacterProvider: (UInt16, NSEvent.ModifierFlags) -> String? = KeyboardLayout.character(forKeyCode:modifierFlags:)
     private var shortcutMatcher: ConfiguredShortcutMatcher {
@@ -872,13 +794,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Applies MDM managed-policy transitions (browser/remote-control) while
     /// the app runs. Installed once from `installManagedPolicyEnforcement()`.
     var managedPolicyEnforcementObserver: ManagedPolicyEnforcementObserver?
-    /// Suspends already-open Cloud attachments when the remote Cloud flag
-    /// changes, while retaining their configurations for a later re-enable.
-    var cloudFeatureFlagObserver: CloudFeatureAvailabilityObserver?
-    /// Serializes `DisableCloud` transitions. A lift chains behind the
-    /// teardown it follows, so an in-flight disable can never land after
-    /// discovery has restarted (see `applyManagedCloudPolicy`).
-    var managedCloudPolicyTask: Task<Void, Never>?
     private var reloadConfigurationMenuItemRefreshScheduled = false
     /// Orchestrates per-window cmdr config-store reloads + window-title refresh.
     /// Holds `self` weakly through the environment seam to avoid a retain cycle.
@@ -933,94 +848,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var ghosttyGotoSplitDownShortcut: StoredShortcut?
     var ghosttyGotoSplitPreviousShortcut: StoredShortcut?
     var ghosttyGotoSplitNextShortcut: StoredShortcut?
-    private var browserAddressBarFocusedPanelId: UUID?
-    /// Owns the browser omnibar selection-repeat state machine, extracted into
-    /// `CmdrBrowser`. The app delegate is the composition root: it injects
-    /// the `NotificationCenter` selection-move sink and the debug-trace sink.
-    private lazy var browserOmnibarSelectionRepeat: BrowserOmnibarSelectionRepeatCoordinator = {
-        let debugLog: BrowserOmnibarSelectionRepeatCoordinator.DebugLog?
-#if DEBUG
-        debugLog = { line in cmdrDebugLog(line) }
-#else
-        debugLog = nil
-#endif
-        return BrowserOmnibarSelectionRepeatCoordinator(
-            selectionMove: { panelId, delta in
-                NotificationCenter.default.post(
-                    name: .browserMoveOmnibarSelection,
-                    object: panelId,
-                    userInfo: ["delta": delta]
-                )
-            },
-            debugLog: debugLog
-        )
-    }()
-    private var browserAddressBarFocusObserver: NSObjectProtocol?
-    private var browserAddressBarBlurObserver: NSObjectProtocol?
-    private var browserWebViewFirstResponderObserver: NSObjectProtocol?
-    let updateLog = UpdateLogStore()
-    let focusLog = FocusLogStore()
     /// Process-wide identity of the workspace currently being sidebar-dragged in
     /// any window. Owned here (the composition root) and injected into every
     /// window's `SidebarDragState` so cross-window drops resolve a single drag.
     // TODO(de-singletonize): move SidebarWorkspaceDragRegistry off AppDelegate.shared when AppDelegate is decomposed.
+    let focusLog = FocusLogStore()
     let sidebarWorkspaceDragRegistry = SidebarWorkspaceDragRegistry()
-    #if DEBUG
-    /// Debug-only registry mapping each mounted sidebar's window id to its live
-    /// `SidebarDragState`, read by the `debug.sidebar.simulate_drag` handler.
-    // TODO(de-singletonize): move SidebarDragStateRegistry off AppDelegate.shared when AppDelegate is decomposed.
-    let sidebarDragStateRegistry = SidebarDragStateRegistry()
+#if DEBUG
     var debugFocusedTerminalKeyRepairObserverForTesting: ((NSWindow, NSEvent, NSResponder?) -> Void)?
-    #endif
-    private lazy var updateController = UpdateController(
-        log: updateLog,
-        // `DisableAutoUpdate` (MDM): the updater never starts and manual checks
-        // are suppressed while forced; `managedAutoUpdateAllowsCheck()` explains.
-        isDisabledByPolicy: { ManagedDevicePolicy().isEnforced(.disableAutoUpdate) }
-    )
-    private let titlebarControlsLayoutModel = TitlebarControlsLayoutModel()
-    private lazy var titlebarAccessoryController = UpdateTitlebarAccessoryController(
-        updateLog: updateLog,
-        settingsRuntime: settingsRuntime,
-        layoutModel: titlebarControlsLayoutModel
-    )
+#endif
     private let windowDecorationsController = WindowDecorationsController()
-    /// Internal so app-host tests can substitute a controller whose Global
-    /// Search callback records the request.
-    var menuBarExtraController: MenuBarExtraController?
-    private var transientGlobalSearchMenuBarExtraController: MenuBarExtraController?
-    private var lastMenuBarExtraShouldInstall: Bool?
-    /// App-owned computer-use graph; all runtime dependencies are injected here.
-    private(set) lazy var computerUseUXCoordinator: ComputerUseUXCoordinator = {
-        guard let computerUseRuntimeService else {
-            preconditionFailure("ComputerUseRuntimeService must be injected before coordinator use")
-        }
-        let catalog = settingsRuntime?.catalog ?? SettingCatalog()
-        let configStore = settingsRuntime?.jsonStore
-            ?? JSONConfigStore(fileURL: CmdrConfigLocation().userConfigFile)
-        return ComputerUseUXCoordinator(
-            liveAgentIndex: SharedLiveAgentIndex.shared,
-            stateRepository: ComputerUseStateRepository(
-                authenticationKey: computerUseRuntimeService.stateAuthenticationKey
-            ),
-            stateDirectoryURL: computerUseRuntimeService.stateDirectoryURL,
-            configStore: configStore,
-            enabledKey: catalog.computerUse.enabled,
-            showInMenuBarKey: catalog.computerUse.showInMenuBar,
-            liveSettingRepository: ComputerUseLiveSettingRepository(
-                fileURL: TerminalSurface.computerUseLiveSettingFileURL(
-                    homeDirectory: FileManager.default.homeDirectoryForCurrentUser
-                )
-            ),
-            runtimeService: computerUseRuntimeService,
-            userDefaults: .standard,
-            workspaceTitle: { [weak self] in self?.tabTitle(for: $0) },
-            featureEnabled: { CmdrFeatureFlags.shared.isComputerUseUXEnabled },
-            ownsSurface: { [weak self] surfaceID, workspaceID in
-                self?.ownsLocalComputerUseSurface(surfaceID, workspaceID: workspaceID) == true
-            }
-        )
-    }()
+    var updateViewModel: UpdateStateModel {
+        UpdateStateModel()
+    }
     internal lazy var mainWindowVisibilityController = MainWindowVisibilityController(
         dependencies: .init(
             isActivationSuppressed: {
@@ -1099,7 +939,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var diffViewerProcesses: [Int32: Process] = [:]
     /// In-flight agent-aware diff launches, keyed so repeated shortcuts do not fan out large baseline parses.
     var openDiffViewerAgentContextTasks: [String: Task<Void, Never>] = [:]
-    var openDiffViewerAgentContextPendingRequests: [String: OpenDiffViewerAgentContextRequest] = [:]
 
 #if DEBUG
     private var didSetupJumpUnreadUITest = false
@@ -1111,88 +950,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var didSetupTerminalViewportUITest = false
     private var terminalCmdClickUITestPoller: DispatchSourceTimer?
     private var bonsplitTabDragUITestRecorder: DispatchSourceTimer?
-    private var terminalViewportUITestRecorder: TerminalViewportUITestRecorder?
     private var gotoSplitUITestRecorder: DispatchSourceTimer?
     private var gotoSplitUITestObservers: [NSObjectProtocol] = []
     private var didSetupMultiWindowNotificationsUITest = false
     private var didSetupDisplayResolutionUITestDiagnostics = false
     private var displayResolutionUITestObservers: [NSObjectProtocol] = []
-    private lazy var feedSidebarUITestCoordinator = FeedSidebarUITestCoordinator(
-        environment: ProcessInfo.processInfo.environment,
-        notificationCenter: .default,
-        windowContextOwner: self,
-        reveal: { [weak self] in
-            guard let self else { return nil }
-            let result = self.debugRevealRightSidebarInActiveMainWindow(
-                mode: .dock,
-                focusFirstItem: false,
-                preferredWindow: NSApp.keyWindow ?? NSApp.mainWindow
-            )
-            return .init(
-                revealed: result.revealed,
-                visible: result.visible,
-                contextFound: result.contextFound,
-                stateFound: result.stateFound,
-                activeMode: result.activeMode
-            )
-        },
-        isPending: { requestId in
-            FeedCoordinator.shared.store?.items.contains { item in
-                guard item.status.isPending else { return false }
-                if case .permissionRequest(let itemRequestId, _, _, _) = item.payload {
-                    return itemRequestId == requestId
-                }
-                return false
-            } ?? false
-        },
-        pushClient: FeedSidebarUITestPushClient(handleSocketLine: {
-            TerminalController.shared.handleSocketLine($0)
-        }),
-        recordDiagnostics: { [weak self] stage in
-            self?.uiTestDiagnosticsWriter.write(stage: stage)
-        }
-    )
     private var didSetupPortalStatsUITestDiagnostics = false
     private var portalStatsUITestObservers: [NSObjectProtocol] = []
-    private lazy var uiTestSocketSanityCoordinator = UITestSocketSanityCoordinator(
-        dependencies: .init(
-            configuration: { [weak self] in self?.socketListenerConfigurationIfEnabled() },
-            activeSocketPath: { path in
-                TerminalController.shared.activeSocketPath(preferredPath: path)
-            },
-            health: { path in
-                TerminalController.shared.socketListenerHealth(expectedSocketPath: path)
-            },
-            probe: { [weak self] command, path, timeout in
-                self?.socketTransport.probeCommand(command, at: path, timeout: timeout)
-            },
-            restart: { [weak self] source in
-                self?.restartSocketListenerIfEnabled(source: source)
-            },
-            recordStage: { [weak self] stage in
-                self?.recordUITestSocketSanityStage(stage)
-            }
-        )
-    )
-    private lazy var uiTestDiagnosticsWriter = UITestDiagnosticsWriter(
-        isRunningUnderXCTest: { [weak self] environment in
-            self?.isRunningUnderXCTest(environment) ?? false
-        },
-        socketDiagnostics: { [weak self] environment in
-            self?.uiTestSocketSanityDiagnostics(environment: environment) ?? [:]
-        },
-        renderDiagnostics: { [weak self] in
-            self?.currentUITestRenderDiagnosticsForWriter()
-        }
-    )
+    private let uiTestDiagnosticsWriter = UITestDiagnosticsWriter()
 
     private func uiTestSocketSanityDiagnostics(environment: [String: String]) -> [String: String] {
-        uiTestSocketSanityCoordinator.diagnostics(environment: environment)
+        [:]
     }
 
-    private func recordUITestSocketSanityStage(_ stage: String) {
-        uiTestDiagnosticsWriter.write(stage: stage)
-    }
+    private func recordUITestSocketSanityStage(_ stage: String) {}
+
     var debugCloseMainWindowConfirmationHandler: ((NSWindow) -> Bool)?
     /// Test seam: with `debugCloseMainWindowConfirmationHandler`, reports the
     /// "Don't ask again" warnings offered and returns whether it was ticked.
@@ -1246,15 +1018,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         set { mainWindowLifecycleCoordinator.replaceRegisteredContextLookups(newValue) }
     }
     var saveWorkspaceActionTasks: [UUID: Task<Void, Never>] = [:]
-    /// The app-managed Cloud tunnel (see `AppDelegate+CloudTunnel.swift`).
-    var cloudTunnelCoordinator: CloudTunnelCoordinator?
-    var cloudOperations: CloudOperationRecorder?
-    var cloudDiagnosticsWindowController: NSWindowController?
-    /// The in-flight sign-out teardown of that tunnel, so a second sign-out
-    /// replaces rather than stacks it.
-    var cloudTunnelTeardownTask: Task<Void, Never>?
-    /// Brings the tunnel down when Cloud Machines is turned off at runtime.
-    var cloudTunnelActivationObserver: CloudTunnelActivationObserver?
     private var mainWindowControllers: [MainWindowController] = []
 
     /// Tracks the cascade point for new windows, matching Ghostty's upstream algorithm.
@@ -1290,7 +1053,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
     /// Durable navigation links that arrived before startup restore registered
     /// their target workspaces.
-    var pendingStartupNavigationURLRequests: [CmdrNavigationURLRequest] = []
     private let sessionPersistenceQueue = DispatchQueue(
         label: "com.cmdrterm.app.sessionPersistence",
         qos: .utility
@@ -1325,20 +1087,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         currentTTYDeviceBindings: { [weak self] in
             self?.currentSurfaceTTYDeviceBindings() ?? [:]
         },
-        fingerprint: { [weak self] restorableAgentIndex, surfaceResumeBindingIndex in
-            self?.sessionAutosaveFingerprint(
-                includeScrollback: false,
-                restorableAgentIndex: restorableAgentIndex,
-                surfaceResumeBindingIndex: surfaceResumeBindingIndex
-            )
+        fingerprint: { [weak self] _, _ in
+            self?.sessionAutosaveFingerprint(includeScrollback: false)
         },
-        save: { [weak self] restorableAgentIndex, surfaceResumeBindingIndex in
+        save: { [weak self] _, _ in
             guard let self else { return false }
-            return self.saveSessionSnapshot(
-                includeScrollback: false,
-                restorableAgentIndex: restorableAgentIndex,
-                surfaceResumeBindingIndex: surfaceResumeBindingIndex
-            )
+            return self.saveSessionSnapshot(includeScrollback: false)
         },
         saveCurrentSnapshot: { [weak self] in
             guard let self else { return false }
@@ -1355,10 +1109,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// touched from the main-actor AX swizzle path (callers hold it on main),
     /// matching the other non-Sendable composition-root members (`shared`).
     nonisolated(unsafe) let accessibilityWindowCache: any AccessibilityWindowCaching = AccessibilityWindowCache()
-    /// First-responder bypass guard (CmdrBrowserPanel); composition-root owned.
-    /// The `NSWindow.makeFirstResponder` swizzle reads `isActive` and
-    /// `BrowserPanel` wraps responder-churning devtools work in `withBypass(_:)`.
-    nonisolated let browserFirstResponderBypass = BrowserFirstResponderBypass()
     private nonisolated static let launchServicesRegistrationQueue = DispatchQueue(
         label: "com.cmdrterm.app.launchServicesRegistration",
         qos: .utility
@@ -1394,7 +1144,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var didReplyToTerminate = false
     // True while owned asynchronous cleanup controls the terminate reply.
     private var isAwaitingTerminateCleanup = false
-    private var terminateCleanupPhase: TerminateCleanupPhase?
     private var terminateOwnedCleanupTask: Task<Void, Never>?
     private var terminateCleanupWatchdogTask: Task<Void, Never>?
     /// Force-exits if AppKit's terminate gauntlet wedges (#6758).
@@ -1420,11 +1169,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var didDisableSuddenTermination = false
     /// Owns the per-window command-palette state.
     let commandPaletteWindowStore = CommandPaletteWindowStore()
-    private let mainThreadHangWatchdog: MainThreadHangWatchdog
-
-    var updateViewModel: UpdateStateModel {
-        updateController.model
-    }
 
 #if DEBUG
     private func pointerString(_ object: AnyObject?) -> String {
@@ -1479,168 +1223,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
 
     override init() {
-        cloudBannerDismissalStore = CloudBannerDismissalStore(defaults: .standard)
-        let fileManager = FileManager.default
-        if let bundleIdentifier = Bundle.main.bundleIdentifier,
-           !bundleIdentifier.isEmpty,
-           let applicationSupportDirectory = fileManager.urls(
-               for: .applicationSupportDirectory,
-               in: .userDomainMask
-           ).first,
-           let runnerExecutableURL = Bundle.main.resourceURL?
-               .appendingPathComponent("bin/cmdr", isDirectory: false),
-           fileManager.isExecutableFile(atPath: runnerExecutableURL.path) {
-            let broker = SudoBroker(
-                paths: SudoBrokerPaths(
-                    applicationSupportDirectory: applicationSupportDirectory,
-                    bundleIdentifier: bundleIdentifier
-                ),
-                runnerExecutableURL: runnerExecutableURL,
-                messages: .localized
-            )
-            sudoApprovalCoordinator = SudoApprovalCoordinator(
-                broker: broker,
-                presenter: SudoApprovalWindowPresenter()
-            )
-        } else {
-            sudoApprovalCoordinator = nil
-        }
-        let hangDirectory = fileManager.urls(
-            for: .libraryDirectory,
-            in: .userDomainMask
-        ).first?
-            .appendingPathComponent("Logs", isDirectory: true)
-            .appendingPathComponent("cmdr", isDirectory: true)
-            .appendingPathComponent("hangs", isDirectory: true)
-        let captureStore = hangDirectory.map {
-            MainThreadHangCaptureStore(
-                directory: $0,
-                maximumCaptureCount: 8,
-                fileManager: fileManager
-            )
-        }
-        let sampleRunner = MainThreadHangSampleRunner(
-            executableURL: URL(fileURLWithPath: "/usr/bin/sample")
-        )
-        let processIdentifier = ProcessInfo.processInfo.processIdentifier
-        let appVersion = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? "unknown"
-        let appBuild = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? "unknown"
-        mainThreadHangWatchdog = MainThreadHangWatchdog(
-            uptime: { ProcessInfo.processInfo.systemUptime },
-            date: { .now },
-            capture: { capturedAt, stallDuration in
-                guard let captureStore,
-                      let paths = captureStore.prepareCapture(
-                          capturedAt: capturedAt,
-                          processIdentifier: processIdentifier,
-                          stallDuration: stallDuration,
-                          appVersion: appVersion,
-                          appBuild: appBuild
-                      ) else {
-                    return
-                }
-                sampleRunner.startSample(
-                    processIdentifier: processIdentifier,
-                    sampleURL: paths.sampleURL,
-                    onCompletion: {
-                        captureStore.secureCompletedSample(at: paths.sampleURL)
-                    },
-                    onFailure: { error in
-                        captureStore.appendSampleLaunchError(error, to: paths.metadataURL)
-                    }
-                )
-            }
-        )
         super.init()
-        // Capture the prior process before composition-root wiring begins. The
-        // later configure/didFinish hooks remain idempotent fallbacks for
-        // delegate lifecycles that bypass the normal SwiftUI path.
         captureSessionLaunchStateIfNeeded()
         Self.shared = self
-        mainThreadHangWatchdog.start()
-        AgentChatThemeSync.start()
-        // Inverts the surface registry's legacy AppDelegate.shared reach-up:
-        // the registry asks this delegate (via MainWindowRouteRetiring) to
-        // audit recoverable route lifecycle after a surface unregisters.
         GhosttyApp.terminalSurfaceRegistry.attachRouteRetirer(self)
-    }
-    /// Shared native auth callback entrypoint for LaunchServices and embedded
-    /// browser handoffs. `delivery` must be `.trustedEmbeddedBrowser` only for
-    /// the embedded browser's policy-checked handoff; LaunchServices callbacks
-    /// are `.external`, so unsolicited stateless ones need user approval.
-    /// The returned value reflects completed sign-in.
-    @MainActor
-    func handleAuthCallbackURLInProcess(
-        _ url: URL,
-        delivery: AuthCallbackDelivery = .external
-    ) async -> Bool {
-        let callbackRouter = auth?.callbackRouter ?? AuthCallbackRouter()
-        guard callbackRouter.isAuthCallbackURL(url) else {
-            AuthDebugLog().log("auth.callback rejected: URL is not an accepted callback")
-            return false
-        }
-        guard let accountFlow = auth?.accountFlow else {
-            AuthDebugLog().log("auth.callback dropped: auth graph not configured yet")
-            return false
-        }
-        let signedIn = await accountFlow.handleCallbackURL(url, delivery: delivery)
-        guard signedIn else {
-            AuthDebugLog().log("auth.callback did not complete sign-in")
-            return false
-        }
-        await NativePricingPlanRefresh.refreshForProWelcomeChecklist()
-        return true
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        #if DEBUG
-        AuthDebugLog().log("auth.openURLs.received count=\(urls.count) summaries=\(urls.map(Self.authURLDebugSummary).joined(separator: "|"))")
-        #endif
-        if handleCmdrExternalURLs(from: urls) {
-            #if DEBUG
-            AuthDebugLog().log("auth.openURLs.handledByExternalRoutes count=\(urls.count)")
-            #endif
-            return
-        }
-
-        // Before the auth graph is configured, fall back to a default router
-        // (built-in cmdr schemes) so dropped callbacks are still detected.
-        let callbackRouter = auth?.callbackRouter ?? AuthCallbackRouter()
-        let authCallbacks = urls.filter(callbackRouter.isAuthCallbackURL)
-        #if DEBUG
-        AuthDebugLog().log("auth.openURLs.authCallbacks count=\(authCallbacks.count)")
-        #endif
-        for url in authCallbacks {
-            Task { @MainActor in
-                _ = await handleAuthCallbackURLInProcess(url, delivery: .external)
-            }
-        }
-        let externalFileURLs = externalOpenFileURLs(from: urls)
-        let terminalFileRequests = TerminalDefaultFileOpenRequest.requests(from: externalFileURLs)
-        let terminalFilePaths = Set(terminalFileRequests.map { $0.fileURL.path(percentEncoded: false) })
-        let fileURLs = externalFileURLs.filter { url in
-            !terminalFilePaths.contains(url.standardizedFileURL.path(percentEncoded: false))
-        }
         let directories = externalOpenDirectories(from: urls.filter { externalOpenURLIsDirectory($0) })
-        guard !terminalFileRequests.isEmpty || !fileURLs.isEmpty || !directories.isEmpty else { return }
-
+        guard !directories.isEmpty else { return }
         prepareForExplicitOpenIntentAtStartup()
-        for request in terminalFileRequests {
-            openTerminalDefaultFileRequest(
-                request,
-                debugSource: "application.openURLs.defaultTerminal"
-            )
-        }
-        for fileURL in fileURLs {
-            _ = openFilePreviewInPreferredMainWindow(
-                filePath: fileURL.path(percentEncoded: false),
-                debugSource: "application.openURLs"
-            )
-        }
         for directory in directories {
             openWorkspaceForExternalDirectory(
                 workingDirectory: directory,
@@ -1665,60 +1257,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Start the one browser-availability watcher before any gated view or
-        // menu mounts: it is lazy, and its consumers only observe its
-        // notification, so nothing else would bring it up (#10866).
-        BrowserAvailabilityMonitor.shared.activate()
-        // Composition root for surfaces: this Mac's panes and every cloud machine's
-        // cmdr-tui session feed one catalog, and the sidebar, drag/drop, socket and CLI all
-        // open through `SurfaceCatalog.project`.
-        // Inject the live workspace registry into the catalog-owned rename service before
-        // any restore or provider callbacks can reconcile a cloud binding.
-        let cloudRenameEnvironment = CloudWorkspaceRenameEnvironment(
-            workspace: { [weak self] workspaceID in
-                self?.workspaceFor(tabId: workspaceID)
-            },
-            tabManager: { [weak self] workspaceID in
-                self?.tabManagerFor(tabId: workspaceID)
-            },
-            workspaces: { [weak self] in
-                self?.surfaceCatalogWorkspaces() ?? []
-            }
-        )
-        SurfaceCatalog.shared.installCloudWorkspaceRenameService(
-            CloudWorkspaceRenameService(environment: cloudRenameEnvironment)
-        )
-        TerminalPredictionCenter.shared.bindEnabledSetting(
-            userDefaultsKey: SettingCatalog().terminal.predictiveLocalEcho.userDefaultsKey,
-            defaultValue: SettingCatalog().terminal.predictiveLocalEcho.defaultValue
-        )
-        SurfaceCatalog.shared.register(LocalSurfaceProvider.shared)
-        SurfaceCatalog.shared.focusProjection = { projection in
-            SurfacePaneFactory.focus(panelID: projection.panelID, in: projection.workspaceID)
-        }
-        CmdrTuiSurfaceProviderRegistry.shared.start(catalog: .shared)
         let env = ProcessInfo.processInfo.environment
-        let telemetryEnabled = TelemetrySettings.enabledForCurrentLaunch
-        let sentryStartupPolicy = MacSentryStartupPolicy(
-            environment: env,
-            telemetryEnabled: telemetryEnabled
-        )
-        let isRunningUnderXCTest = sentryStartupPolicy.isRunningUnderXCTest
-        if !isRunningUnderXCTest {
-            PostHogAnalytics.shared.recordLaunchIdentity()
-        }
+        let isRunningUnderXCTest = isRunningUnderXCTestCached
         StartupBreadcrumbLog.append(
             "appDelegate.didFinish.begin",
-            fields: [
-                "xctest": isRunningUnderXCTest ? "1" : "0",
-                "telemetry": telemetryEnabled ? "1" : "0"
-            ]
+            fields: ["xctest": isRunningUnderXCTest ? "1" : "0"]
         )
         AppIconLaunchState.markDidFinishLaunching()
         AppearanceSettingsUserDefaultsObserver.shared.startObserving()
         systemAppearanceObserver.startObserving()
         accentColorObserver.startObserving()
-        BrowserSystemProxyWatcher.shared.startObserving()
         if isRunningUnderXCTest {
             NSApp.setActivationPolicy(.regular)
         } else {
@@ -1726,44 +1274,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             syncActivationPolicy()
         }
         StartupBreadcrumbLog.append("appDelegate.didFinish.activationPolicy.synced")
-        if !isRunningUnderXCTest {
-            startSudoApprovalCoordinator()
-        }
-        // Prewarm the restorable-agent index (see closedPanelHistoryEntry) and the agent
-        // message journal off the main thread, so the first close or command palette open
-        // after launch doesn't load either synchronously on main.
-        if !isRunningUnderXCTest {
-            SharedLiveAgentIndex.shared.scheduleRefreshIfStale()
-            AgentMessageCenter.warmStoreOffMain()
-        }
-
-        claimAuthCallbackURLSchemes()
-        StartupBreadcrumbLog.append("appDelegate.didFinish.authSchemes.claimed")
-
-        // Install the Feed (workstream) store. Separate from the transport
-        // wiring: the store is a plain singleton here, and the socket
-        // `feed.*` V2 verbs in `TerminalController` push into it directly
-        // via `FeedCoordinator`.
-        FeedCoordinator.shared.install(
-            store: WorkstreamStore(
-                transport: NullWorkstreamTransport(),
-                persistence: WorkstreamPersistence(fileURL: WorkstreamPersistence.defaultFileURL()),
-                workstreamIDNormalizer: { rawValue, source in
-                    FeedWorkstreamIdentifier.canonicalizedRawValue(
-                        agentID: source,
-                        rawValue: rawValue
-                    )
-                },
-                titleProvider: Self.feedWorkstreamTitle(for:)
-            )
-        )
-        StartupBreadcrumbLog.append("appDelegate.didFinish.feedStore.installed")
-        Task { @MainActor in
-            await FeedCoordinator.shared.store?.start()
-#if DEBUG
-            feedSidebarUITestCoordinator.startIfNeeded()
-#endif
-        }
 
         DistributedNotificationCenter.default().addObserver(
             self,
@@ -1772,35 +1282,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             object: nil,
             suspensionBehavior: .deliverImmediately
         )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleReactGrabDidCopySelection(_:)),
-            name: .reactGrabDidCopySelection,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleFeedRequestFocus(_:)),
-            name: .feedRequestFocus,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleFeedRequestSendText(_:)),
-            name: .feedRequestSendText,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleAgentInboxReplyFieldFocusChanged(_:)),
-            name: .agentInboxReplyFieldFocusChanged,
-            object: nil
-        )
 
 #if DEBUG
-        // UI tests run on a shared VM user profile, so persisted shortcuts can drift and make
-        // key-equivalent routing flaky. Force defaults for deterministic tests. App-host test
-        // processes already start from their own empty domain (TestProcessDefaults).
         if isRunningUnderXCTest {
             SystemWideHotkeySettings.reset()
             KeyboardShortcutSettings.resetAll()
@@ -1822,104 +1305,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 #endif
 
-        // Release-safe: no-ops unless the key-latency probe is enabled. A key event
-        // waits in AppKit's queue while the main thread is busy, so the probe log
-        // needs the long main-thread turns to attribute a spike.
         KeyLatencyProbe.installMainThreadTurnMonitorIfNeeded()
 
-        if sentryStartupPolicy.shouldStart {
-            // Pre-warm locale before Sentry to avoid a startup data race.
-            // Locale initialization (os.locale.ensureLocale / NSLocale._preferredLanguages)
-            // on the main thread can race with Sentry's background init thread
-            // calling posix.getenv, causing a SIGSEGV ~134ms after launch.
-            // Forcing locale access here before SentrySDK.start eliminates the race.
-            // Related to: #836
-            _ = Locale.current
-            _ = NSLocale.preferredLanguages
-
-            StartupBreadcrumbLog.append("appDelegate.didFinish.sentry.begin")
-            SentrySDK.start { options in
-                options.dsn = "https://ecba1ec90ecaee02a102fba931b6d2b3@o4507547940749312.ingest.us.sentry.io/4510796264636416"
-                #if DEBUG
-                options.environment = "development"
-                options.debug = true
-                #else
-                options.environment = "production"
-                options.debug = false
-                #endif
-                options.sendDefaultPii = false
-
-                // Performance tracing is disabled. The auto-instrumented root
-                // `SentryTransaction.trace` serializes its `data` / `tags` /
-                // `description` into the payload *after* `beforeSend` runs, and
-                // the root tracer is not reachable through the public Sentry API,
-                // so those fields cannot be scrubbed. Disabling transactions
-                // removes that un-scrubbable egress path while keeping crash,
-                // error, and app-hang reporting (which are independent of the
-                // trace sample rate). cmdr does not consume these performance
-                // traces today.
-                options.tracesSampleRate = 0.0
-                // Keep app-hang tracking enabled, but avoid reporting short main-thread stalls
-                // as hangs in normal user interaction flows.
-                options.appHangTimeoutInterval = 8.0
-                // Attach stack traces to all events
-                options.attachStacktrace = true
-                // Avoid recursively capturing failed requests from Sentry's own ingestion endpoint.
-                options.enableCaptureFailedRequests = false
-                // Report Objective-C exceptions that reach NSApplication's
-                // reportException: hook with their reason and throw stack. The
-                // matching executor-corruption path reaches this hook before
-                // AppKit terminates the process. Some macOS 26+ drawing paths
-                // call the class-level _crashOnException: method directly and
-                // remain outside Sentry Cocoa 9.3.0's hook; a future SDK upgrade
-                // can cover those paths too.
-                options.enableUncaughtNSExceptionReporting = true
-                // Structured logs power the transport diagnostics bridge
-                // (TransportSentryReporter on the host diagnostic ring below).
-                options.enableLogs = true
-                // Redact file paths, emails, and secrets from every outgoing
-                // event, breadcrumb, structured log, and (belt-and-suspenders,
-                // if tracing is ever re-enabled) child performance span before
-                // it leaves the device.
-                let scrubber = SentryEventScrubber()
-                options.beforeSend = { event in scrubber.scrub(event) }
-                options.beforeBreadcrumb = { breadcrumb in scrubber.scrub(breadcrumb) }
-                options.beforeSendSpan = { span in scrubber.scrub(span) }
-                options.beforeSendLog = { log in scrubber.scrub(log) }
-            }
-            // Bridge the Mac host's transport diagnostic ring into Sentry:
-            // every retained event becomes a breadcrumb + budget-limited log
-            // line, and gated failures become events carrying the ring export.
-            // The tap delivers on the ring's drain task, off the main thread.
-            let transportReporter = TransportSentryReporter(
-                role: .macHost,
-                exportRing: { await AppDiagnostics.log.export() }
-            )
-            transportSentryReporter = transportReporter
-            AppDiagnostics.log.setEventTap { event in
-                transportReporter.ingest(event)
-            }
-            StartupBreadcrumbLog.append("appDelegate.didFinish.sentry.complete")
-        }
-
-        if telemetryEnabled && !isRunningUnderXCTest {
-            StartupBreadcrumbLog.append("appDelegate.didFinish.posthog.begin")
-            PostHogAnalytics.shared.startIfNeeded()
-            StartupBreadcrumbLog.append("appDelegate.didFinish.posthog.complete")
-        }
-        startProductAnalytics()
-        // `DisableTelemetry` (MDM) also stops the remote feature-flag fetch: it
-        // carries the same anonymous install id, and flags then use their
-        // built-in defaults.
         if !isRunningUnderXCTest, !ManagedDevicePolicy().isEnforced(.disableTelemetry) {
             CmdrFeatureFlags.shared.start()
         }
 
         let forceDuplicateLaunchObserver = env["CMDR_UI_TEST_ENABLE_DUPLICATE_LAUNCH_OBSERVER"] == "1"
-
-        // UI tests frequently time out waiting for the main window if we do heavyweight
-        // LaunchServices registration / single-instance enforcement synchronously at startup.
-        // Skip these during XCTest (the app-under-test) so the window can appear quickly.
         if !isRunningUnderXCTest {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -1931,8 +1323,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 StartupBreadcrumbLog.append("appDelegate.singleInstance.async.complete")
             }
         } else if forceDuplicateLaunchObserver {
-            // Some UI regressions specifically exercise launch-observer behavior while still
-            // running under XCTest. Allow an explicit opt-in for those cases only.
             DispatchQueue.main.async { [weak self] in
                 self?.observeDuplicateLaunches()
             }
@@ -1941,15 +1331,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         disableNativeTabbingShortcut()
         if !isRunningUnderXCTest {
             ensureApplicationIcon()
-        }
-        if !isRunningUnderXCTest {
-            configureUserNotifications()
             installMenuBarVisibilityObserver()
             syncApplicationPresentationPreferences()
-            updateController.actionDelegate = self
-            updateController.startUpdaterIfNeeded()
         }
-        titlebarAccessoryController.start()
         windowDecorationsController.start()
         installMainWindowKeyObserver()
         refreshGhosttyGotoSplitShortcuts()
@@ -1959,104 +1343,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         installGlobalFontMagnificationObserver()
         installWindowResponderSwizzles()
-        installBrowserAddressBarFocusObservers()
         installShortcutMonitor()
         installShortcutDefaultsObserver()
-        if !isRunningUnderXCTest {
-            GlobalSearchCoordinator.shared.start()
-            sentryStartMemoryContextRefresh()
-        }
         SystemWideHotkeyController.shared.start()
-        AgentHibernationController.shared.start()
         RendererRealizationController.shared.start()
         NSApp.servicesProvider = self
 
         StartupBreadcrumbLog.append("appDelegate.didFinish.bootstrap.begin")
-        // Cover delegate lifecycles where SwiftUI has not called configure yet;
-        // both methods are idempotent and the snapshot probe remains gated to
-        // the missing-primary case.
         captureSessionLaunchStateIfNeeded(environment: env)
         prepareStartupSessionSnapshotIfNeeded()
         scheduleInitialMainWindowBootstrap(debugSource: "didFinishLaunching")
         StartupBreadcrumbLog.append("appDelegate.didFinish.complete")
 #if DEBUG
-        UpdateTestSupport(model: updateController.model, log: updateLog).applyIfNeeded()
-        if env["CMDR_UI_TEST_MODE"] == "1" {
-            let trigger = env["CMDR_UI_TEST_TRIGGER_UPDATE_CHECK"] ?? "<nil>"
-            let feed = env["CMDR_UI_TEST_FEED_URL"] ?? "<nil>"
-            updateLog.append("ui test env: trigger=\(trigger) feed=\(feed)")
-        }
-        if env["CMDR_UI_TEST_TRIGGER_UPDATE_CHECK"] == "1" {
-            updateLog.append("ui test trigger update check detected")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                guard let self else { return }
-                let windowIds = NSApp.windows.map { $0.identifier?.rawValue ?? "<nil>" }
-                updateLog.append("ui test windows: count=\(NSApp.windows.count) ids=\(windowIds.joined(separator: ","))")
-                if UpdateTestSupport(model: self.updateController.model, log: updateLog).performMockFeedCheckIfNeeded() {
-                    return
-                }
-                self.checkForUpdates(nil)
-            }
-        }
-
-        // In UI tests, `WindowGroup` occasionally fails to materialize a window quickly on the VM.
-        // If there are no windows shortly after launch, force-create one so XCUITest can proceed.
         if isRunningUnderXCTest {
-            if let rawVariant = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_VARIANT"] {
-                UserDefaults.standard.set(
-                    BrowserImportHintSettings.variant(for: rawVariant).rawValue,
-                    forKey: BrowserImportHintSettings.variantKey
-                )
-            }
-            if let rawShow = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_SHOW"] {
-                UserDefaults.standard.set(
-                    rawShow == "1",
-                    forKey: BrowserImportHintSettings.showOnBlankTabsKey
-                )
-            }
-            if let rawDismissed = env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_DISMISSED"] {
-                UserDefaults.standard.set(
-                    rawDismissed == "1",
-                    forKey: BrowserImportHintSettings.dismissedKey
-                )
-            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self else { return }
-                // The SwiftUI WindowGroup's hidden bootstrap window may still
-                // be present while the registered cmdr.main window is being
-                // created. Never treat that transient window as the UI-test
-                // target: doing so can move/close the bootstrap window and
-                // leave the real terminal window absent.
                 if self.mainWindowsForVisibilityController().isEmpty {
                     self.openNewMainWindow(nil)
                 }
                 self.moveUITestWindowToTargetDisplayIfNeeded()
                 NSRunningApplication.current.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
-                // On headless CI runners, activate() silently fails (no GUI session).
-                // Force windows visible so the terminal surface starts rendering.
                 for window in self.mainWindowsForVisibilityController() {
                     window.orderFrontRegardless()
                 }
                 self.uiTestDiagnosticsWriter.write(stage: "afterForceWindow")
-            }
-            if env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_OPEN_BLANK_BROWSER"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-                    guard let self else { return }
-                    _ = self.openBrowserAndFocusAddressBar(insertAtEnd: true)
-                }
-            }
-            if env["CMDR_UI_TEST_BROWSER_IMPORT_HINT_OPEN_SETTINGS"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
-                    self?.openPreferencesWindow(
-                        debugSource: "uiTest.browserImportHint",
-                        navigationTarget: .browser
-                    )
-                }
-            }
-            if env["CMDR_UI_TEST_BROWSER_IMPORT_AUTO_OPEN"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    self.browserDataImportCoordinator?.presentImportDialog()
-                }
             }
         }
 #endif
@@ -2064,31 +1374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 #if DEBUG
     private func currentUITestRenderDiagnosticsForWriter() -> UITestDiagnosticsWriter.RenderDiagnostics? {
-        guard let tabManager,
-              let tabId = tabManager.selectedTabId,
-              let workspace = tabManager.tabs.first(where: { $0.id == tabId }) else {
-            return nil
-        }
-
-        let terminalPanel: TerminalPanel? = {
-            if let inputPanel = workspace.focusedTerminalInputTarget()?.panel {
-                return inputPanel
-            }
-            return workspace.panels.values.compactMap { $0 as? TerminalPanel }.first
-        }()
-
-        guard let terminalPanel else { return nil }
-        let stats = terminalPanel.hostedView.debugRenderStats()
-        return UITestDiagnosticsWriter.RenderDiagnostics(
-            panelId: terminalPanel.id,
-            drawCount: stats.drawCount,
-            presentCount: stats.presentCount,
-            lastPresentTime: stats.lastPresentTime,
-            windowVisible: stats.windowOcclusionVisible,
-            appIsActive: stats.appIsActive,
-            desiredFocus: stats.desiredFocus,
-            isFirstResponder: stats.isFirstResponder
-        )
+        nil
     }
 
     private func moveUITestWindowToTargetDisplayIfNeeded(attempt: Int = 0) {
@@ -2144,7 +1430,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationWillBecomeActive(_ notification: Notification) { if !hasVisibleMainTerminalWindow() { _ = mainWindowVisibilityController.orderFrontApplicationWindowsBeforeActivation(windows: mainWindowsForVisibilityController(), reason: .applicationWillBecomeActive) } }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        PortScanner.shared.setTrackedAgentScanningPaused(false)
         let activationWindows = mainWindowsForVisibilityController()
         if mainWindowVisibilityController.finishPendingApplicationActivationRestore(windows: activationWindows, reason: .applicationDidBecomeActive) == nil, !hasVisibleMainTerminalWindow() {
             _ = mainWindowVisibilityController.restoreApplicationWindowsAfterActivation(windows: activationWindows, reason: .applicationDidBecomeActive)
@@ -2154,34 +1439,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             windows: activationWindows,
             trigger: .applicationActivation
         )
-        sentryBreadcrumb("app.didBecomeActive", category: "lifecycle", data: [
-            "tabCount": tabManager?.tabs.count ?? 0
-        ])
-        if TelemetrySettings.enabledForCurrentLaunch && !isRunningUnderXCTestCached {
-            refreshProductAnalyticsActivityContext()
-            PostHogAnalytics.shared.trackActive(reason: "didBecomeActive")
-        }
-
-        guard let notificationStore else { return }
-        notificationStore.handleApplicationDidBecomeActive()
-        guard let tabManager else { return }
-        guard let target = notificationAttentionTargetOnActivation(tabManager: tabManager) else { return }
-        guard notificationStore.hasUnreadNotification(
-            forTabId: target.workspaceID,
-            surfaceId: target.surfaceID
-        ) else { return }
-
-        if notificationStore.hasUnreadNotificationRequiringPaneFlash(
-            forTabId: target.workspaceID,
-            surfaceId: target.surfaceID
-        ) {
-            routeNotificationAttentionFlash(
-                workspaceID: target.workspaceID,
-                panelID: target.surfaceID,
-                reason: .notificationArrival
-            )
-        }
-        notificationStore.markRead(forTabId: target.workspaceID, surfaceId: target.surfaceID)
     }
 
     /// Sole caller of `NSApp.reply(toApplicationShouldTerminate:)`.
@@ -2192,7 +1449,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         terminateCleanupWatchdogTask?.cancel()
         terminateCleanupWatchdogTask = nil
         terminateOwnedCleanupTask = nil
-        terminateCleanupPhase = nil
         // A cancelled quit ends this terminate request; the next quit must reply again.
         if !shouldTerminate {
             didReplyToTerminate = false
@@ -2204,199 +1460,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func deferTerminateForOwnedCleanupAndFreshSnapshot(reason: String) -> Bool {
-        let markedForKill = remoteTmuxController.windowsMarkedForKillOnClose()
-        let simulatorCleanupTasks = SimulatorPanel.beginApplicationTerminationCleanup()
-        let hasSudoApprovalRuntime = sudoApprovalCoordinator?.requiresShutdown == true
-        // A mirror that owes tmux a goodbye is owned cleanup too. Without this the app can quit
-        // with the deferred phase never running, and the remote half keeps the tmux client —
-        // along with the per-window size claims that pin those windows for everyone else.
-        let mirrorsOwingDetach = remoteTmuxController.connectionsOwingDeliberateDetach.count
-        let hasOwnedRuntimeCleanup = !markedForKill.isEmpty
-            || !simulatorCleanupTasks.isEmpty
-            || mirrorsOwingDetach > 0
-        let hasLocalTerminalSurfaces = hasLocalTerminalSurfacesForQuit
-        guard hasOwnedRuntimeCleanup || hasLocalTerminalSurfaces
-            || CloudNotificationSyncHub.shared.persistenceStore.hasPendingWrites else { return false }
-        if !isAwaitingTerminateCleanup {
-            isAwaitingTerminateCleanup = true
-            terminateCleanupPhase = .ownedRuntimeCleanup
-            StartupBreadcrumbLog.append(
-                "appDelegate.shouldTerminate.cleanupLater",
-                fields: [
-                    "windows": String(markedForKill.count),
-                    "simulatorPanels": String(simulatorCleanupTasks.count),
-                    "mirrorsOwingDetach": String(mirrorsOwingDetach),
-                    "freshAgentIndex": "1",
-                    "sudoApproval": hasSudoApprovalRuntime ? "1" : "0",
-                    "reason": reason,
-                ]
-            )
-            let cleanupTask = Task { @MainActor [weak self] in
-                guard let self else { return }
-                // Before anything else: let go of the remote tmux clients, and wait for the
-                // server to say it heard us. Everything after this stops transports, which is
-                // what would otherwise swallow the goodbye.
-                await self.remoteTmuxController.detachAllAwaitingExit()
-                guard !Task.isCancelled else { return }
-                if !markedForKill.isEmpty {
-                    await self.remoteTmuxController.killMarkedSessionsBeforeTerminate()
-                }
-                guard !Task.isCancelled else { return }
-                for cleanupTask in simulatorCleanupTasks {
-                    await cleanupTask.value
-                    guard !Task.isCancelled else { return }
-                }
-                let simulatorCleanupSucceeded = await TerminalController.shared
-                    .simulatorCameraCleanupOwnershipScope
-                    .waitForPendingCleanup()
-                guard simulatorCleanupSucceeded else {
-                    self.cancelTerminationAfterSimulatorCleanupFailure()
-                    return
-                }
-                self.terminateCleanupPhase = .freshSnapshot
-                let ttyDeviceBindings = self.currentSurfaceTTYDeviceBindings()
-                // A complete census is useful when it is already warm, but it is
-                // not worth holding AppKit's terminate-later run loop for a slow
-                // process table. The cached shared index is still checked by the
-                // exact PID-generation and ownership validation before any agent
-                // receives a signal.
-                let resumeIndexes = await ProcessDetectedResumeIndexes.loadFreshWithDeadline(
-                    ttyDeviceBindings: ttyDeviceBindings,
-                    processSnapshotService: self.processSnapshotService,
-                    deadline: .milliseconds(750)
-                )
-                let indexesForQuit = resumeIndexes ?? ProcessDetectedResumeIndexes.cached(
-                    restorableAgentIndex: SharedLiveAgentIndex.shared.index ?? .empty
-                )
-                StartupBreadcrumbLog.append(
-                    "appDelegate.shouldTerminate.freshSnapshot",
-                    fields: [
-                        "source": resumeIndexes == nil ? "cached" : "fresh",
-                        "deadline_ms": "750",
-                    ]
-                )
-                guard !Task.isCancelled else { return }
-                self.mainWindowLifecycleCoordinator
-                    .cancelAllWindowlessRouteFreezeTasks()
-                let savedForQuit = self.saveSessionSnapshot(
-                    includeScrollback: true,
-                    removeWhenEmpty: false,
-                    restorableAgentIndex: indexesForQuit.restorableAgentIndex,
-                    surfaceResumeBindingIndex: indexesForQuit.surfaceResumeBindingIndex
-                )
-                ClosedItemHistoryStore.shared.flushPendingSaves()
-                self.terminateCleanupPhase = .agentTermination
-                if savedForQuit {
-                    await self.terminateAgentProcessesBeforeQuit(index: indexesForQuit.restorableAgentIndex)
-                }
-                guard !Task.isCancelled else { return }
-                await CloudNotificationSyncHub.shared.persistenceStore.drain()
-                self.terminationWatchdog.arm()
-                self.replyToTerminateOnce(true)
-            }
-            terminateOwnedCleanupTask = cleanupTask
-            // Remote SSH cleanup force-stops its subprocess on cancellation.
-            // Simulator camera disable can legitimately consume its 120-second
-            // worker deadline before durable simctl rollback begins. The
-            // watchdog requests cancellation after that contract plus cleanup
-            // headroom. It cancels the actual panel and rollback tasks, joins
-            // rollback only for a bounded grace period, then explicitly cancels
-            // this quit request. Once owned cleanup succeeds, the fresh agent-index
-            // load is the only remaining work; its timeout falls back to cached
-            // indexes and lets termination proceed without reporting cleanup failure.
-            var cleanupDeadline: Duration
-            if !simulatorCleanupTasks.isEmpty {
-                cleanupDeadline = .seconds(155)
-            } else if !markedForKill.isEmpty {
-                cleanupDeadline = .milliseconds(8_500)
-            } else {
-                cleanupDeadline = .seconds(5)
-            }
-            if hasLocalTerminalSurfaces {
-                cleanupDeadline = max(cleanupDeadline, .seconds(5) + AgentQuitTerminationCoordinator().budget)
-            }
-            terminateCleanupWatchdogTask?.cancel()
-            terminateCleanupWatchdogTask = Task { @MainActor in
-                try? await ContinuousClock().sleep(for: cleanupDeadline)
-                guard !Task.isCancelled else { return }
-                if self.terminateCleanupPhase == .agentTermination {
-                    self.terminationWatchdog.arm()
-                    await cleanupTask.value
-                    return
-                }
-                cleanupTask.cancel()
-                let disposition = Self.terminateCleanupDeadlineDisposition(
-                    phase: self.terminateCleanupPhase,
-                    hasOwnedRuntimeCleanup: hasOwnedRuntimeCleanup
-                )
-                guard disposition == .cancelTerminationAfterRuntimeCleanupFailure else {
-                    if disposition == .persistCachedSnapshotAndTerminate {
-                        _ = self.saveSessionSnapshotUsingCachedProcessDetectedIndexes(
-                            includeScrollback: true,
-                            removeWhenEmpty: false
-                        )
-                        ClosedItemHistoryStore.shared.flushPendingSaves()
-                    }
-                    self.terminationWatchdog.arm()
-                    self.replyToTerminateOnce(true)
-                    return
-                }
-                SimulatorPanel.cancelApplicationTerminationCleanup()
-                let cleanupJoined = await TerminalController.shared
-                    .simulatorCameraCleanupOwnershipScope
-                    .cancelPendingCleanupAndWait(timeout: .seconds(5))
-                StartupBreadcrumbLog.append(
-                    "appDelegate.shouldTerminate.cleanupDeadline",
-                    fields: ["rollbackJoined": cleanupJoined ? "1" : "0"]
-                )
-                self.cancelTerminationAfterSimulatorCleanupFailure()
-            }
-        }
-        return true
+        false
     }
 
     private func cancelTerminationAfterSimulatorCleanupFailure() {
         guard isAwaitingTerminateCleanup else { return }
-        StartupBreadcrumbLog.append(
-            "appDelegate.shouldTerminate.simulatorCleanupFailed"
-        )
-        SimulatorPanel.cancelApplicationTerminationCleanup()
         isTerminatingApp = false
         isQuitWarningConfirmed = false
         replyToTerminateOnce(false)
-        startSudoApprovalCoordinator()
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
-            localized: "dialog.simulatorCameraCleanupFailed.title",
-            defaultValue: "Couldn’t Finish Simulator Cleanup"
-        )
-        alert.informativeText = String(
-            localized: "dialog.simulatorCameraCleanupFailed.message",
-            defaultValue: "cmdr stayed open because it could not restore a Simulator app’s camera state. Quit again to retry cleanup."
-        )
-        alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK"))
-        _ = alert.runCmdrModal()
     }
 
-    private func clearMarkedRemoteTmuxKills() {
-        for windowId in remoteTmuxController.windowsMarkedForKillOnClose() {
-            remoteTmuxController.consumeKillSessionsOnWindowClose(windowId: windowId)
-        }
-    }
+    private func clearMarkedRemoteTmuxKills() {}
 
     private func prepareForConfirmedAppTermination() {
         isTerminatingApp = true
-        computerUseUXCoordinator.teardownForTermination()
-        // Sudo broker observation and recovery must be released, but a slow
-        // recovery join must not delay session persistence or AppKit termination.
-        sudoApprovalCoordinator?.stopInBackgroundForTermination()
-        // The terminate-later cleanup loads the authoritative agent index off-main and
-        // persists it immediately before replying to AppKit.
-        // The hard AppKit watchdog is armed immediately before the terminate
-        // reply, after any owned asynchronous cleanup has finished. This keeps
-        // the will-terminate gauntlet bounded without cutting rollback short.
     }
 
     private func presentQuitConfirmationAlert(
@@ -2543,57 +1620,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @discardableResult
     private func closeAllWebInspectorsBeforeAppTeardown() -> Int {
-        WebViewInspectorTeardown.closeAllInspectors(in: NSApp.windows)
+        0
     }
     func applicationWillTerminate(_ notification: Notification) {
-        cloudWorkspaceOperationController?.cancelAll()
         StartupBreadcrumbLog.append("appDelegate.willTerminate.begin")
-        agentChatTranscriptService.shutdown()
-        // Backstop for any terminate path that did not route through
-        // prepareForConfirmedAppTermination(). Normal confirmed termination has already
-        // persisted a fresh index before AppKit receives its reply; do not overwrite that
-        // snapshot with the stale-tolerant synchronous fallback here.
-        // Apple's promised-pasteboard observer can fire before this delegate
-        // method, so the primary arm above is what bounds #6758; this only
-        // widens coverage to other entrypoints.
         let needsTerminationSnapshotBackstop = !isTerminatingApp
         isTerminatingApp = true
         mainWindowLifecycleCoordinator.cancelAllWindowlessRouteFreezeTasks()
-        MemoryPressureMonitor.shared.stop()
-        computerUseUXCoordinator.teardownForTermination()
         if needsTerminationSnapshotBackstop {
             _ = saveSessionSnapshotIncludingProcessDetectedIndexes(includeScrollback: true, removeWhenEmpty: false)
         }
-        ClosedItemHistoryStore.shared.flushPendingSaves()
         terminationWatchdog.arm()
-        sentryStopMemoryContextRefresh()
-        // Plain quit detaches local ssh clients; explicit close already killed marked sessions.
-        remoteTmuxController.detachAll()
-        closeAllWebInspectorsBeforeAppTeardown()
         sessionAutosaveCoordinator.stop()
-        CloudVMActionLauncher.shared.terminateAll()
-        // No Cloud session survives the app, so neither does the tunnel.
-        cloudTunnelCoordinator?.appWillTerminate()
-        CmdrTuiSurfaceProviderRegistry.shared.terminateWireGuardHubForAppQuit()
-        CmdrSSHURLProcessLauncher.shared.terminateAll()
-        caffeineController.setEnabled(false)
         TerminalController.shared.stopAutomationEngine()
         TerminalController.shared.stop(cleanupDiscoveryState: true)
         GhosttyApp.terminalPasteboard.cleanupAllOwnedTemporaryImageFiles()
         VSCodeServeWebController.shared.stop()
-        BrowserProfileStore.shared.flushPendingSaves()
         ghosttyCrashBreadcrumbTask?.cancel()
         ghosttyCrashBreadcrumbTask = nil
         pendingCrashScanTask?.cancel()
         pendingCrashScanTask = nil
-        sudoApprovalCoordinator?.cancelForImmediateTermination()
-        notificationStore?.clearAll()
         GhosttyCrashBreadcrumb.markCleanExit()
         unregisterDisplayReconfigurationCallbackIfNeeded()
         StartupBreadcrumbLog.append("appDelegate.willTerminate.complete")
         enableSuddenTerminationIfNeeded()
-        // Remove the unclean-launch sentinel only after the full termination
-        // tail has completed; a teardown crash must remain recoverable next run.
         if didArmSessionLaunchSentinel {
             GhosttyCrashBreadcrumb.markSessionCleanExit()
         }
@@ -2601,7 +1651,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationWillResignActive(_ notification: Notification) {
         guard !isTerminatingApp else { return }
-        PortScanner.shared.setTrackedAgentScanningPaused(true)
         clearConfiguredShortcutChordState()
         if Self.shouldSaveSessionSnapshotOnApplicationResign(isTerminatingApp: isTerminatingApp) {
             saveSessionSnapshotAfterLoadingProcessDetectedIndexes(includeScrollback: false)
@@ -2615,90 +1664,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             includeScrollback: true,
             removeWhenEmpty: false
         )
-        ClosedItemHistoryStore.shared.flushPendingSaves()
     }
 
     func configure(
         tabManager: TabManager,
-        notificationStore: TerminalNotificationStore,
         sidebarState: SidebarState,
-        settingsRuntime: SettingsRuntime,
-        auth: MacAuthComposition,
-        cloudMachinePinStore: CloudMachinePinStore,
-        cloudWorkspaceCoordinator: CloudWorkspaceCoordinator,
-        cloudWorkspaceOperationController: CloudWorkspaceOperationController,
-        newMachineSheetPresenter: any NewMachineSheetPresenting,
-        automationEngine: AutomationEngine,
-        browserDataImportCoordinator: BrowserDataImportCoordinator,
-        computerUseRuntimeService: ComputerUseRuntimeService
+        settingsRuntime: SettingsRuntime
     ) {
         captureSessionLaunchStateIfNeeded()
         self.tabManager = tabManager
-        if let tabDragTransferRegistryStorage {
-            precondition(
-                tabDragTransferRegistryStorage === tabManager.tabDragTransferRegistry,
-                "AppDelegate pane-transfer registry must match the initial TabManager"
-            )
-        }
-        tabDragTransferRegistryStorage = tabManager.tabDragTransferRegistry
-        // Adopt the bootstrap manager's coordinators so later windows share them.
-        pullRequestProbeService = tabManager.pullRequestProbeService
         self.settingsRuntime = settingsRuntime
-        self.notificationStore = notificationStore
         self.sidebarState = sidebarState
-        self.auth = auth
-        self.cloudMachinePinStore = cloudMachinePinStore
-        self.cloudWorkspaceCoordinator = cloudWorkspaceCoordinator
-        self.cloudWorkspaceOperationController = cloudWorkspaceOperationController
-        self.newMachineSheetPresenter = newMachineSheetPresenter
-        self.browserDataImportCoordinator = browserDataImportCoordinator
-        self.computerUseRuntimeService = computerUseRuntimeService
-        let cloudUploader = CloudTelemetryUploader(
-            auth: auth.coordinator, baseURL: CloudTelemetryUploader.telemetryBaseURL, client: .current()
-        )
-        cloudUploader.attach(to: auth.coordinator.rateLimitTelemetry)
-        Task { await cloudUploader.resumePending() }
-        let cloudOperations = CloudOperationRecorder(uploader: cloudUploader, identity: { [weak coordinator = auth.coordinator] in
-            coordinator?.authenticatedSessionIdentity
-        })
-        self.cloudOperations = cloudOperations
-        let cloudTunnel = makeCloudTunnelCoordinator()
-        cloudTunnelCoordinator = cloudTunnel
-        CmdrTuiSurfaceProviderRegistry.shared.portAccess.coordinator = cloudTunnel
-        let cloudReads = VMClient.bootstrap(
-            auth: auth.coordinator,
-            checkpointRenames: SurfaceCatalog.shared.cloudRenameCoordinator,
-            operations: cloudOperations,
-            telemetry: .live(),
-            isCloudEnabled: { CloudMachinesFeature.offMainIsEnabled() }, isCloudAvailable: { CloudMachinesFeature.offMainIsAvailable() }
-        )
-        TerminalController.shared.cloudTunnel = cloudTunnel
-        // Warms the New Machine sheet's plan and network catalog per signed-in
-        // account so Cmd+Shift+Y never waits on the network.
-        NewMachineSheetDataCache.bootstrap(auth: auth.coordinator)
-        RemotesClient.bootstrap(auth: auth.coordinator)
-        TeamsClient.bootstrap(auth: auth.coordinator)
-        AIAccountsClient.bootstrap(auth: auth.coordinator)
-        CoderouterClient.bootstrap(auth: auth.coordinator)
-        MachineUsageClient.bootstrap(auth: auth.coordinator, operations: cloudOperations, readRequests: cloudReads)
-        TerminalController.shared.attachAuth(coordinator: auth.coordinator, accountFlow: auth.accountFlow)
-        TerminalController.shared.attachBrowserDataImportCoordinator(browserDataImportCoordinator)
-        TerminalController.shared.attachCaffeineController(caffeineController)
-        TerminalController.shared.agentChatTranscriptService = agentChatTranscriptService
-        TerminalController.shared.attachAutomationEngine(automationEngine)
-        automationEngine.start()
-        if !isRunningUnderXCTest(ProcessInfo.processInfo.environment) {
-            TerminalController.shared.startSimulatorMutationRecovery()
-        }
-        auth.start()
-        agentChatTranscriptService.start()
-        SidebarAgentUsageCoordinator { [weak self] id in self?.tabManagerFor(tabId: id)?.workspacesById[id]?.sidebarMetadata }.start()
         installManagedPolicyEnforcement()
-        scheduleGhosttyCrashBreadcrumbIfNeeded(notificationStore: notificationStore)
         startPaneMemoryGuardrailIfNeeded()
         disableSuddenTerminationIfNeeded()
         installLifecycleSnapshotObserversIfNeeded()
-        // Seed so the first display change after launch can restore geometry.
         lastAppliedConfigurationSignature = currentDisplayConfigurationSignature()
         lastVisibleFrameFitTopologySignature = MainWindowVisibleFrameFitCore()
             .trustedTopologySignature(of: currentDisplayGeometries().available)
@@ -2707,32 +1687,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if !isRunningUnderXCTest(ProcessInfo.processInfo.environment) {
             startSessionScrollbackCheckpointsIfNeeded(environment: ProcessInfo.processInfo.environment)
         }
-#if DEBUG
-        setupJumpUnreadUITestIfNeeded()
-        setupTerminalCmdClickUITestIfNeeded()
-        setupGotoSplitUITestIfNeeded()
-        setupBonsplitTabDragUITestIfNeeded()
-        setupTerminalViewportUITestIfNeeded()
-        setupMultiWindowNotificationsUITestIfNeeded()
-        setupDisplayResolutionUITestDiagnosticsIfNeeded()
-        setupPortalStatsUITestDiagnosticsIfNeeded()
-
-        let env = ProcessInfo.processInfo.environment
-        if isRunningUnderXCTest(env) || env["CMDR_UI_TEST_MODE"] == "1" {
-            uiTestSocketSanityCoordinator.scheduleIfNeeded(environment: env)
-            // Read `shared` here, on the main actor; the script runs its
-            // commands off it through the nonisolated line handler.
-            let controller = TerminalController.shared
-            UITestSocketCommandScript.runIfRequested(environment: env) {
-                controller.handleSocketLine($0)
-            }
-        }
-        // Best-effort one-time migration: a value previously stored in the
-        // legacy ~/.config/cmdr/dev-window-display file moves into the shared
-        // cmdr.json (app.devWindowDisplay) so an existing dev-display default
-        // keeps working. No-op when already set or the legacy file is absent.
-        Task { await DevWindowDisplayDefault.migrateLegacyFileIfNeeded(runtime: settingsRuntime) }
-#endif
     }
 
     private func pendingCrashScanTaskIfNeeded() -> Task<GhosttyCrashBreadcrumb.PendingCrash?, Never> {
@@ -2740,946 +1694,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return pendingCrashScanTask
         }
         let task = Task {
-            let pendingCrash = await GhosttyCrashBreadcrumb.pendingCrashFromDefaultStorage()
-            if let pendingCrash {
-                // Mirror the previous run's crash into PostHog Error Tracking
-                // so crash rate is comparable by app version (#12717).
-                PostHogAnalytics.shared.captureCrashException(pendingCrash: pendingCrash)
-            }
-            return pendingCrash
+            await GhosttyCrashBreadcrumb.pendingCrashFromDefaultStorage()
         }
         pendingCrashScanTask = task
         return task
     }
 
-    private func startSudoApprovalCoordinator() {
-        sudoApprovalCoordinator?.start { error in
-            sudoApprovalLogger.error(
-                "startup failed: \(String(describing: error), privacy: .private)"
-            )
-#if DEBUG
-            cmdrDebugLog("sudo.approval.start failed error=\(String(describing: error))")
-#endif
-        }
-    }
+    private func startSudoApprovalCoordinator() {}
 
-    private func scheduleGhosttyCrashBreadcrumbIfNeeded(notificationStore: TerminalNotificationStore) {
+    private func scheduleGhosttyCrashBreadcrumbIfNeeded() {
         guard !didScheduleGhosttyCrashBreadcrumbCheck else { return }
         didScheduleGhosttyCrashBreadcrumbCheck = true
-        let pendingCrashScanTask = pendingCrashScanTaskIfNeeded()
-
-        ghosttyCrashBreadcrumbTask = Task { @MainActor [weak self, weak notificationStore] in
-            defer { self?.ghosttyCrashBreadcrumbTask = nil }
-            guard let pendingCrash = await pendingCrashScanTask.value,
-                  !Task.isCancelled,
-                  let notificationStore else { return }
-            notificationStore.addNotification(
-                tabId: GhosttyCrashBreadcrumb.notificationTabId,
-                surfaceId: nil,
-                title: String(
-                    localized: "crashBreadcrumb.title",
-                    defaultValue: "cmdr crashed during your last session"
-                ),
-                subtitle: String(
-                    localized: "crashBreadcrumb.subtitle",
-                    defaultValue: "Diagnostic file saved"
-                ),
-                body: String(
-                    localized: "crashBreadcrumb.body",
-                    defaultValue: "Diagnostic file saved. Click to reveal it in Finder."
-                ),
-                clickAction: .revealInFinder(path: pendingCrash.fileURL.path)
-            )
-            GhosttyCrashBreadcrumb.markShown(pendingCrash)
-        }
     }
 
-#if DEBUG
-    private func setupTerminalCmdClickUITestIfNeeded() {
-        guard !didSetupTerminalCmdClickUITest else { return }
-
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SETUP"] == "1" else {
-            cmdrDebugLog("cmdclick.ui.setup skip reason=env_missing tag=\(env["CMDR_TAG"] ?? "nil")")
-            return
-        }
-        guard let manifestPath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_PATH"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !manifestPath.isEmpty else {
-            cmdrDebugLog("cmdclick.ui.setup skip reason=missing_manifest_path")
-            return
-        }
-        didSetupTerminalCmdClickUITest = true
-        guard let fixtureDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_FIXTURE_DIR"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !fixtureDirectory.isEmpty else {
-            cmdrDebugLog("cmdclick.ui.setup error reason=missing_fixture_dir manifest=\(manifestPath)")
-            writeTerminalCmdClickUITestData(at: manifestPath, updates: [
-                "setupError": "Missing fixture directory"
-            ])
-            return
-        }
-        let commandPath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_COMMAND_PATH"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let screenshotDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SCREENSHOT_DIR"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let displayMode = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_MODE"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let lineFormat = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_LINE_FORMAT"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let mouseReportingEnabled = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_MOUSE_REPORTING"] == "1"
-        let linePrefix = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_LINE_PREFIX"] ?? ""
-        let displaySuffix = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_SUFFIX"] ?? ""
-        let displayAsAbsolutePath = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_DISPLAY_AS_ABSOLUTE_PATH"] == "1"
-        // The printed path must not exist under the cwd (it may elsewhere, such as the git root).
-        let skipFixtureFile = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_SKIP_FIXTURE_FILE"] == "1"
-        // Moves the shell itself into the fixture: links resolve against the
-        // cwd the shell reports, which outranks the panel directory set below.
-        let changeShellDirectory = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_CD_FIXTURE"] == "1"
-        if let rawOpenSupportedFiles = env["CMDR_UI_TEST_OPEN_SUPPORTED_FILES_IN_CMDR"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawOpenSupportedFiles.isEmpty {
-            FileRouteSettingsStore(defaults: .standard).setSupportedFileRouteEnabled(rawOpenSupportedFiles == "1")
-        }
-        if let rawOpenMarkdown = env["CMDR_UI_TEST_OPEN_MARKDOWN_IN_CMDR_VIEWER"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawOpenMarkdown.isEmpty {
-            FileRouteSettingsStore(defaults: .standard).setMarkdownRouteEnabled(rawOpenMarkdown == "1")
-        }
-        let extraFileNamesJSON = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_EXTRA_FILE_NAMES_JSON"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let fileName = env["CMDR_UI_TEST_TERMINAL_CMD_CLICK_FILE_NAME"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedFileName = (fileName?.isEmpty == false) ? fileName! : "Cmd Click Fixture.txt"
-        let fixtureDirectoryURL = URL(fileURLWithPath: fixtureDirectory, isDirectory: true)
-        let expectedFileURL = fixtureDirectoryURL.appendingPathComponent(resolvedFileName)
-        let siblingFileURL = fixtureDirectoryURL.appendingPathComponent("OtherFile")
-        let extraFileNames: [String]
-        if let extraFileNamesJSON,
-           let data = extraFileNamesJSON.data(using: .utf8),
-           let values = try? JSONSerialization.jsonObject(with: data) as? [String] {
-            extraFileNames = values
-        } else {
-            extraFileNames = []
-        }
-        let escapedToken = resolvedFileName.replacingOccurrences(of: " ", with: "\\ ")
-        let baseDisplayToken = displayAsAbsolutePath ? expectedFileURL.path : resolvedFileName
-        let resolvedDisplayMode = (displayMode == "raw") ? "raw" : "escaped"
-        let resolvedLineFormat: String
-        switch lineFormat {
-        case "log":
-            resolvedLineFormat = "log"
-        case "alt_screen_log":
-            resolvedLineFormat = "alt_screen_log"
-        case "osc8":
-            resolvedLineFormat = "osc8"
-        case "url":
-            resolvedLineFormat = "url"
-        default:
-            resolvedLineFormat = "grid"
-        }
-        cmdrDebugLog(
-            "cmdclick.ui.setup start manifest=\(manifestPath) fixture=\(fixtureDirectory) " +
-                "command=\(commandPath ?? "nil") display=\(resolvedDisplayMode) " +
-                "lineFormat=\(resolvedLineFormat) " +
-                "mouseReporting=\(mouseReportingEnabled ? 1 : 0) " +
-                "file=\(resolvedFileName)"
-        )
-        func singleQuotedShellLiteral(_ text: String) -> String {
-            text.replacingOccurrences(of: "'", with: "'\"'\"'")
-        }
-        let displayToken: String
-        let shellCommand: String
-        // DECSET 1000 is the terminal protocol state tmux enables for
-        // `set -g mouse on`. Driving that state directly keeps this test
-        // hermetic while exercising the same Ghostty mouse-reporting gate.
-        let mouseReportingCommand = mouseReportingEnabled ? "printf '\\033[?1000h'; " : ""
-        switch resolvedLineFormat {
-        case "osc8":
-            displayToken = resolvedFileName
-            let escapedDisplayToken = singleQuotedShellLiteral(displayToken)
-            let escapedURL = singleQuotedShellLiteral(expectedFileURL.absoluteString)
-            shellCommand = "clear\r\(mouseReportingCommand)for i in $(seq 1 48); do printf '\\033]8;;%s\\033\\\\%s\\033]8;;\\033\\\\\\n' '\(escapedURL)' '\(escapedDisplayToken)'; done\r"
-        case "url":
-            displayToken = "https://github.com"
-            let shellBlockLine = singleQuotedShellLiteral(displayToken)
-            shellCommand = "clear\r\(mouseReportingCommand)for i in $(seq 1 48); do printf '%s\\n' '\(shellBlockLine)'; done\r"
-        case "log":
-            displayToken = "\(baseDisplayToken)\(displaySuffix)"
-            let blockLine = "\(linePrefix)\(displayToken)"
-            let shellBlockLine = singleQuotedShellLiteral(blockLine)
-            let changeDirectoryCommand = changeShellDirectory
-                ? "cd '\(singleQuotedShellLiteral(fixtureDirectory))'\r"
-                : ""
-            shellCommand = "\(changeDirectoryCommand)clear\r\(mouseReportingCommand)for i in $(seq 1 48); do printf '%s\\n' '\(shellBlockLine)'; done\r"
-        case "alt_screen_log":
-            displayToken = "\(baseDisplayToken)\(displaySuffix)"
-            let blockLine = "\(linePrefix)\(displayToken)"
-            let shellBlockLine = singleQuotedShellLiteral(blockLine)
-            shellCommand = "clear\rprintf '\\033[?1049h\\033[H\\033[2J'; \(mouseReportingCommand)for i in $(seq 1 48); do printf '%s\\n' '\(shellBlockLine)'; done\r"
-        default:
-            switch resolvedDisplayMode {
-            case "raw":
-                displayToken = "\(baseDisplayToken)\(displaySuffix)"
-                let blockLine = "\(displayToken)    OtherFile"
-                let shellBlockLine = singleQuotedShellLiteral(blockLine)
-                shellCommand = "clear\r\(mouseReportingCommand)for i in $(seq 1 48); do printf '%s\\n' '\(shellBlockLine)'; done\r"
-            default:
-                displayToken = "\(escapedToken)\(displaySuffix)"
-                let blockLine = Array(repeating: displayToken, count: 3).joined(separator: " ")
-                let shellBlockLine = singleQuotedShellLiteral(blockLine)
-                shellCommand = "clear\r\(mouseReportingCommand)for i in $(seq 1 48); do printf '%s\\n' '\(shellBlockLine)'; done\r"
-            }
-        }
-        let deadline = Date().addingTimeInterval((commandPath?.isEmpty == false) ? 60.0 : 20.0)
-        var seeded = false
-        var resolved = false
-        var tokenPointPayload: [String: Any]?
-        var observers: [NSObjectProtocol] = []
-        var lastHandledCommandID: String?
-        var screenshotSequence = 0
-
-        func rectPayload(_ rect: CGRect) -> [String: Double] {
-            [
-                "x": rect.origin.x,
-                "y": rect.origin.y,
-                "width": rect.size.width,
-                "height": rect.size.height
-            ]
-        }
-
-        func pointPayload(x: CGFloat, yFromTop: CGFloat) -> [String: Double] {
-            [
-                "x": x,
-                "y": yFromTop
-            ]
-        }
-
-        func doubleValue(_ value: Any?) -> Double? {
-            if let value = value as? Double {
-                return value
-            }
-            if let value = value as? NSNumber {
-                return value.doubleValue
-            }
-            return nil
-        }
-
-        func pointFromPayload(_ key: String, in terminalPanel: TerminalPanel) -> NSPoint? {
-            guard let payload = tokenPointPayload?[key] as? [String: Any],
-                  let x = doubleValue(payload["x"]),
-                  let yFromTop = doubleValue(payload["y"]) else {
-                return nil
-            }
-
-            let clampedX = min(max(CGFloat(x), 1), max(terminalPanel.hostedView.bounds.width - 1, 1))
-            let clampedYFromTop = min(
-                max(CGFloat(yFromTop), 1),
-                max(terminalPanel.hostedView.bounds.height - 1, 1)
-            )
-            return NSPoint(
-                x: clampedX,
-                y: terminalPanel.hostedView.bounds.height - clampedYFromTop
-            )
-        }
-
-        func pointForTokenColumnOffset(_ offset: Int, in terminalPanel: TerminalPanel) -> NSPoint? {
-            guard let selectionStart = pointFromPayload("tokenSelectionStartInTerminal", in: terminalPanel),
-                  let tokenCellMetrics = tokenPointPayload?["tokenCellMetrics"] as? [String: Any],
-                  let cellWidth = doubleValue(tokenCellMetrics["cellWidth"]) else {
-                return nil
-            }
-
-            let unclampedX = selectionStart.x + (CGFloat(offset) * CGFloat(cellWidth))
-            let clampedX = min(max(unclampedX, 1), max(terminalPanel.hostedView.bounds.width - 1, 1))
-            return NSPoint(x: clampedX, y: selectionStart.y)
-        }
-
-        func commandPoint(
-            from command: [String: Any],
-            defaultPayloadKey: String,
-            in terminalPanel: TerminalPanel
-        ) -> NSPoint? {
-            if let tokenColumnOffset = command["tokenColumnOffset"] as? Int {
-                return pointForTokenColumnOffset(tokenColumnOffset, in: terminalPanel)
-            }
-            if let tokenColumnOffset = command["tokenColumnOffset"] as? NSNumber {
-                return pointForTokenColumnOffset(tokenColumnOffset.intValue, in: terminalPanel)
-            }
-            return pointFromPayload(defaultPayloadKey, in: terminalPanel)
-        }
-
-        func loadCommand(at path: String) -> [String: Any]? {
-            let url = URL(fileURLWithPath: path)
-            guard let data = try? Data(contentsOf: url),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return nil
-            }
-            return object
-        }
-
-        func tokenPoints(in terminalPanel: TerminalPanel, visibleText: String) -> [String: Any]? {
-            guard let surface = terminalPanel.surface.surface else { return nil }
-            let bounds = terminalPanel.hostedView.bounds
-            guard bounds.width > 0, bounds.height > 0 else { return nil }
-
-            let size = ghostty_surface_size(surface)
-            let rows = max(Int(size.rows), 1)
-            let cols = max(Int(size.columns), 1)
-            let debugCellSize = terminalPanel.hostedView.debugCellSize
-            let cellWidth = debugCellSize.width > 0 ? debugCellSize.width : CGFloat(size.cell_width_px)
-            let cellHeight = debugCellSize.height > 0 ? debugCellSize.height : CGFloat(size.cell_height_px)
-            guard cellWidth > 0, cellHeight > 0 else { return nil }
-
-            let xInset = max(0, (bounds.width - (CGFloat(cols) * cellWidth)) / 2)
-            let yInset = max(0, (bounds.height - (CGFloat(rows) * cellHeight)) / 2)
-            let pointClampX: (CGFloat) -> CGFloat = { x in
-                min(bounds.width - 4, max(4, x))
-            }
-            let pointClampY: (CGFloat) -> CGFloat = { y in
-                min(bounds.height - 4, max(4, y))
-            }
-
-            let rawVisibleLines = visibleText.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-            let visibleLines = rawVisibleLines.count > rows ? Array(rawVisibleLines.suffix(rows)) : rawVisibleLines
-            let rowOffset = max(0, rows - visibleLines.count)
-
-            var matchedRowFromTop: Int?
-            var matchedColumnStart: Int?
-            var matchedColumnEnd: Int?
-            var matchedLine = ""
-            var matchingLines: [(lineIndex: Int, line: String, ranges: [Range<String.Index>])] = []
-
-            for (lineIndex, line) in visibleLines.enumerated() {
-                var searchStart = line.startIndex
-                var ranges: [Range<String.Index>] = []
-                while searchStart < line.endIndex,
-                      let range = line.range(of: displayToken, range: searchStart..<line.endIndex) {
-                    ranges.append(range)
-                    searchStart = range.upperBound
-                }
-                if !ranges.isEmpty {
-                    matchingLines.append((lineIndex, line, ranges))
-                }
-            }
-
-            if !matchingLines.isEmpty {
-                let selectedLine = matchingLines[matchingLines.count / 2]
-                let selectedRange = selectedLine.ranges[selectedLine.ranges.count / 2]
-                let startColumn = selectedLine.line.distance(from: selectedLine.line.startIndex, to: selectedRange.lowerBound)
-                let endColumnExclusive = selectedLine.line.distance(from: selectedLine.line.startIndex, to: selectedRange.upperBound)
-                if startColumn < cols {
-                    matchedRowFromTop = rowOffset + selectedLine.lineIndex
-                    matchedColumnStart = startColumn
-                    matchedColumnEnd = max(startColumn, endColumnExclusive - 1)
-                    matchedLine = selectedLine.line
-                }
-            }
-
-            guard let matchedRowFromTop,
-                  let matchedColumnStart,
-                  let matchedColumnEnd else {
-                return [
-                    "tokenLayoutMatch": "0",
-                    "tokenCellMetrics": [
-                        "cellWidth": cellWidth,
-                        "cellHeight": cellHeight,
-                        "columns": cols,
-                        "rows": rows,
-                        "xInset": xInset,
-                        "yInset": yInset,
-                        "visibleLineCount": visibleLines.count
-                    ]
-                ]
-            }
-
-            let yFromTop = pointClampY(yInset + (CGFloat(matchedRowFromTop) * cellHeight) + (cellHeight / 2))
-            let startX = pointClampX(xInset + (CGFloat(matchedColumnStart) * cellWidth) + (cellWidth / 2))
-            let endX = pointClampX(xInset + (CGFloat(matchedColumnEnd) * cellWidth) + (cellWidth / 2))
-            let hitX = pointClampX(startX + min(cellWidth * 2, max(0, endX - startX)))
-            return [
-                "tokenHitPointInTerminal": pointPayload(x: hitX, yFromTop: yFromTop),
-                "tokenSelectionStartInTerminal": pointPayload(x: startX, yFromTop: yFromTop),
-                "tokenSelectionEndInTerminal": pointPayload(x: endX, yFromTop: yFromTop),
-                "tokenQuicklookWord": displayToken,
-                "tokenLayoutMatch": "1",
-                "tokenCellMetrics": [
-                    "cellWidth": cellWidth,
-                    "cellHeight": cellHeight,
-                    "columns": cols,
-                    "rows": rows,
-                    "xInset": xInset,
-                    "yInset": yInset,
-                    "visibleLineCount": visibleLines.count,
-                    "matchedRowFromTop": matchedRowFromTop,
-                    "matchedColumnStart": matchedColumnStart,
-                    "matchedColumnEnd": matchedColumnEnd,
-                    "matchedLine": matchedLine
-                ]
-            ]
-        }
-
-        func cleanup() {
-            observers.forEach { NotificationCenter.default.removeObserver($0) }
-            observers.removeAll()
-            terminalCmdClickUITestPoller?.cancel()
-            terminalCmdClickUITestPoller = nil
-        }
-
-        func writeState(
-            terminalPanel: TerminalPanel?,
-            window: NSWindow?,
-            ready: Bool,
-            setupError: String? = nil,
-            additionalPayload: [String: Any] = [:]
-        ) {
-            var payload: [String: Any] = [
-                "ready": ready ? "1" : "0",
-                "escapedToken": escapedToken,
-                "displayMode": resolvedDisplayMode,
-                "lineFormat": resolvedLineFormat,
-                "displayToken": displayToken,
-                "fileName": resolvedFileName,
-                "expectedPath": expectedFileURL.path,
-                "fixtureDirectory": fixtureDirectoryURL.path
-            ]
-            if let terminalPanel {
-                let terminalFrame = terminalPanel.hostedView.debugPortalFrameInWindow
-                payload["surfaceId"] = terminalPanel.id.uuidString
-                payload["terminalVisibleInUI"] = terminalPanel.hostedView.debugPortalVisibleInUI ? "1" : "0"
-                payload["terminalFrameInWindow"] = rectPayload(terminalFrame)
-                if mouseReportingEnabled {
-                    payload["mouseReportingCaptured"] = terminalPanel.surface.surface.map {
-                        ghostty_surface_mouse_captured($0) ? "1" : "0"
-                    } ?? "0"
-                }
-            }
-            if let window {
-                payload["windowFrame"] = rectPayload(window.frame)
-                payload["windowVisible"] = window.isVisible ? "1" : "0"
-            }
-            if let setupError {
-                payload["setupError"] = setupError
-            }
-            if let tokenPointPayload {
-                for (key, value) in tokenPointPayload {
-                    payload[key] = value
-                }
-            }
-            for (key, value) in additionalPayload {
-                payload[key] = value
-            }
-            writeTerminalCmdClickUITestData(at: manifestPath, updates: payload)
-        }
-
-        func resizeWindowIfNeeded(_ window: NSWindow) {
-            let screenFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-            guard let screenFrame else { return }
-            let targetSize = NSSize(
-                width: min(960, screenFrame.width - 80),
-                height: min(720, screenFrame.height - 80)
-            )
-            let targetOrigin = NSPoint(
-                x: screenFrame.minX + 40,
-                y: screenFrame.maxY - 40 - targetSize.height
-            )
-            let targetFrame = NSRect(origin: targetOrigin, size: targetSize)
-            if !window.frame.equalTo(targetFrame) {
-                window.setFrame(targetFrame, display: true)
-            }
-        }
-
-        func safeScreenshotLabel(_ label: String) -> String {
-            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
-            let scalars = label.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
-            let cleaned = String(scalars).trimmingCharacters(in: CharacterSet(charactersIn: "-_."))
-            return cleaned.isEmpty ? "capture" : cleaned
-        }
-
-        @MainActor
-        func captureWindowSnapshotIfRequested(label: String, window: NSWindow) -> String? {
-            guard let screenshotDirectory,
-                  !screenshotDirectory.isEmpty,
-                  let contentView = window.contentView else {
-                return nil
-            }
-            let bounds = contentView.bounds
-            guard !bounds.isEmpty,
-                  let bitmap = contentView.bitmapImageRepForCachingDisplay(in: bounds) else {
-                return nil
-            }
-            contentView.cacheDisplay(in: bounds, to: bitmap)
-            guard let data = bitmap.representation(using: .png, properties: [:]) else {
-                return nil
-            }
-            do {
-                let directoryURL = URL(fileURLWithPath: screenshotDirectory, isDirectory: true)
-                try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-                let sequence = String(format: "%03d", screenshotSequence)
-                screenshotSequence += 1
-                let fileURL = directoryURL
-                    .appendingPathComponent("\(sequence)-\(safeScreenshotLabel(label)).png")
-                try data.write(to: fileURL, options: .atomic)
-                return fileURL.path
-            } catch {
-                cmdrDebugLog("cmdclick.ui.snapshot failed label=\(label) error=\(error.localizedDescription)")
-                return nil
-            }
-        }
-
-        func cmdClickUITestTerminalPanel(in workspace: Workspace?) -> TerminalPanel? {
-            guard let workspace else { return nil }
-            if let inputPanel = workspace.focusedTerminalInputTarget()?.panel {
-                return inputPanel
-            }
-            return workspace.panels.values
-                .compactMap { $0 as? TerminalPanel }
-                .first { panel in
-                    panel.surface.isViewInWindow &&
-                        panel.hostedView.debugPortalVisibleInUI &&
-                        !panel.hostedView.debugPortalFrameInWindow.isEmpty
-                }
-        }
-
-        @MainActor
-        func executePendingCommandIfNeeded(
-            workspace: Workspace,
-            terminalPanel: TerminalPanel,
-            window: NSWindow
-        ) {
-            guard let commandPath,
-                  !commandPath.isEmpty,
-                  let command = loadCommand(at: commandPath),
-                  let commandID = command["id"] as? String,
-                  commandID != lastHandledCommandID else {
-                return
-            }
-
-            let action = (command["action"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            var payload: [String: Any] = [
-                "lastCommandId": commandID,
-                "lastCommandAction": action,
-                "lastCommandSucceeded": "0"
-            ]
-
-            switch action {
-            case "hover_token":
-                guard let hitPoint = commandPoint(
-                    from: command,
-                    defaultPayloadKey: "tokenHitPointInTerminal",
-                    in: terminalPanel
-                ) else {
-                    payload["lastCommandError"] = "Missing command point"
-                    break
-                }
-
-                let result = terminalPanel.hostedView.debugSimulateCommandHoverDetails(at: hitPoint)
-                payload["lastCommandResult"] = result
-                payload["lastCommandHoverActive"] = result["hoverActive"]
-                if let resolvedPath = result["resolvedPath"] as? String {
-                    payload["lastCommandResolvedPath"] = resolvedPath
-                    payload["lastCommandSucceeded"] = "1"
-                } else if let error = result["error"] as? String {
-                    payload["lastCommandError"] = error
-                } else {
-                    payload["lastCommandError"] = "Command hover did not resolve a path"
-                }
-
-            case "cmd_click_token":
-                guard let hitPoint = commandPoint(
-                    from: command,
-                    defaultPayloadKey: "tokenHitPointInTerminal",
-                    in: terminalPanel
-                ) else {
-                    payload["lastCommandError"] = "Missing command point"
-                    break
-                }
-
-                let result = terminalPanel.hostedView.debugSimulateCommandClick(at: hitPoint)
-                payload["lastCommandResult"] = result
-                if let openedPath = result["openedPath"] as? String {
-                    payload["lastCommandOpenedPath"] = openedPath
-                    let canonicalOpenedPath = (openedPath as NSString).resolvingSymlinksInPath
-                    let openedInFilePreview = workspace.panels.values.contains { panel in
-                        guard let filePreview = panel as? FilePreviewPanel else { return false }
-                        return (filePreview.filePath as NSString).resolvingSymlinksInPath == canonicalOpenedPath
-                    }
-                    let openedInMarkdownViewer = workspace.panels.values.contains { panel in
-                        guard let markdown = panel as? MarkdownPanel else { return false }
-                        return (markdown.filePath as NSString).resolvingSymlinksInPath == canonicalOpenedPath
-                    }
-                    payload["lastCommandOpenedInFilePreview"] = openedInFilePreview ? "1" : "0"
-                    payload["lastCommandOpenedInMarkdownViewer"] = openedInMarkdownViewer ? "1" : "0"
-                    payload["lastCommandSucceeded"] = "1"
-                } else if let error = result["error"] as? String {
-                    payload["lastCommandError"] = error
-                } else {
-                    payload["lastCommandError"] = "Command click did not open a path"
-                }
-
-            case "stationary_cmd_click_token":
-                guard let hitPoint = commandPoint(
-                    from: command,
-                    defaultPayloadKey: "tokenHitPointInTerminal",
-                    in: terminalPanel
-                ) else {
-                    payload["lastCommandError"] = "Missing command point"
-                    break
-                }
-
-                let capturePath = ProcessInfo.processInfo.environment["CMDR_UI_TEST_CAPTURE_OPEN_URL_PATH"]
-                let beforeURLCount = capturePath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?
-                    .split(separator: "\n").count ?? 0
-                let result = terminalPanel.hostedView.debugSimulateStationaryCommandClick(at: hitPoint)
-                payload["lastCommandResult"] = result
-                let openedURLs = capturePath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?
-                    .split(separator: "\n").map(String.init) ?? []
-                if openedURLs.count > beforeURLCount, let openedURL = openedURLs.last {
-                    payload["lastCommandOpenedURL"] = openedURL
-                    payload["lastCommandSucceeded"] = "1"
-                } else if let error = result["error"] as? String {
-                    payload["lastCommandError"] = error
-                } else {
-                    payload["lastCommandError"] = "Stationary command click did not open a URL"
-                }
-
-            case "report_state":
-                // What the clicks opened once deferred routing settled: cmdr
-                // viewer panels and any URL the open-url path handed out.
-                payload["lastCommandMarkdownPaths"] = workspace.panels.values
-                    .compactMap { ($0 as? MarkdownPanel)?.filePath }
-                payload["lastCommandFilePreviewPaths"] = workspace.panels.values
-                    .compactMap { ($0 as? FilePreviewPanel)?.filePath }
-                let capturePath = ProcessInfo.processInfo.environment["CMDR_UI_TEST_CAPTURE_OPEN_URL_PATH"]
-                payload["lastCommandOpenedURLs"] = capturePath
-                    .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?
-                    .split(separator: "\n").map(String.init) ?? []
-                payload["lastCommandSucceeded"] = "1"
-
-            case "select_token_and_hold_command":
-                guard let selectionStart = pointFromPayload("tokenSelectionStartInTerminal", in: terminalPanel),
-                      let selectionEnd = pointFromPayload("tokenSelectionEndInTerminal", in: terminalPanel) else {
-                    payload["lastCommandError"] = "Missing token selection points"
-                    break
-                }
-
-                let selectionActive = terminalPanel.hostedView.debugSimulateSelection(
-                    from: selectionStart,
-                    to: selectionEnd
-                )
-                let hoverSuppressed = terminalPanel.hostedView.debugSimulateCommandHover(at: selectionEnd)
-                payload["lastCommandSelectionActive"] = selectionActive ? "1" : "0"
-                payload["lastCommandHoverSuppressed"] = hoverSuppressed ? "1" : "0"
-                if selectionActive && hoverSuppressed {
-                    payload["lastCommandSucceeded"] = "1"
-                } else {
-                    payload["lastCommandError"] = "Selection or hover suppression failed"
-                }
-
-            case "capture_window":
-                let label = (command["label"] as? String)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if let path = captureWindowSnapshotIfRequested(
-                    label: label?.isEmpty == false ? label! : "capture",
-                    window: window
-                ) {
-                    payload["lastCommandScreenshotPath"] = path
-                    payload["lastCommandSucceeded"] = "1"
-                } else {
-                    payload["lastCommandError"] = "Window screenshot capture unavailable"
-                }
-
-            default:
-                payload["lastCommandError"] = "Unknown command action: \(action)"
-            }
-
-            writeState(
-                terminalPanel: terminalPanel,
-                window: window,
-                ready: true,
-                additionalPayload: payload
-            )
-            lastHandledCommandID = commandID
-        }
-
-        @MainActor
-        func evaluate() {
-            guard !resolved else { return }
-            let currentTabManager = self.tabManager
-            let workspace = currentTabManager?.selectedWorkspace ?? currentTabManager?.tabs.first
-            let terminalPanel = cmdClickUITestTerminalPanel(in: workspace)
-            let mainWindow = terminalPanel?.surface.uiWindow
-                ?? currentTabManager.flatMap { self.windowId(for: $0).flatMap { self.mainWindow(for: $0) } }
-            if Date() >= deadline {
-                let textSnapshot = terminalPanel
-                    .flatMap { TerminalController.shared.readTerminalTextForSnapshot(terminalPanel: $0, lineLimit: 200) } ?? ""
-                var timeoutPayload: [String: Any] = [:]
-                if let currentTabManager {
-                    timeoutPayload["tabManager"] = debugManagerToken(currentTabManager)
-                    timeoutPayload["workspaceCount"] = currentTabManager.tabs.count
-                }
-                let waitingFor = [
-                    workspace == nil ? "workspace" : nil,
-                    terminalPanel == nil ? "terminalPanel" : nil,
-                    mainWindow == nil ? "mainWindow" : nil
-                ]
-                    .compactMap { $0 }
-                    .joined(separator: ",")
-                if !waitingFor.isEmpty {
-                    timeoutPayload["waitingFor"] = waitingFor
-                }
-                writeState(
-                    terminalPanel: terminalPanel,
-                    window: mainWindow,
-                    ready: false,
-                    setupError: "Timed out waiting for terminal cmd-click setup. text=\(textSnapshot)",
-                    additionalPayload: timeoutPayload
-                )
-                resolved = true
-                cleanup()
-                return
-            }
-
-            if currentTabManager == nil {
-                writeTerminalCmdClickUITestData(at: manifestPath, updates: [
-                    "ready": "0",
-                    "setupError": "Waiting for tab manager"
-                ])
-                return
-            }
-
-            guard let workspace,
-                  let terminalPanel,
-                  let mainWindow else {
-                var waitingPayload: [String: Any] = [
-                    "ready": "0",
-                    "setupError": "Waiting for terminal workspace"
-                ]
-                if let currentTabManager {
-                    waitingPayload["tabManager"] = debugManagerToken(currentTabManager)
-                    waitingPayload["workspaceCount"] = currentTabManager.tabs.count
-                }
-                let waitingFor = [
-                    workspace == nil ? "workspace" : nil,
-                    terminalPanel == nil ? "terminalPanel" : nil,
-                    mainWindow == nil ? "mainWindow" : nil
-                ]
-                    .compactMap { $0 }
-                    .joined(separator: ",")
-                if !waitingFor.isEmpty {
-                    waitingPayload["waitingFor"] = waitingFor
-                }
-                writeTerminalCmdClickUITestData(at: manifestPath, updates: waitingPayload)
-                return
-            }
-
-            resizeWindowIfNeeded(mainWindow)
-            mainWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            terminalPanel.focus()
-
-            do {
-                try FileManager.default.createDirectory(
-                    at: fixtureDirectoryURL,
-                    withIntermediateDirectories: true
-                )
-                try FileManager.default.createDirectory(
-                    at: expectedFileURL.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                if !skipFixtureFile, !FileManager.default.fileExists(atPath: expectedFileURL.path) {
-                    try "fixture\n".write(to: expectedFileURL, atomically: true, encoding: .utf8)
-                }
-                if !FileManager.default.fileExists(atPath: siblingFileURL.path) {
-                    try "fixture\n".write(to: siblingFileURL, atomically: true, encoding: .utf8)
-                }
-                for extraFileName in extraFileNames where !extraFileName.isEmpty {
-                    let extraFileURL = fixtureDirectoryURL.appendingPathComponent(extraFileName)
-                    try FileManager.default.createDirectory(
-                        at: extraFileURL.deletingLastPathComponent(),
-                        withIntermediateDirectories: true
-                    )
-                    if !FileManager.default.fileExists(atPath: extraFileURL.path) {
-                        try "fixture\n".write(to: extraFileURL, atomically: true, encoding: .utf8)
-                    }
-                }
-            } catch {
-                writeState(
-                    terminalPanel: terminalPanel,
-                    window: mainWindow,
-                    ready: false,
-                    setupError: "Failed to create fixture: \(error.localizedDescription)"
-                )
-                resolved = true
-                cleanup()
-                return
-            }
-
-            workspace.updatePanelDirectory(panelId: terminalPanel.id, directory: fixtureDirectoryURL.path)
-
-            let terminalFrame = terminalPanel.hostedView.debugPortalFrameInWindow
-            let terminalReady = terminalPanel.surface.surface != nil
-            let terminalVisible = terminalPanel.surface.isViewInWindow &&
-                terminalPanel.hostedView.debugPortalVisibleInUI &&
-                !terminalFrame.isEmpty &&
-                terminalFrame.width > 0 &&
-                terminalFrame.height > 0
-
-            if terminalReady && terminalVisible && !seeded {
-                seeded = true
-                sendTextWhenReady(shellCommand, to: workspace, beforeSend: {
-                    workspace.updatePanelDirectory(panelId: terminalPanel.id, directory: fixtureDirectoryURL.path)
-                })
-            }
-
-            let visibleText = TerminalController.shared.readTerminalTextForSnapshot(
-                terminalPanel: terminalPanel,
-                lineLimit: 200
-            ) ?? ""
-            let renderedTokenCount = max(0, visibleText.components(separatedBy: displayToken).count - 1)
-            let hasRenderedToken = renderedTokenCount >= 6
-            if hasRenderedToken,
-               (tokenPointPayload?["tokenLayoutMatch"] as? String) != "1" {
-                tokenPointPayload = tokenPoints(in: terminalPanel, visibleText: visibleText)
-            }
-            let tokenLayoutReady = (tokenPointPayload?["tokenLayoutMatch"] as? String) == "1"
-
-            writeState(
-                terminalPanel: terminalPanel,
-                window: mainWindow,
-                ready: terminalReady && terminalVisible && hasRenderedToken && tokenLayoutReady,
-                additionalPayload: [
-                    "seeded": seeded ? "1" : "0",
-                    "hasRenderedToken": hasRenderedToken ? "1" : "0",
-                    "renderedTokenCount": renderedTokenCount,
-                    "visibleTextTail": String(visibleText.suffix(1200))
-                ]
-            )
-
-            guard terminalReady, terminalVisible, hasRenderedToken, tokenLayoutReady else { return }
-            if commandPath?.isEmpty == false {
-                executePendingCommandIfNeeded(
-                    workspace: workspace,
-                    terminalPanel: terminalPanel,
-                    window: mainWindow
-                )
-                return
-            }
-            resolved = true
-            cleanup()
-        }
-
-        observers.append(NotificationCenter.default.addObserver(
-            forName: NSWindow.didUpdateNotification,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceHostedViewDidMoveToWindow,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceDidBecomeReady,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .ghosttyDidFocusSurface,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        let poller = DispatchSource.makeTimerSource(queue: .main)
-        poller.schedule(deadline: .now(), repeating: .milliseconds(100))
-        poller.setEventHandler {
-            Task { @MainActor in evaluate() }
-        }
-        terminalCmdClickUITestPoller = poller
-        cmdrDebugLog("cmdclick.ui.setup poller_started manifest=\(manifestPath)")
-        poller.resume()
-    }
-
-    private func writeTerminalCmdClickUITestData(at path: String, updates: [String: Any]) {
-        let url = URL(fileURLWithPath: path)
-        var payload: [String: Any] = [:]
-        if let data = try? Data(contentsOf: url),
-           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            payload = object
-        }
-        for (key, value) in updates {
-            payload[key] = value
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
-            cmdrDebugLog("cmdclick.ui.write skip reason=json path=\(path)")
-            return
-        }
-        do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: url, options: .atomic)
-        } catch {
-            cmdrDebugLog("cmdclick.ui.write error path=\(path) error=\(error.localizedDescription)")
-        }
-    }
-
-    private func setupDisplayResolutionUITestDiagnosticsIfNeeded() {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_DISPLAY_RENDER_STATS"] == "1" else { return }
-        guard !didSetupDisplayResolutionUITestDiagnostics else { return }
-        didSetupDisplayResolutionUITestDiagnostics = true
-
-        let center = NotificationCenter.default
-        let observe: (Notification.Name, String) -> Void = { [weak self] name, stage in
-            guard let self else { return }
-            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.uiTestDiagnosticsWriter.write(stage: stage)
-                }
-            }
-            self.displayResolutionUITestObservers.append(observer)
-        }
-
-        observe(NSWindow.didResizeNotification, "displayUITest.windowDidResize")
-        observe(NSWindow.didMoveNotification, "displayUITest.windowDidMove")
-        observe(NSWindow.didChangeScreenNotification, "displayUITest.windowDidChangeScreen")
-        observe(NSWindow.didChangeBackingPropertiesNotification, "displayUITest.windowDidChangeBacking")
-        observe(.terminalSurfaceDidBecomeReady, "displayUITest.terminalSurfaceDidBecomeReady")
-        observe(.terminalPortalVisibilityDidChange, "displayUITest.terminalPortalVisibilityDidChange")
-
-        uiTestDiagnosticsWriter.write(stage: "displayUITest.setup")
-    }
-
-    private func setupPortalStatsUITestDiagnosticsIfNeeded() {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_PORTAL_STATS"] == "1" else { return }
-        guard !didSetupPortalStatsUITestDiagnostics else { return }
-        didSetupPortalStatsUITestDiagnostics = true
-
-        let observer = NotificationCenter.default.addObserver(
-            forName: .terminalPortalVisibilityDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.uiTestDiagnosticsWriter.write(stage: "feedSidebarUITest.terminalPortalVisibilityDidChange")
-            }
-        }
-        portalStatsUITestObservers.append(observer)
-        uiTestDiagnosticsWriter.write(stage: "feedSidebarUITest.portalStats.setup")
-    }
-
-#endif
 
     private func captureSessionLaunchStateIfNeeded(
         environment: [String: String] = ProcessInfo.processInfo.environment
@@ -3968,8 +1995,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // replay the agent journal now. When a restore DID run,
             // completeSessionRestoreOperation triggers replay after the
             // restored panel-identity aliases are recorded.
-            AgentJournalLifecycleCenter.shared.noteStartupReplayReady()
-            scheduleAgentSessionRecoveryAfterUncleanLaunchIfNeeded()
         }
         if Self.shouldSaveSessionSnapshotAfterMainWindowRegistration(
             isTerminatingApp: isTerminatingApp,
@@ -4010,7 +2035,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let primaryWindowSnapshot = startupSnapshot?.windows.first
         if let primaryWindowSnapshot {
             if !isApplyingSessionRestore {
-                SurfaceResumeRunPromptBatch.shared.beginRestorePass()
             }
             isApplyingSessionRestore = true
 #if DEBUG
@@ -4081,15 +2105,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func completeSessionRestoreOperation(isManualReopen: Bool) {
         // Every restored workspace has enqueued its identity aliases by now;
         // the journal consumer is FIFO, so the replay fold sees all of them.
-        AgentJournalLifecycleCenter.shared.noteStartupReplayReady()
         if !isManualReopen {
-            scheduleAgentSessionRecoveryAfterUncleanLaunchIfNeeded()
         }
         startupSessionSnapshot = nil
         let wasApplyingSessionRestore = isApplyingSessionRestore
         isApplyingSessionRestore = false
         if wasApplyingSessionRestore {
-            SurfaceResumeRunPromptBatch.shared.endRestorePass()
             NotificationCenter.default.post(name: .mainWindowContextsDidChange, object: self)
         }
         if isScreenChangeCaptureSuppressed {
@@ -4148,7 +2169,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 afterRestoring: snapshotWindows.flatMap(\.tabManager.workspaces)
             )
         if !isApplyingSessionRestore {
-            SurfaceResumeRunPromptBatch.shared.beginRestorePass()
         }
         isApplyingSessionRestore = true
         startupSessionSnapshot = nil
@@ -4206,19 +2226,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             deferBrowserPanels: true,
             workspaceCreateIdempotencyCache: TerminalController.shared.workspaceCreateIdempotencyCache
         )
-        context.restoreWindowDockSessionSnapshot(
-            snapshot,
-            notificationStore: notificationStore,
-            deferBrowserPanels: true
-        )
         // Seed restored per-config frames for later configuration switches.
         if let configFrames = snapshot.configFrames {
             windowConfigFrames[context.windowId] = SessionConfigFrameRing(entries: configFrames)
         }
         if let originalWindowId = snapshot.windowId,
            originalWindowId != context.windowId {
-            ClosedItemHistoryStore.shared.remapWorkspaceWindowIds(from: originalWindowId, to: context.windowId)
-            ClosedItemHistoryStore.shared.flushPendingSaves()
         }
         context.sidebarState.setVisible(snapshot.sidebar.isVisible)
         context.sidebarState.persistedWidth = CGFloat(
@@ -4510,17 +2523,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.isTerminatingApp = true
-                let ttyDeviceBindings = self.currentSurfaceTTYDeviceBindings()
-                let resumeIndexes = await ProcessDetectedResumeIndexes.loadFresh(
-                    ttyDeviceBindings: ttyDeviceBindings
-                )
                 _ = self.saveSessionSnapshot(
                     includeScrollback: true,
-                    removeWhenEmpty: false,
-                    restorableAgentIndex: resumeIndexes.restorableAgentIndex,
-                    surfaceResumeBindingIndex: resumeIndexes.surfaceResumeBindingIndex
+                    removeWhenEmpty: false
                 )
-                ClosedItemHistoryStore.shared.flushPendingSaves()
             }
         }
         lifecycleSnapshotObservers.append(powerOffObserver)
@@ -4534,23 +2540,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 guard let self else { return }
                 if self.isTerminatingApp {
                     _ = self.saveSessionSnapshotIncludingProcessDetectedIndexes(includeScrollback: true, removeWhenEmpty: false)
-                    ClosedItemHistoryStore.shared.flushPendingSaves()
                 } else {
                     self.saveSessionSnapshotAfterLoadingProcessDetectedIndexes(includeScrollback: false)
                 }
             }
         }
         lifecycleSnapshotObservers.append(sessionResignObserver)
-
-        let remotePowerObservers = RemoteSessionPowerObserver().install(
-            in: workspaceCenter,
-            onWillSleep: { [weak self] in self?.prepareRemoteSessionsForSystemSleep() },
-            onDidWake: { [weak self] in
-                self?.restartSocketListenerIfEnabled(source: "workspace.didWake")
-                self?.rearmRemoteSessionsAfterSystemWake()
-            }
-        )
-        lifecycleSnapshotObservers.append(contentsOf: remotePowerObservers)
 
         registerDisplayReconfigurationCallbackIfNeeded()
         let displayReconfigurationObserver = NotificationCenter.default.addObserver(
@@ -4610,18 +2605,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func sessionAutosaveFingerprint(
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex
+        includeScrollback: Bool
     ) -> Int? {
         guard !includeScrollback else { return nil }
 
         var hasher = Hasher()
-        let routes = orderedSessionRouteSnapshots(
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-            freezeWindowlessRoutes: false
-        )
+        let routes = orderedSessionRouteSnapshots(freezeWindowlessRoutes: false)
         let maximumFingerprintWindows = SessionPersistencePolicy.maxWindowsPerSnapshot
         let currentWindowIds = Set(
             routes.prefix(maximumFingerprintWindows).map(\.windowId)
@@ -4672,12 +2661,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             guard let route = routesByWindowId[windowId] else { continue }
             switch route {
             case .live(let liveRoute):
-                hasher.combine(
-                    liveRoute.tabManager.sessionAutosaveFingerprint(
-                        restorableAgentIndex: restorableAgentIndex,
-                        surfaceResumeBindingIndex: surfaceResumeBindingIndex
-                    )
-                )
+                hasher.combine(liveRoute.tabManager.sessionAutosaveFingerprint())
                 hasher.combine(liveRoute.sidebar.isVisible)
                 hasher.combine(
                     Int(
@@ -4686,14 +2670,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                         ).rounded()
                     )
                 )
-
-                if case .live(let dock)? = liveRoute.dock {
-                    hasher.combine(
-                        dock.sessionManualUnreadAutosaveFingerprint(
-                            notificationStore: notificationStore
-                        )
-                    )
-                }
 
                 switch liveRoute.sidebarSelection.selection {
                 case .tabs:
@@ -4721,9 +2697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func saveSessionSnapshot(
         includeScrollback: Bool,
         removeWhenEmpty: Bool = false,
-        preserveManualRestoreBackupOnMissingPrimary: Bool = false,
-        restorableAgentIndex: RestorableAgentSessionIndex? = nil,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
+        preserveManualRestoreBackupOnMissingPrimary: Bool = false
     ) -> Bool {
         if Self.shouldSkipSessionSaveDuringStartupTransition(
             isStartupSessionRestorePending: !didAttemptStartupSessionRestore,
@@ -4757,9 +2731,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
 
         let snapshotBuildResult = buildSessionSnapshotResult(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex
+            includeScrollback: includeScrollback
         )
         guard let snapshot = snapshotBuildResult.snapshot else {
             let preserveManualRestoreBackup =
@@ -4802,49 +2774,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         includeScrollback: Bool,
         persist: Bool
     ) -> [String: Any] {
-        SessionSnapshotDebugBenchmark.run(
-            includeScrollback: includeScrollback,
-            persist: persist,
-            buildSnapshot: { [self] includeScrollback in
-                buildSessionSnapshot(includeScrollback: includeScrollback)
-            },
-            persistedGeometryData: { snapshot in
-                snapshot?.windows.first.flatMap { primaryWindow in
-                    Self.encodedPersistedWindowGeometryData(
-                        frame: primaryWindow.frame,
-                        display: primaryWindow.display
-                    )
-                }
-            },
-            persistSnapshot: { [self] snapshot, persistedGeometryData in
-                persistSessionSnapshot(
-                    snapshot,
-                    removeWhenEmpty: false,
-                    persistedGeometryData: persistedGeometryData,
-                    synchronously: true
-                )
-            }
-        )
+        [:]
     }
 
     func debugBuildSessionSnapshotForTesting(
-        includeScrollback: Bool,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
+        includeScrollback: Bool
     ) -> AppSessionSnapshot? {
-        buildSessionSnapshot(
-            includeScrollback: includeScrollback,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex
-        )
+        buildSessionSnapshot(includeScrollback: includeScrollback)
     }
 
     func debugSeedSessionSnapshotScrollback(charactersPerTerminal: Int) -> [String: Any] {
-        let workspaces = mainWindowRouteSnapshots().flatMap { route in
-            route.tabManager.tabs.filter { !$0.isRemoteWorkspace }
-        }
-        return SessionSnapshotDebugBenchmark.seedScrollback(
-            workspaces: workspaces,
-            charactersPerTerminal: charactersPerTerminal
-        )
+        [:]
     }
 #endif
 
@@ -4887,14 +2827,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) -> Bool {
         // A watchdog fallback or synchronous updater callback must not retry
         // process or filesystem work on the main actor.
-        let resumeIndexes = ProcessDetectedResumeIndexes.cached(
-            restorableAgentIndex: SharedLiveAgentIndex.shared.index ?? .empty
-        )
         return saveSessionSnapshot(
             includeScrollback: includeScrollback,
-            removeWhenEmpty: removeWhenEmpty,
-            restorableAgentIndex: resumeIndexes.restorableAgentIndex,
-            surfaceResumeBindingIndex: resumeIndexes.surfaceResumeBindingIndex
+            removeWhenEmpty: removeWhenEmpty
         )
     }
 
@@ -4904,61 +2839,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// environment scope alone.  The terminal surface owns the controlling
     /// TTY and is the authoritative mapping for this save pass.
     @MainActor
-    func currentSurfaceTTYDeviceBindings()
-        -> [SurfaceResumeBindingIndex.PanelKey: Int64] {
-        var bindings: [SurfaceResumeBindingIndex.PanelKey: Int64] = [:]
-        func appendBindings(from dock: DockSplitStore) {
-            for (panelID, panel) in dock.panels {
-                guard let terminal = panel as? TerminalPanel,
-                      let device = terminal.surface.controllingTTYDeviceIdentifier,
-                      device > 0 else {
-                    continue
-                }
-                let key = SurfaceResumeBindingIndex.PanelKey(
-                    workspaceId: dock.workspaceId,
-                    panelId: panelID
-                )
-                if bindings[key] == nil {
-                    bindings[key] = device
-                }
-            }
-        }
-        func appendBindings(from manager: TabManager) {
+    func currentSurfaceTTYDeviceBindings() -> [String: Int64] {
+        var bindings: [String: Int64] = [:]
+        for manager in liveWorkspaceIdentityTabManagers() {
             for workspace in manager.tabs {
                 for (panelID, panel) in workspace.panels {
                     guard let terminal = panel as? TerminalPanel else { continue }
                     let device = workspace.surfaceTTYDevices[panelID]
                         ?? terminal.surface.controllingTTYDeviceIdentifier
                     guard let device, device > 0 else { continue }
-                    let key = SurfaceResumeBindingIndex.PanelKey(
-                        workspaceId: workspace.id,
-                        panelId: panelID
-                    )
+                    let key = "\(workspace.id.uuidString):\(panelID.uuidString)"
                     if bindings[key] == nil {
                         bindings[key] = device
                     }
                 }
-                if let dock = workspace._dockSplit {
-                    appendBindings(from: dock)
-                }
-            }
-        }
-        // Registered contexts are authoritative when a window id is shared.
-        for context in mainWindowContexts.values {
-            appendBindings(from: context.tabManager)
-            if let dock = context.existingWindowDock() {
-                appendBindings(from: dock)
-            }
-        }
-        // A windowless orphan has already left `mainWindowContexts`, but its
-        // retained manager still owns the controlling TTYs needed to map plain
-        // SSH/tmux processes during the freeze scan. Keep this traversal bounded
-        // to routes that can occupy the persisted window budget.
-        for route in mainWindowLifecycleCoordinator.eligibleOrphanedRoutesForPersistence() {
-            guard let manager = route.tabManager else { continue }
-            appendBindings(from: manager)
-            if case .live(let dock)? = route.windowDock {
-                appendBindings(from: dock)
             }
         }
         return bindings
@@ -4973,14 +2867,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Revalidate only the already-cached process generations and argv (an empty agent
         // index when startup has not populated that cache yet). No surface scan runs, so the
         // surface binding index is unavailable and live bindings are not reconciled away.
-        let resumeIndexes = ProcessDetectedResumeIndexes.cached(
-            restorableAgentIndex: SharedLiveAgentIndex.shared.index ?? .empty
-        )
         return saveSessionSnapshot(
             includeScrollback: includeScrollback,
-            removeWhenEmpty: removeWhenEmpty,
-            restorableAgentIndex: resumeIndexes.restorableAgentIndex,
-            surfaceResumeBindingIndex: resumeIndexes.surfaceResumeBindingIndex
+            removeWhenEmpty: removeWhenEmpty
         )
     }
 
@@ -4989,24 +2878,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         removeWhenEmpty: Bool = false,
         preserveManualRestoreBackupOnMissingPrimary: Bool = false
     ) {
-        let generation = sessionAutosaveCoordinator.nextProcessDetectedSaveGeneration()
-        let ttyDeviceBindings = currentSurfaceTTYDeviceBindings()
-
-        Task { @MainActor [weak self] in
-            let resumeIndexes = await ProcessDetectedResumeIndexes.load(
-                ttyDeviceBindings: ttyDeviceBindings
-            )
-            guard let self,
-                  !self.isTerminatingApp,
-                  self.sessionAutosaveCoordinator.isCurrentProcessDetectedSaveGeneration(generation) else { return }
-            _ = self.saveSessionSnapshot(
-                includeScrollback: includeScrollback,
-                removeWhenEmpty: removeWhenEmpty,
-                preserveManualRestoreBackupOnMissingPrimary: preserveManualRestoreBackupOnMissingPrimary,
-                restorableAgentIndex: resumeIndexes.restorableAgentIndex,
-                surfaceResumeBindingIndex: resumeIndexes.surfaceResumeBindingIndex
-            )
-        }
+        _ = saveSessionSnapshot(
+            includeScrollback: includeScrollback,
+            removeWhenEmpty: removeWhenEmpty,
+            preserveManualRestoreBackupOnMissingPrimary: preserveManualRestoreBackupOnMissingPrimary
+        )
     }
 
     fileprivate func recordTypingActivity() {
@@ -5084,36 +2960,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func buildSessionSnapshot(
-        includeScrollback: Bool,
-        restorableAgentIndex suppliedRestorableAgentIndex: RestorableAgentSessionIndex? = nil,
-        surfaceResumeBindingIndex suppliedSurfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
+        includeScrollback: Bool
     ) -> AppSessionSnapshot? {
-        buildSessionSnapshotResult(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: suppliedRestorableAgentIndex,
-            surfaceResumeBindingIndex: suppliedSurfaceResumeBindingIndex
-        ).snapshot
+        buildSessionSnapshotResult(includeScrollback: includeScrollback).snapshot
     }
 
     private func buildSessionSnapshotResult(
-        includeScrollback: Bool,
-        restorableAgentIndex suppliedRestorableAgentIndex: RestorableAgentSessionIndex? = nil,
-        surfaceResumeBindingIndex suppliedSurfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
+        includeScrollback: Bool
     ) -> (snapshot: AppSessionSnapshot?, didRemoveCrashDiagnosticData: Bool) {
-        let preflightRoutes = orderedSessionRouteSnapshots(
-            restorableAgentIndex: suppliedRestorableAgentIndex,
-            surfaceResumeBindingIndex: suppliedSurfaceResumeBindingIndex,
-            freezeWindowlessRoutes: includeScrollback
-        )
+        let preflightRoutes = orderedSessionRouteSnapshots(freezeWindowlessRoutes: includeScrollback)
         guard !preflightRoutes.isEmpty else { return (nil, false) }
-        let restorableAgentIndex = suppliedRestorableAgentIndex ?? RestorableAgentSessionIndex.load()
-        let routes = suppliedRestorableAgentIndex == nil
-            ? orderedSessionRouteSnapshots(
-                restorableAgentIndex: restorableAgentIndex,
-                surfaceResumeBindingIndex: suppliedSurfaceResumeBindingIndex,
-                freezeWindowlessRoutes: includeScrollback
-            )
-            : preflightRoutes
+        let routes = preflightRoutes
         var windows: [SessionWindowSnapshot] = []
         var didRemoveCrashDiagnosticData = false
         let createdAt = Date().timeIntervalSince1970
@@ -5123,9 +2980,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .live(let liveRoute):
                 windowSnapshot = sessionWindowSnapshot(
                     for: liveRoute,
-                    includeScrollback: includeScrollback,
-                    restorableAgentIndex: restorableAgentIndex,
-                    surfaceResumeBindingIndex: suppliedSurfaceResumeBindingIndex
+                    includeScrollback: includeScrollback
                 )
             case .frozen(_, let frozenWindowSnapshot):
                 windowSnapshot = frozenWindowSnapshot.respectingScrollbackInclusion(
@@ -5167,34 +3022,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func sessionWindowSnapshot(
         for context: MainWindowContext,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil,
-        downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable: Bool = false
+        includeScrollback: Bool
     ) -> SessionWindowSnapshot {
         sessionWindowSnapshot(
             for: registeredMainWindowRouteSnapshot(for: context),
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-            downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
-                downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
+            includeScrollback: includeScrollback
         )
     }
 
     func sessionWindowSnapshot(
         for route: MainWindowRouteSnapshot,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil,
-        downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable: Bool = false
+        includeScrollback: Bool
     ) -> SessionWindowSnapshot {
         let tabManagerSnapshot = route.tabManager.sessionSnapshot(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-            downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
-                downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
+            includeScrollback: includeScrollback
         )
 
         let window = route.window
@@ -5215,13 +3056,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 width: SessionPersistencePolicy.sanitizedSidebarWidth(Double(route.sidebar.persistedWidth))
             ),
             configFrames: windowConfigFrames[route.windowId]?.entries,
-            dock: route.dock?.sessionSnapshot(
-                includeScrollback: includeScrollback,
-                restorableAgentIndex: restorableAgentIndex,
-                surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-                downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
-                    downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
-            )
+            dock: nil
         )
     }
 
@@ -5243,23 +3078,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tabManager: TabManager,
         window: NSWindow?,
         sidebarSnapshot: SessionSidebarSnapshot,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
+        includeScrollback: Bool
     ) -> SessionWindowSnapshot {
         let tabManagerSnapshot = tabManager.sessionSnapshot(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex
+            includeScrollback: includeScrollback
         )
         if let window {
             captureWindowConfigFrame(window, reason: "sessionSnapshot")
         }
-        let dockSnapshot = existingWindowDock(forWindowId: windowId)?.sessionSnapshot(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex
-        )
         return SessionWindowSnapshot(
             windowId: windowId,
             frame: window.map { SessionRectSnapshot($0.frame) },
@@ -5267,7 +3093,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager: tabManagerSnapshot,
             sidebar: sidebarSnapshot,
             configFrames: windowConfigFrames[windowId]?.entries,
-            dock: dockSnapshot
+            dock: nil
         )
     }
 
@@ -5339,7 +3165,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tabManager: TabManager,
         sidebarState: SidebarState,
         sidebarSelectionState: SidebarSelectionState,
-        fileExplorerState: FileExplorerState? = nil,
         cmdrConfigStore: CmdrConfigStore? = nil
     ) {
         let key = ObjectIdentifier(window)
@@ -5416,14 +3241,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager.window = window
             tabManager.windowId = existing.windowId
             existing.window = window
-            let effectiveFileExplorer = fileExplorerState ?? existing.fileExplorerState
-            if let fileExplorerState {
-                existing.fileExplorerState = fileExplorerState
-            }
             existing.keyboardFocusCoordinator.update(
                 window: window,
-                tabManager: tabManager,
-                fileExplorerState: effectiveFileExplorer
+                tabManager: tabManager
             )
             if let cmdrConfigStore {
                 existing.cmdrConfigStore = cmdrConfigStore
@@ -5443,8 +3263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 existing.tabManager.windowId = existing.windowId
                 existing.keyboardFocusCoordinator.update(
                     window: existingWindow,
-                    tabManager: existing.tabManager,
-                    fileExplorerState: existing.fileExplorerState
+                    tabManager: existing.tabManager
                 )
                 finalizeRejectedMainWindowRegistrationIfUnowned(tabManager)
                 window.orderOut(nil)
@@ -5454,14 +3273,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager.window = window
             tabManager.windowId = windowId
             existing.window = window
-            let effectiveFileExplorer = fileExplorerState ?? existing.fileExplorerState
-            if let fileExplorerState {
-                existing.fileExplorerState = fileExplorerState
-            }
             existing.keyboardFocusCoordinator.update(
                 window: window,
-                tabManager: tabManager,
-                fileExplorerState: effectiveFileExplorer
+                tabManager: tabManager
             )
             if let cmdrConfigStore {
                 existing.cmdrConfigStore = cmdrConfigStore
@@ -5474,7 +3288,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager: tabManager,
                 sidebarState: sidebarState,
                 sidebarSelectionState: sidebarSelectionState,
-                fileExplorerState: fileExplorerState,
                 cmdrConfigStore: cmdrConfigStore,
                 window: window,
                 workspaceTerminalFontSizeArbiter:
@@ -5498,14 +3311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager.window = window
             tabManager.windowId = context.windowId
             context.window = window
-            let effectiveFileExplorer = fileExplorerState ?? context.fileExplorerState
-            if let fileExplorerState {
-                context.fileExplorerState = fileExplorerState
-            }
             context.keyboardFocusCoordinator.update(
                 window: window,
-                tabManager: tabManager,
-                fileExplorerState: effectiveFileExplorer
+                tabManager: tabManager
             )
             if let cmdrConfigStore {
                 context.cmdrConfigStore = cmdrConfigStore
@@ -5534,20 +3342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// In release builds, once per Mac after the first main window is up. Tests
     /// never see it; debug builds can open it from Help when needed.
-    private func presentCloudWelcomeIfNeeded(over window: NSWindow) {
-#if DEBUG
-        // Keep the first-run welcome available from Help while iterating on the
-        // app, but do not interrupt every development launch with it.
-        return
-#else
-        let env = ProcessInfo.processInfo.environment
-        guard !isRunningUnderXCTestCached, !isRunningUnderXCTest(env), env["CMDR_UI_TEST_MODE"] != "1" else { return }
-        // Next turn of the main loop, so the window is on screen to place it over.
-        DispatchQueue.main.async { [weak self, weak window] in
-            self?.cloudWelcomeWindowController.presentIfNeeded(over: window)
-        }
-#endif
-    }
+    private func presentCloudWelcomeIfNeeded(over window: NSWindow) {}
 
 #if DEBUG
     func sessionSnapshotForTesting(includeScrollback: Bool = false) -> AppSessionSnapshot? {
@@ -6126,24 +3921,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func pruneExpiredCommandPalettePendingOpenStates(
         now: TimeInterval = ProcessInfo.processInfo.systemUptime
-    ) {
-        let pruned = commandPaletteWindowStore.pruneExpiredPendingOpenStates(now: now)
-#if DEBUG
-        for outcome in pruned {
-            switch outcome {
-            case .missingTimestamp(let windowId):
-                cmdrDebugLog("shortcut.palette.pendingPrune windowId=\(windowId.uuidString.prefix(8)) reason=missingTimestamp")
-            case .stale(let windowId, let age):
-                cmdrDebugLog(
-                    "shortcut.palette.pendingPrune windowId=\(windowId.uuidString.prefix(8)) " +
-                    "reason=stale ageMs=\(Int(age * 1000))"
-                )
-            }
-        }
-#else
-        _ = pruned
-#endif
-    }
+    ) {}
 
     private func isCommandPalettePendingOpen(for window: NSWindow) -> Bool {
         guard let windowId = mainWindowId(for: window) else { return false }
@@ -6213,22 +3991,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func setCommandPaletteVisible(_ visible: Bool, for window: NSWindow) {
         guard let windowId = mainWindowId(for: window) else { return }
-        if visible, let context = contextForMainWindow(window) {
-            _ = context.tabManager.setFocusedBrowserFocusModeActive(false, reason: "commandPaletteVisible")
-        }
-        // Opening (false -> true) always resolves pending-open.
-        // Closing (true -> false) also clears stale pending state.
-        // Ignore repeated false updates so a stale sync cannot erase an in-flight open request.
-        let update = commandPaletteWindowStore.setVisible(visible, for: windowId)
-        postCommandPaletteVisibilityDidChangeIfNeeded(wasVisible: update.wasVisible, visible: visible, window: window, windowId: windowId)
-#if DEBUG
-        if update.retainedPending {
-            cmdrDebugLog(
-                "palette.visibility.retainPending " +
-                "window={\(debugWindowToken(window))} visible=0 wasVisible=0 pending=1"
-            )
-        }
-#endif
+        _ = commandPaletteWindowStore.setVisible(visible, for: windowId)
     }
 
     func isCommandPaletteVisible(windowId: UUID) -> Bool {
@@ -6289,7 +4052,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func isFocusStealingResponderWhileCommandPaletteVisible(_ responder: NSResponder) -> Bool {
-        responder.isCommandPaletteFocusStealingTerminalOrBrowser
+        false
     }
 
     private func isInsideCommandPaletteOverlay(_ view: NSView) -> Bool {
@@ -6684,7 +4447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let warningDefaults: UserDefaults
         if let context = mainWindowContext(forExactWindowIdentity: window) {
             warningDefaults = context.tabManager.closeTabWarningDefaults
-            let windowDockNeedsConfirmation = context.existingWindowDock()?.needsConfirmClose() == true
+            let windowDockNeedsConfirmation = false
             shouldConfirm = context.tabManager.shouldConfirmWindowClose(
                 windowDockNeedsConfirmation: windowDockNeedsConfirmation
             )
@@ -6970,7 +4733,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // A closing window cannot leave a switch transaction holding renderer
         // protection or frame-notification demand after its context is retired.
         removed.tabManager.workspaceSwitchCoordinator.cancel()
-        removed.teardownWindowDock()
         notifyMainWindowContextsDidChange()
         return removed
     }
@@ -7141,65 +4903,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
         let fallbackCwd = workspace.resolvedWorkingDirectory()
             ?? FileManager.default.homeDirectoryForCurrentUser.path
-        if preferAgentContext,
-           let surfaceId = workspace.focusedPanelId,
-           let snapshot = SharedLiveAgentIndex.shared.snapshot(workspaceId: workspace.id, panelId: surfaceId),
-           let sessionId = Self.normalizedOpenDiffViewerSessionId(snapshot.sessionId) {
-            let snapshotWorkingDirectory = Self.normalizedOpenDiffViewerPath(
-                snapshot.workingDirectory ?? snapshot.launchCommand?.workingDirectory
-            )
-            let storeURL = Self.agentTurnDiffBaselineStoreURL()
-            let workspaceId = workspace.id
-            let originWindowId = tabManager.flatMap { manager in
-                mainWindowContexts.values.first { $0.tabManager === manager }?.windowId
-            }
-            let taskKey = Self.openDiffViewerAgentContextTaskKey(
-                workspaceId: workspaceId,
-                surfaceId: surfaceId,
-                sessionId: sessionId
-            )
-            let request = OpenDiffViewerAgentContextRequest(
-                cliURL: cliURL,
-                socketPath: socketPath,
-                fallbackCwd: fallbackCwd,
-                snapshotWorkingDirectory: snapshotWorkingDirectory,
-                storeURL: storeURL,
-                workspaceId: workspaceId,
-                surfaceId: surfaceId,
-                sessionId: sessionId,
-                originWindowId: originWindowId
-            )
-            if openDiffViewerAgentContextTasks[taskKey] != nil {
-                openDiffViewerAgentContextPendingRequests[taskKey] = request
-            } else {
-                startOpenDiffViewerAgentContextTask(request, taskKey: taskKey)
-            }
-            return true
-        }
-        let agentDiffContext = preferAgentContext ? focusedAgentWorkingDirectoryContext(for: workspace) : nil
         return launchDiffViewerProcess(
             cliURL: cliURL,
             socketPath: socketPath,
-            cwd: agentDiffContext?.cwd ?? fallbackCwd,
+            cwd: fallbackCwd,
             workspaceId: workspace.id,
             surfaceId: workspace.focusedPanelId,
             useLastTurnSource: false,
-            sessionId: agentDiffContext?.sessionId
+            sessionId: nil
         )
-    }
-
-    private func focusedAgentWorkingDirectoryContext(for workspace: Workspace) -> (cwd: String, sessionId: String?)? {
-        guard let surfaceId = workspace.focusedPanelId else { return nil }
-        guard let snapshot = SharedLiveAgentIndex.shared.snapshot(workspaceId: workspace.id, panelId: surfaceId) else {
-            return nil
-        }
-        let sessionId = Self.normalizedOpenDiffViewerSessionId(snapshot.sessionId)
-        if let workingDirectory = Self.normalizedOpenDiffViewerPath(
-            snapshot.workingDirectory ?? snapshot.launchCommand?.workingDirectory
-           ) {
-            return (cwd: workingDirectory, sessionId: sessionId)
-        }
-        return nil
     }
 
     @discardableResult
@@ -7241,14 +4953,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
 
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-        let outputCollector = ProcessOutputCollector(stdout: stdoutPipe, stderr: stderrPipe)
-        outputCollector.start()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         process.terminationHandler = { terminatedProcess in
-            let output = outputCollector.finish()
             let processIdentifier = terminatedProcess.processIdentifier
             let terminationStatus = terminatedProcess.terminationStatus
             Task { @MainActor in
@@ -7257,7 +4964,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
                 // Log only non-sensitive metadata: the child's stdout/stderr can echo
                 // repo paths and file contents, so report a byte count, not the text.
-                cmdrDebugLog("openDiffViewer exited status=\(terminationStatus) outputBytes=\(output.utf8.count)")
+                cmdrDebugLog("openDiffViewer exited status=\(terminationStatus)")
 #endif
                 NSSound.beep()
             }
@@ -7275,7 +4982,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
             return true
         } catch {
-            outputCollector.cancel()
 #if DEBUG
             cmdrDebugLog("openDiffViewer failed errorType=\(type(of: error))")
 #endif
@@ -7445,7 +5151,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager = context.tabManager
             sidebarState = context.sidebarState
             sidebarSelectionState = context.sidebarSelectionState
-            fileExplorerState = context.fileExplorerState
             TerminalController.shared.setActiveTabManager(context.tabManager)
         }
 #if DEBUG
@@ -7642,189 +5347,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     @discardableResult
-    func toggleRightSidebarInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool {
-        guard let context = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow) else {
-            if let fileExplorerState {
-                fileExplorerState.toggle()
-                return true
-            }
-            return false
-        }
-
-        let window = context.window ?? windowForMainWindowId(context.windowId)
-        if let window {
-            setActiveMainWindow(window)
-        }
-
-        guard let state = context.fileExplorerState ?? fileExplorerState else {
-            return false
-        }
-        let wasVisible = state.isVisible
-        state.toggle()
-        if wasVisible && !state.isVisible {
-            _ = context.keyboardFocusCoordinator.restoreTerminalFocusAfterRightSidebarHiddenIfNeeded()
-        }
-        return true
-    }
-
-    func applyRightSidebarRemoteCommand(
-        _ command: RightSidebarRemoteCommand,
-        target: RightSidebarRemoteTarget = RightSidebarRemoteTarget()
-    ) -> RightSidebarRemoteApplyResult {
-        let context = rightSidebarRemoteContext(target: target)
-        if !target.isActiveTarget, context == nil {
-            return .failure(String(localized: "rightSidebar.remote.error.targetNotFound", defaultValue: "ERROR: Right sidebar target not found"))
-        }
-        let state: FileExplorerState?
-        if target.isActiveTarget {
-            state = context?.fileExplorerState ?? fileExplorerState
-        } else {
-            state = context?.fileExplorerState
-        }
-        guard let state else {
-            return .failure(String(localized: "rightSidebar.remote.error.stateUnavailable", defaultValue: "ERROR: Right sidebar state not available"))
-        }
-
-        let preferredWindow = context.flatMap { $0.window ?? windowForMainWindowId($0.windowId) }
-        let requiresWindowFocus: Bool
-        switch command {
-        case .focus:
-            requiresWindowFocus = true
-        case .setMode(_, let focus), .setCustomSidebar(_, let focus):
-            requiresWindowFocus = focus
-        case .toggle, .show, .hide, .getState:
-            requiresWindowFocus = false
-        }
-        if requiresWindowFocus, !target.isActiveTarget, preferredWindow == nil {
-            return .failure(String(localized: "rightSidebar.remote.error.targetNotFound", defaultValue: "ERROR: Right sidebar target not found"))
-        }
-
-        switch command {
-        case .toggle:
-            guard target.isActiveTarget || preferredWindow != nil else {
-                return .failure(String(localized: "rightSidebar.remote.error.targetNotFound", defaultValue: "ERROR: Right sidebar target not found"))
-            }
-            guard toggleRightSidebarInActiveMainWindow(preferredWindow: preferredWindow) else {
-                return .failure(String(localized: "rightSidebar.remote.error.unavailable", defaultValue: "ERROR: Right sidebar not available"))
-            }
-            return .ok
-
-        case .show:
-            guard !state.isVisible else {
-                return .ok
-            }
-            guard target.isActiveTarget || preferredWindow != nil else {
-                return .failure(String(localized: "rightSidebar.remote.error.targetNotFound", defaultValue: "ERROR: Right sidebar target not found"))
-            }
-            guard toggleRightSidebarInActiveMainWindow(preferredWindow: preferredWindow) else {
-                return .failure(String(localized: "rightSidebar.remote.error.unavailable", defaultValue: "ERROR: Right sidebar not available"))
-            }
-            return .ok
-
-        case .hide:
-            let wasVisible = state.isVisible
-            state.setVisible(false)
-            if wasVisible {
-                _ = context?.keyboardFocusCoordinator.restoreTerminalFocusAfterRightSidebarHiddenIfNeeded()
-            }
-            return .ok
-
-        case .focus:
-            // Remote focus should preserve the currently selected sidebar mode
-            // instead of reviving a stale keyboard-focus memory.
-            guard focusRightSidebarInActiveMainWindow(mode: state.mode, preferredWindow: preferredWindow) else {
-                return .failure(String(localized: "rightSidebar.remote.error.focusFailed", defaultValue: "ERROR: Failed to focus right sidebar"))
-            }
-            return .ok
-
-        case .setMode(let mode, let focus):
-            guard mode.isAvailable() else {
-                return .failure(String(localized: "rightSidebar.remote.error.modeUnavailable", defaultValue: "ERROR: Right sidebar mode '\(mode.rawValue)' is not available"))
-            }
-            if focus {
-                guard focusRightSidebarInActiveMainWindow(mode: mode, focusFirstItem: true, preferredWindow: preferredWindow) else {
-                    return .failure(String(localized: "rightSidebar.remote.error.focusFailed", defaultValue: "ERROR: Failed to focus right sidebar"))
-                }
-            } else {
-                state.setVisible(true)
-                state.mode = mode
-                context?.keyboardFocusCoordinator.rememberRightSidebarMode(mode)
-            }
-            return .ok
-
-        case .setCustomSidebar(let name, let focus):
-            guard CmdrExtensionSidebarSelection.customSidebarsEnabled else {
-                return .failure(String(localized: "rightSidebar.remote.error.customSidebarsDisabled", defaultValue: "ERROR: Custom sidebars are disabled (enable them in Settings → Beta Features)"))
-            }
-            if let name {
-                guard CmdrExtensionSidebarSelection.customSidebarFileURL(forName: name) != nil else {
-                    return .failure(String(localized: "rightSidebar.remote.error.customSidebarNotFound", defaultValue: "ERROR: No custom sidebar named '\(name)' in ~/.config/cmdr/sidebars"))
-                }
-                state.selectCustomSidebar(name: name)
-            }
-            guard let selected = state.customSidebarName,
-                  CmdrExtensionSidebarSelection.customSidebarFileURL(forName: selected) != nil else {
-                return .failure(String(localized: "rightSidebar.remote.error.customSidebarUnset", defaultValue: "ERROR: No custom sidebar selected; run right_sidebar set custom <name>"))
-            }
-            if focus {
-                guard focusRightSidebarInActiveMainWindow(mode: .customSidebar, focusFirstItem: true, preferredWindow: preferredWindow) else {
-                    return .failure(String(localized: "rightSidebar.remote.error.focusFailed", defaultValue: "ERROR: Failed to focus right sidebar"))
-                }
-            } else {
-                state.setVisible(true)
-                state.mode = .customSidebar
-                context?.keyboardFocusCoordinator.rememberRightSidebarMode(.customSidebar)
-            }
-            return .ok
-        case .getState:
-            return .state(.init(visible: state.isVisible, modeRawValue: state.rightSidebarRemoteModeRawValue))
-        }
-    }
-
-    @discardableResult
-    func selectCustomSidebarInRightPanel(name: String) -> Bool {
-        if case .ok = applyRightSidebarRemoteCommand(.setCustomSidebar(name: name, focus: true)) {
-            return true
-        }
-        return false
-    }
-
-    private func rightSidebarRemoteContext(target: RightSidebarRemoteTarget) -> MainWindowContext? {
-        if let windowId = target.windowId {
-            return mainWindowContexts.values.first(where: { $0.windowId == windowId })
-        }
-        if let workspaceId = target.workspaceId {
-            return mainWindowContexts.values.first { context in
-                context.tabManager.tabs.contains(where: { $0.id == workspaceId })
-            }
-        }
-        return preferredRegisteredMainWindowContext()
-    }
-
-    @discardableResult
     func closeRightSidebarInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool {
-        guard let context = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow) else {
-            guard let fileExplorerState else {
-                return false
-            }
-            fileExplorerState.setVisible(false)
-            return true
-        }
-
-        let window = context.window ?? windowForMainWindowId(context.windowId)
-        if let window {
-            setActiveMainWindow(window)
-        }
-
-        guard let state = context.fileExplorerState ?? fileExplorerState else {
-            return false
-        }
-        let wasVisible = state.isVisible
-        state.setVisible(false)
-        if wasVisible && !state.isVisible {
-            _ = context.keyboardFocusCoordinator.restoreTerminalFocusAfterRightSidebarHiddenIfNeeded()
-        }
-        return true
+        false
     }
 
     @discardableResult
@@ -7978,53 +5502,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         focusFirstItem: Bool = true,
         preferredWindow: NSWindow? = nil
     ) -> Bool {
-        let context = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow)
-
-        guard let context else {
-#if DEBUG
-            dlog(
-                "rs.focus.app.abort reason=noContext preferred={\(debugWindowToken(preferredWindow))} " +
-                "\(debugShortcutRouteSnapshot())"
-            )
-#endif
-            return false
-        }
-        guard context.keyboardFocusCoordinator.canFocusRightSidebar(mode: requestedMode) else {
-#if DEBUG
-            dlog(
-                "rs.focus.app.abort reason=unavailable requested=\(requestedMode?.rawValue ?? "nil") " +
-                    "preferred={\(debugWindowToken(preferredWindow))} context={\(debugContextToken(context))}"
-            )
-#endif
-            return false
-        }
-        let window = context.window ?? windowForMainWindowId(context.windowId)
-#if DEBUG
-        let beforeResponder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        let beforeState = context.fileExplorerState ?? fileExplorerState
-        dlog(
-            "rs.focus.app.begin preferred={\(debugWindowToken(preferredWindow))} " +
-            "context={\(debugContextToken(context))} targetWin={\(debugWindowToken(window))} " +
-            "visible=\((beforeState?.isVisible ?? false) ? 1 : 0) mode=\(beforeState?.mode.rawValue ?? "nil") " +
-            "fr=\(beforeResponder)"
-        )
-#endif
-        if let window {
-            mainWindowVisibilityController.focusForInWindowCommand(window, reason: .rightSidebarFocus)
-        }
-        let result = context.keyboardFocusCoordinator.focusRightSidebar(
-            mode: requestedMode,
-            focusFirstItem: focusFirstItem
-        )
-#if DEBUG
-        let afterResponder = window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        dlog(
-            "rs.focus.app.end requested=1 result=\(result ? 1 : 0) " +
-            "mode=\(requestedMode?.rawValue ?? (context.fileExplorerState?.mode.rawValue ?? "nil")) " +
-            "targetWin={\(debugWindowToken(window))} fr=\(afterResponder)"
-        )
-#endif
-        return result
+        false
     }
 
 #if DEBUG
@@ -8040,87 +5518,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         visible: Bool,
         activeMode: String?
     ) {
-        let context = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow)
-        let window = context.flatMap { $0.window ?? windowForMainWindowId($0.windowId) }
-        if let window {
-            if !window.isKeyWindow {
-                if !NSApp.isActive {
-                    NSRunningApplication.current.activate(options: [.activateAllWindows])
-                }
-                window.makeKeyAndOrderFront(nil)
-            }
-            setActiveMainWindow(window)
-        }
-
-        guard let state = context?.fileExplorerState ?? fileExplorerState else {
-            return (
-                revealed: false,
-                focusApplied: false,
-                contextFound: context != nil,
-                stateFound: false,
-                visible: false,
-                activeMode: nil
-            )
-        }
-
-        if state.mode != mode {
-            state.mode = mode
-        }
-        state.setVisible(true)
-
-        let focusApplied = context?.keyboardFocusCoordinator.focusRightSidebar(
-            mode: mode,
-            focusFirstItem: focusFirstItem
-        ) ?? false
-
-        return (
-            revealed: state.isVisible && state.mode == mode,
-            focusApplied: focusApplied,
-            contextFound: context != nil,
-            stateFound: true,
-            visible: state.isVisible,
-            activeMode: state.mode.rawValue
-        )
+        (false, false, false, false, false, nil)
     }
+
 #endif
 
-    /// Applies the command-palette Cloud policy to shared entry points such as
-    /// keyboard shortcuts, menus, and direct Cloud VM handlers. Keeping this
-    /// check here prevents a local-resource shortcut from bypassing the same
-    /// capability decision used while materializing the palette.
     func commandPaletteCloudCapabilityAllows(
         commandId: String,
         tabManager preferredTabManager: TabManager? = nil,
         preferredWindow: NSWindow? = nil
     ) -> Bool {
-        let context = preferredTabManager.flatMap { mainWindowContext(for: $0) }
-            ?? preferredWindow.flatMap { contextForMainWindow($0) }
-            ?? preferredMainWindowContextForWorkspaceCreation(
-                event: nil,
-                debugSource: "commandPalette.cloudCapability"
-            )
-        guard let workspace = context?.tabManager.selectedWorkspace else {
-            return true
-        }
-
-        var snapshot = CommandPaletteContextSnapshot()
-        snapshot.setBool(
-            CommandPaletteContextKeys.workspaceIsCloud,
-            workspace.isManagedCloudVMWorkspace || workspace.cloudVMID != nil
-        )
-        let cloudCapabilities = workspace.cloudVMID.flatMap { vmID in
-            (SurfaceCatalog.shared.provider(for: .cloud(vmID)) as? CmdrTuiSurfaceProvider)?.capabilities
-        }
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMCapabilitiesKnown, cloudCapabilities != nil)
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsFork, cloudCapabilities?.canFork ?? true)
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsSnapshot, cloudCapabilities?.snapshot ?? true)
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsRestore, cloudCapabilities?.restore ?? true)
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsPorts, cloudCapabilities?.ports ?? true)
-        snapshot.setBool(CommandPaletteContextKeys.cloudVMSupportsExec, cloudCapabilities?.exec ?? true)
-        return CommandPaletteCloudCapabilityPolicy().allows(
-            commandId: commandId,
-            context: snapshot
-        )
+        true
     }
 
     @discardableResult
@@ -8438,13 +5846,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let context = preferredTabManager.flatMap { mainWindowContext(for: $0) }
             ?? preferredMainWindowContextForWorkspaceCreation(event: event, debugSource: debugSource)
         let manager = context?.tabManager ?? preferredTabManager
-        if !staysLocal, let manager,
-           let vmID = manager.selectedWorkspace?.cloudVMID,
-           !vmID.isEmpty {
-            // Once this intent targets a VM, an unavailable or pending cloud
-            // operation must never fall through and create a local workspace.
-            return performNewCloudWorkspaceOnCurrentMachineAction(tabManager: manager, vmID: vmID)
-        }
         return performNewWorkspaceCreationAction(
             initialSurface: .terminal,
             preferredTabManager: preferredTabManager,
@@ -8539,7 +5940,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Whether a sidebar empty-area creation targets a remote-tmux mirror or a
     /// remote Mac, whose new workspaces are placed by the remote side.
     private func sidebarEmptyAreaUsesRemoteNewWorkspaceRouting(tabManager: TabManager) -> Bool {
-        remoteTmuxController.wouldNewWorkspaceSpawnRemote(in: tabManager)
+        false
     }
 
     /// Whether the window owning `tabManager` has a `ui.newWorkspace.action`.
@@ -8547,28 +5948,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         mainWindowContext(for: tabManager)?.cmdrConfigStore?.resolvedNewWorkspaceAction() != nil
     }
 
-    /// Creates a new workspace whose initial surface is a browser pane in its
-    /// default new-tab state with the address bar focused. Shares the window
-    /// routing, placement, and naming semantics of `performNewWorkspaceAction`.
     @discardableResult
     func performNewBrowserWorkspaceAction(
         tabManager preferredTabManager: TabManager? = nil,
         event: NSEvent? = nil,
         debugSource: String = "newBrowserWorkspace"
     ) -> Bool {
-        guard BrowserAvailabilitySettings.isEnabled() else {
-#if DEBUG
-            cmdrDebugLog("newBrowserWorkspace.blocked_browser_disabled source=\(debugSource)")
-#endif
-            NSSound.beep()
-            return false
-        }
-        return performNewWorkspaceCreationAction(
-            initialSurface: .browser,
-            preferredTabManager: preferredTabManager,
-            event: event,
-            debugSource: debugSource
-        )
+        NSSound.beep()
+        return false
     }
 
     @discardableResult
@@ -8579,31 +5966,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         event: NSEvent? = nil,
         debugSource: String = "proUpgradeWorkspace"
     ) -> Workspace? {
-        guard BrowserAvailabilitySettings.isEnabled() else {
-#if DEBUG
-            cmdrDebugLog("proUpgradeWorkspace.blocked_browser_disabled source=\(debugSource)")
-#endif
-            return nil
-        }
-        var createdWorkspace: Workspace?
-        let didCreate = performNewWorkspaceCreationAction(
-            initialSurface: .browser,
-            preferredTabManager: preferredTabManager,
-            event: event,
-            debugSource: debugSource,
-            title: title,
-            initialBrowserURL: url,
-            initialBrowserOmnibarVisible: false,
-            initialBrowserTransparentBackground: true,
-            applyCreationTitleAsCustomTitle: false,
-            focusInitialBrowserAddressBarOnCreate: false,
-            createdWorkspaceHandler: { workspace in
-                createdWorkspace = workspace
-            }
-        )
-        guard didCreate, let createdWorkspace else { return nil }
-        focusInitialBrowserWebView(in: createdWorkspace)
-        return createdWorkspace
+        nil
     }
 
     func proUpgradeWorkspaceExists(workspaceId: UUID) -> Bool {
@@ -8614,26 +5977,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @discardableResult
     func focusProUpgradeWorkspace(workspaceId: UUID, url: URL) -> Bool {
-        guard BrowserAvailabilitySettings.isEnabled() else { return false }
-        guard let (context, workspace) = proUpgradeWorkspaceContext(workspaceId: workspaceId) else {
-            return false
-        }
-        guard let window = resolvedWindow(for: context) else {
-            return false
-        }
-        guard focusWindowForAppActivation(window, reason: .workspaceCreation) else {
-            return false
-        }
-        context.tabManager.selectedTabId = workspace.id
-        guard let browserPanel = workspace.focusedSurfaceId.flatMap({ workspace.browserPanel(for: $0) })
-            ?? workspace.panels.values.compactMap({ $0 as? BrowserPanel }).first else {
-            return false
-        }
-        workspace.focusPanel(browserPanel.id)
-        browserPanel.navigate(to: url)
-        browserPanel.requestExplicitWebViewFocus()
-        context.tabManager.rememberFocusedSurface(tabId: workspace.id, surfaceId: browserPanel.id)
-        return true
+        false
     }
 
     private func performNewWorkspaceCreationAction(
@@ -8774,14 +6118,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Workspace" command) is the explicit escape hatch for opening local work
         // alongside mirrors. `skipConfiguredAction` only preserves the primary
         // Cmd+N/File menu behavior on ordinary local windows.
-        if initialSurface == .terminal,
-           !forceLocal,
-           let context,
-           !hasCustomConfiguredNewWorkspaceAction,
-           remoteTmuxController.handleNewWorkspaceRequested(in: context.tabManager) {
-            return true
-        }
-
         // The configured new-workspace action is the user's override for the
         // plain New Workspace behavior; the browser variant keeps its own
         // fixed semantics and skips it.
@@ -8870,465 +6206,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    private func proUpgradeWorkspaceContext(workspaceId: UUID) -> (MainWindowContext, Workspace)? {
-        for context in mainWindowContexts.values {
-            if let workspace = context.tabManager.tabs.first(where: { $0.id == workspaceId }) {
-                return (context, workspace)
-            }
-        }
-        if let tabManager,
-           let workspace = tabManager.tabs.first(where: { $0.id == workspaceId }),
-           let context = mainWindowContexts.values.first(where: { $0.tabManager === tabManager }) {
-            return (context, workspace)
-        }
-        return nil
-    }
+    private func focusInitialBrowserAddressBar(in workspace: Workspace) {}
 
-    /// Routes first focus of a freshly created browser-initial workspace into
-    /// the address bar so the user can type a URL immediately.
-    private func focusInitialBrowserAddressBar(in workspace: Workspace) {
-        guard let browserPanel = workspace.focusedSurfaceId.flatMap({ workspace.browserPanel(for: $0) })
-            ?? workspace.panels.values.compactMap({ $0 as? BrowserPanel }).first else {
-            return
-        }
-        workspace.focusPanel(browserPanel.id)
-        focusBrowserAddressBar(in: browserPanel)
-    }
-
-    private func focusInitialBrowserWebView(in workspace: Workspace) {
-        guard let browserPanel = workspace.focusedSurfaceId.flatMap({ workspace.browserPanel(for: $0) })
-            ?? workspace.panels.values.compactMap({ $0 as? BrowserPanel }).first else {
-            return
-        }
-        workspace.focusPanel(browserPanel.id)
-        browserPanel.requestExplicitWebViewFocus()
-        workspace.owningTabManager?.rememberFocusedSurface(tabId: workspace.id, surfaceId: browserPanel.id)
-    }
+    private func focusInitialBrowserWebView(in workspace: Workspace) {}
 
     @discardableResult
     func performCloudVMAction(
         tabManager preferredTabManager: TabManager? = nil,
         preferredWindow: NSWindow? = nil,
-        debugSource: String = "cloudVM",
-        onCompletion: ((CloudVMActionLauncher.Completion) -> Void)? = nil
+        debugSource: String = "cloudVM"
     ) -> Bool {
-        // `DisableCloud` (MDM): the shared chokepoint for every Cloud entry —
-        // the surface tab bar button, `cmdr.json` actions, the plus and
-        // workspace-group menus, the Base pane's Retry, and
-        // `workspace.cloud_vm_open` — mirroring the mobile-connect twin.
-        // Refusing here leaves no pinned loading workspace and no failure
-        // dialog behind.
-        guard ManagedCloudPolicy.isEnabled, CloudMachinesFeature.isEnabled else {
-#if DEBUG
-            cmdrDebugLog("cloudVM.blocked_managed_policy source=\(debugSource)")
-#endif
-            NSSound.beep()
-            return false
-        }
-        let authState = CloudVMPanelAuthState.resolve(
-            isAuthenticated: auth?.accountFlow.isAuthenticated == true,
-            isWorkingOnAuth: auth?.accountFlow.isWorkingOnAuth == true
-        )
-        guard authState.allowsAuthenticatedOperation else {
-            _ = performAccountSignInWorkspaceAction(
-                preferredWindow: preferredWindow,
-                debugSource: "\(debugSource).auth"
-            )
-            return false
-        }
-        let context = preferredTabManager.flatMap { mainWindowContext(for: $0) }
-            ?? preferredWindow.flatMap { contextForMainWindow($0) }
-            ?? preferredMainWindowContextForWorkspaceCreation(event: nil, debugSource: debugSource)
-        guard let context else {
-            NSSound.beep()
-            return false
-        }
-        let socketPath = TerminalController.shared.activeSocketPath(
-            preferredPath: SocketControlSettings.socketPath()
-        )
-        let workspaceTitle = String(localized: "workspace.cloudVM.defaultTitle", defaultValue: "Cloud VM")
-        let existingWorkspace = existingCloudVMWorkspace(in: context.tabManager)
-        let workspace: Workspace
-        if let existingWorkspace {
-            workspace = existingWorkspace
-            context.tabManager.selectedTabId = workspace.id
-            context.tabManager.setPinned(workspace, pinned: true)
-            if let loadingPanel = workspace.panels.values.first(where: { $0.panelType == .cloudVMLoading }) as? CloudVMLoadingPanel {
-                if !loadingPanel.hasFailed {
-                    onCompletion?(CloudVMActionLauncher.Completion(terminationStatus: 0, output: "", workspaceId: workspace.id))
-                    return true
-                }
-            } else {
-                onCompletion?(CloudVMActionLauncher.Completion(terminationStatus: 0, output: "", workspaceId: workspace.id))
-                return true
-            }
-        } else {
-            guard let createdWorkspace = context.tabManager.addWorkspaceIfActive(
-                title: workspaceTitle,
-                titleSource: .auto,
-                initialSurface: .cloudVMLoading,
-                inheritWorkingDirectory: false,
-                select: true,
-                autoWelcomeIfNeeded: false
-            ) else { return false }
-            workspace = createdWorkspace
-            context.tabManager.setPinned(workspace, pinned: true)
-            // First Base is a real choice (screen or shell-only), so ask before
-            // provisioning. Once Base exists the open reuses it and no sheet
-            // appears; if the fleet can't be read, open directly and let the
-            // CLI report the real error in the loading panel.
-            let launchWindow = resolvedWindow(for: context) ?? preferredWindow
-            let tabManager = context.tabManager
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let page = await Self.cloudVMFleetPage()
-                // A Base whose delete is in flight is gone to the person: offer a new one.
-                let deleting = MachineDeleteCoordinator.shared.hiddenMachineIDs
-                if page?.vms.contains(where: { $0.base != nil && !deleting.contains($0.id) }) != false {
-                    _ = self.launchCloudVMBaseOpen(
-                        workspace: workspace,
-                        socketPath: socketPath,
-                        preferredWindow: launchWindow,
-                        arguments: ["vm", "base", "open", "--workspace", workspace.id.uuidString],
-                        onCompletion: onCompletion
-                    )
-                    return
-                }
-                // Create hands the request to the shared create coordinator and the sheet
-                // closes at once: the placeholder workspace's loading pane and the Machines
-                // panel's pending row show Base coming up while the person keeps working (#11397).
-                let model = NewMachineModel(
-                    mode: .base(workspaceID: workspace.id),
-                    plan: MachineSnapshotBuilder.planSnapshot(activeCount: page?.activeMachineCount ?? 0, limits: page?.limits),
-                    memoryOptionsMb: page?.limits?.memoryOptionsMb ?? [],
-                    lockedMemoryOptionsMb: page?.limits?.lockedMemoryOptionsMb,
-                    memoryUpgradePlanId: page?.limits?.memoryUpgradePlanId,
-                    memoryUpgradePlansByMb: page?.limits?.memoryUpgradePlansByMb,
-                    submit: { [weak self] request in
-                        guard let self else { return false }
-                        return MachineCreateCoordinator.shared.start(request, cancellableLaunch: { [weak self] _, arguments, progress, completion in
-                            guard let self else { return nil }
-                            var cancellation: CloudVMActionLauncher.CancellationHandle?
-                            let didStart = self.launchCloudVMBaseOpen(
-                                workspace: workspace,
-                                socketPath: socketPath,
-                                preferredWindow: launchWindow,
-                                arguments: arguments,
-                                onProgress: progress,
-                                onCancellationReady: { cancellation = $0 },
-                                onCompletion: { result in
-                                    completion(result)
-                                    onCompletion?(result)
-                                }
-                            )
-                            return didStart ? cancellation : nil
-                        })
-                    }
-                )
-                model.onFinished = { outcome in
-                    guard outcome == .cancelled else { return }
-                    // Nothing was provisioned: take the placeholder workspace back down.
-                    tabManager.closeWorkspace(workspace, recordHistory: false)
-                    onCompletion?(CloudVMActionLauncher.Completion(terminationStatus: 1, output: "", workspaceId: nil))
-                }
-                NewMachineSheetPresenter.shared.present(model: model, preferredWindow: launchWindow)
-            }
-            return true
-        }
-        return launchCloudVMBaseOpen(
-            workspace: workspace,
-            socketPath: socketPath,
-            preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-            arguments: ["vm", "base", "open", "--workspace", workspace.id.uuidString],
-            onCompletion: onCompletion
-        )
-    }
-
-    /// The fleet as `GET /api/vm` reports it; nil when signed out or unreachable.
-    private static func cloudVMFleetPage() async -> VMListPage? {
-        guard let client = VMClient.shared else { return nil }
-        return try? await client.listPage()
-    }
-
-    /// Runs `cmdr vm base open …` against `workspace`'s loading panel: the one
-    /// place the Base open CLI is launched, whether the sheet or a plain open
-    /// triggered it. Failures land in the loading panel and in `onCompletion`.
-    @discardableResult
-    private func launchCloudVMBaseOpen(
-        workspace: Workspace,
-        socketPath: String,
-        preferredWindow: NSWindow?,
-        arguments: [String],
-        onProgress: (@MainActor (String) -> Void)? = nil,
-        onCancellationReady: ((CloudVMActionLauncher.CancellationHandle) -> Void)? = nil,
-        onCompletion: ((CloudVMActionLauncher.Completion) -> Void)?
-    ) -> Bool {
-        if let loadingPanel = workspace.panels.values.first(where: { $0.panelType == .cloudVMLoading }) as? CloudVMLoadingPanel {
-            loadingPanel.resetLoading()
-        }
-        let didStart = CloudVMActionLauncher.shared.start(
-            socketPath: socketPath,
-            preferredWindow: preferredWindow,
-            arguments: arguments,
-            presentsFailureAlert: false,
-            environmentOverrides: [
-                "CMDR_CLOUD_ATTACH_RETRY_LIMIT": "12",
-                "CMDR_CLOUD_ATTACH_RETRY_DELAY_SECONDS": "2",
-            ],
-            onCancellationReady: onCancellationReady,
-            onOutput: onProgress,
-            onCompletion: { completion in
-                if !completion.succeeded,
-                   let loadingPanel = workspace.panels.values.first(where: { $0.panelType == .cloudVMLoading }) as? CloudVMLoadingPanel {
-                    loadingPanel.showFailure(completion.output)
-                }
-                onCompletion?(completion)
-            }
-        )
-        if !didStart,
-           let loadingPanel = workspace.panels.values.first(where: { $0.panelType == .cloudVMLoading }) as? CloudVMLoadingPanel {
-            loadingPanel.showFailure(String(
-                localized: "panel.cloudVM.loading.failed.launch",
-                defaultValue: "Cloud VM command could not be launched."
-            ))
-        }
-        return didStart
-    }
-
-    private func existingCloudVMWorkspace(in tabManager: TabManager) -> Workspace? {
-        tabManager.tabs.first { workspace in
-            if workspace.panels.values.contains(where: { $0.panelType == .cloudVMLoading }) {
-                return true
-            }
-            // Base opened through the cmdr-tui daemon: the pane owns the session, so the
-            // workspace carries a binding instead of a remote configuration.
-            if workspace.cloudVMBinding?.isBase == true {
-                return true
-            }
-            guard let remote = workspace.remoteConfiguration else { return false }
-            return remote.persistentDaemonSlot == "cmdr-default-freestyle-sshd-v1" &&
-                remote.managedCloudVMID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        }
-    }
-
-    @discardableResult
-    func performCurrentCloudVMCommand(
-        _ command: CurrentCloudVMCommand,
-        tabManager preferredTabManager: TabManager? = nil,
-        preferredWindow: NSWindow? = nil,
-        debugSource: String = "cloudVM.current"
-    ) -> Bool {
-        guard CloudMachinesFeature.isEnabled else { return false }
-        let authState = CloudVMPanelAuthState.resolve(
-            isAuthenticated: auth?.accountFlow.isAuthenticated == true,
-            isWorkingOnAuth: auth?.accountFlow.isWorkingOnAuth == true
-        )
-        guard authState.allowsAuthenticatedOperation else {
-            _ = performAccountSignInWorkspaceAction(
-                preferredWindow: preferredWindow,
-                debugSource: "\(debugSource).auth"
-            )
-            return false
-        }
-        let context = contextForCloudVMCommand(
-            preferredTabManager: preferredTabManager,
-            preferredWindow: preferredWindow,
-            debugSource: debugSource
-        )
-        guard let context else {
-            NSSound.beep()
-            return false
-        }
-        guard commandPaletteCloudCapabilityAllows(
-            commandId: command.commandPaletteID,
-            tabManager: context.tabManager,
-            preferredWindow: resolvedWindow(for: context) ?? preferredWindow
-        ) else {
-            NSSound.beep()
-            return false
-        }
-        guard let vmId = currentCloudVMId(tabManager: context.tabManager) else {
-            presentCloudVMNotice(
-                title: String(localized: "command.cloudVM.current.missing.title", defaultValue: "No Cloud VM Selected"),
-                message: String(localized: "command.cloudVM.current.missing.message", defaultValue: "Select a Cloud VM workspace first, then retry this command."),
-                preferredWindow: resolvedWindow(for: context) ?? preferredWindow
-            )
-            return false
-        }
-        if case .fork = command {
-            // Same pending "Fork of …" row and reserved workspace as the sidebar's Fork.
-            return NewMachineSheetPresenter.shared.startFork(
-                sourceMachineID: vmId,
-                sourceName: nil,
-                preferredWindow: resolvedWindow(for: context) ?? preferredWindow
-            )
-        }
-        let socketPath = TerminalController.shared.activeSocketPath(
-            preferredPath: SocketControlSettings.socketPath()
-        )
-        return CloudVMActionLauncher.shared.start(
-            socketPath: socketPath,
-            preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-            arguments: command.arguments(vmId: vmId),
-            successTitle: command.successTitle,
-            presentOutputOnSuccess: command.presentOutputOnSuccess
-        )
-    }
-
-    @discardableResult
-    func performCloudVMRestoreCommand(
-        tabManager preferredTabManager: TabManager? = nil,
-        preferredWindow: NSWindow? = nil,
-        debugSource: String = "cloudVM.restore"
-    ) -> Bool {
-        guard CloudMachinesFeature.isEnabled else { return false }
-        let authState = CloudVMPanelAuthState.resolve(
-            isAuthenticated: auth?.accountFlow.isAuthenticated == true,
-            isWorkingOnAuth: auth?.accountFlow.isWorkingOnAuth == true
-        )
-        guard authState.allowsAuthenticatedOperation else {
-            _ = performAccountSignInWorkspaceAction(
-                preferredWindow: preferredWindow,
-                debugSource: "\(debugSource).auth"
-            )
-            return false
-        }
-        let context = contextForCloudVMCommand(
-            preferredTabManager: preferredTabManager,
-            preferredWindow: preferredWindow,
-            debugSource: debugSource
-        )
-        guard let context else {
-            NSSound.beep()
-            return false
-        }
-        let window = resolvedWindow(for: context) ?? preferredWindow
-        guard commandPaletteCloudCapabilityAllows(
-            commandId: ContentView.commandPaletteCloudRestoreCommandId,
-            tabManager: context.tabManager,
-            preferredWindow: window
-        ) else {
-            NSSound.beep()
-            return false
-        }
-        guard let snapshotId = promptForCloudVMSnapshotId(preferredWindow: window) else {
-            return false
-        }
-        let socketPath = TerminalController.shared.activeSocketPath(
-            preferredPath: SocketControlSettings.socketPath()
-        )
-        return CloudVMActionLauncher.shared.start(
-            socketPath: socketPath,
-            preferredWindow: window,
-            arguments: ["vm", "restore", snapshotId],
-            successTitle: String(localized: "command.cloudVM.restore.result.title", defaultValue: "Cloud VM Restored"),
-            presentOutputOnSuccess: true
-        )
-    }
-
-    /// Resolves a Cloud palette action to the window that opened the palette.
-    /// The tab manager takes precedence so a secondary window cannot fall back
-    /// to another window's selected workspace.
-    func contextForCloudVMCommand(
-        preferredTabManager: TabManager?,
-        preferredWindow: NSWindow?,
-        debugSource: String
-    ) -> MainWindowContext? {
-        preferredTabManager.flatMap { mainWindowContext(for: $0) }
-            ?? preferredWindow.flatMap { contextForMainWindow($0) }
-            ?? preferredMainWindowContextForWorkspaceCreation(event: nil, debugSource: debugSource)
-    }
-
-    enum CurrentCloudVMCommand {
-        case status
-        case fork
-        case snapshot
-        case ports
-        case tools
-        case handoff
-        case promoteTemplate
-
-        var successTitle: String {
-            switch self {
-            case .status:
-                return String(localized: "command.cloudVM.status.result.title", defaultValue: "Cloud VM Status")
-            case .fork:
-                return String(localized: "command.cloudVM.fork.result.title", defaultValue: "Cloud VM Forked")
-            case .snapshot:
-                return String(localized: "command.cloudVM.snapshot.result.title", defaultValue: "Cloud VM Checkpoint")
-            case .ports:
-                return String(localized: "command.cloudVM.ports.result.title", defaultValue: "Cloud VM Ports")
-            case .tools:
-                return String(localized: "command.cloudVM.tools.result.title", defaultValue: "Cloud VM Tools")
-            case .handoff:
-                return String(localized: "command.cloudVM.handoff.result.title", defaultValue: "Cloud VM Handoff")
-            case .promoteTemplate:
-                return String(localized: "command.cloudVM.template.result.title", defaultValue: "Cloud VM Template")
-            }
-        }
-
-        var presentOutputOnSuccess: Bool {
-            switch self {
-            case .fork:
-                return false
-            case .status, .snapshot, .ports, .tools, .handoff, .promoteTemplate:
-                return true
-            }
-        }
-
-        @MainActor var commandPaletteID: String {
-            switch self {
-            case .fork: return ContentView.commandPaletteCloudForkCommandId
-            case .snapshot: return ContentView.commandPaletteCloudSnapshotCommandId
-            case .ports: return ContentView.commandPaletteCloudPortsCommandId
-            case .tools: return ContentView.commandPaletteCloudToolsCommandId
-            case .handoff: return ContentView.commandPaletteCloudHandoffCommandId
-            case .promoteTemplate: return ContentView.commandPaletteCloudPromoteTemplateCommandId
-            case .status: return ContentView.commandPaletteCloudStatusCommandId
-            }
-        }
-
-        func arguments(vmId: String) -> [String] {
-            switch self {
-            case .status:
-                return ["vm", "status", vmId]
-            case .fork:
-                return ["vm", "fork", vmId]
-            case .snapshot:
-                return ["vm", "snapshot", vmId]
-            case .ports:
-                return ["vm", "ports", vmId]
-            case .tools:
-                return ["vm", "tools", vmId]
-            case .handoff:
-                return ["vm", "handoff", vmId]
-            case .promoteTemplate:
-                return ["vm", "promote-template", vmId]
-            }
-        }
-    }
-
-    /// Closes every workspace attached to a Cloud VM that no longer exists.
-    /// Deleting a machine from the Cloud panel otherwise leaves a "Connected"
-    /// workspace behind that can never reconnect.
-    func closeWorkspaces(forManagedCloudVMID vmID: String) {
-        let target = vmID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !target.isEmpty else { return }
-        closeLocalWorkspaces(forCloudVMID: target)
-        // The sidebar's headless link to that machine has nothing left to talk to.
-        CmdrTuiSurfaceProviderRegistry.shared.machineWasDeleted(target)
-    }
-
-    /// The local workspace attached to a cloud machine, through either transport: the
-    /// legacy remote configuration or the cmdr-tui binding. Base wins over other
-    /// workspaces of the same machine.
-    func workspace(forCloudVMID vmID: String) -> Workspace? {
-        let target = vmID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !target.isEmpty else { return nil }
-        let candidates = liveWorkspaceIdentityTabManagers(preferredTabManager: tabManager)
-            .flatMap(\.tabs)
-            .filter { $0.cloudVMID?.lowercased() == target }
-        return candidates.first(where: { $0.cloudVMBinding?.isBase == true }) ?? candidates.first
+        false
     }
 
     /// The workspace that currently hosts a surface, across every window.
@@ -9339,115 +6227,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
         return nil
-    }
-
-    /// Why this Mac may no longer use Cloud; selects the detail shown on the
-    /// panes that get disconnected.
-    enum CloudVMAccessEndReason {
-        case signOut
-        case managedPolicy
-    }
-
-    /// Tear down every local Cloud VM attachment before the auth session is
-    /// cleared. The VMs remain durable server-side, but no remote socket,
-    /// reconnect command, closed-history entry, or in-flight CLI child may
-    /// survive a signed-out account transition.
-    func prepareCloudVMAccessForSignOut() {
-        endCloudVMAccess(reason: .signOut)
-    }
-
-    /// The one teardown path for "this Mac may no longer use Cloud". Sign-out
-    /// and the `DisableCloud` managed policy share it so neither can leave an
-    /// attach entrypoint, closed-history record, launcher child, or managed
-    /// VPN configuration behind.
-    func endCloudVMAccess(reason: CloudVMAccessEndReason) {
-        SurfaceCatalog.shared.cloudWorkspaceCreationCoordinator.cancelAll()
-        CloudVMActionLauncher.shared.cancelAllForAuthTransition()
-        let disconnectedDetail: String
-        switch reason {
-        case .signOut:
-            disconnectedDetail = String(
-                localized: "machines.signOut.disconnectedDetail",
-                defaultValue: "Cloud VM access ended because cmdr signed out."
-            )
-        case .managedPolicy:
-            disconnectedDetail = String(
-                localized: "machines.managedPolicy.disconnectedDetail",
-                defaultValue: "Cloud VM access ended because your organization disabled cmdr Cloud."
-            )
-        }
-
-        for manager in liveWorkspaceIdentityTabManagers() {
-            let cloudWorkspaces = manager.tabs.filter { workspace in
-                workspace.isManagedCloudVMWorkspace ||
-                    workspace.panels.values.contains { $0.panelType == .cloudVMLoading }
-            }
-            for workspace in cloudWorkspaces {
-                // Clear the configuration first even when this is the only tab
-                // in a manager (closeWorkspace intentionally refuses to remove
-                // the final tab). This stops reconnect and proxy work immediately.
-                workspace.disconnectRemoteConnection(
-                    clearConfiguration: true,
-                    disconnectedDetail: disconnectedDetail
-                )
-                if manager.tabs.count > 1 {
-                    manager.closeWorkspace(workspace, recordHistory: false)
-                } else {
-                    workspace.withClosedPanelHistorySuppressed {
-                        workspace.teardownAllPanels()
-                    }
-                }
-            }
-        }
-
-        // A manually reopened closed-workspace snapshot is another attach
-        // entrypoint; remove only Cloud VM records while preserving local tab
-        // history for the next account/session.
-        ClosedItemHistoryStore.shared.removeManagedCloudVMRecords()
-        cloudWorkspaceOperationController?.cancelAll()
-        cloudTunnelAccessDidEnd()
-        NotificationCenter.default.post(name: .cmdrCloudVMAccessDidEnd, object: self)
-        _ = saveSessionSnapshotUsingCachedProcessDetectedIndexes(
-            includeScrollback: false,
-            removeWhenEmpty: false
-        )
-    }
-
-    private func currentCloudVMId(tabManager: TabManager) -> String? {
-        guard let workspaceId = tabManager.selectedTabId,
-              let workspace = tabManager.tabs.first(where: { $0.id == workspaceId }) else {
-            return nil
-        }
-        return workspace.cloudVMID
-    }
-
-    private func promptForCloudVMSnapshotId(preferredWindow: NSWindow?) -> String? {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = String(localized: "command.cloudVM.restore.prompt.title", defaultValue: "Restore Cloud VM")
-        alert.informativeText = String(localized: "command.cloudVM.restore.prompt.message", defaultValue: "Paste a checkpoint or snapshot id to restore.")
-        alert.addButton(withTitle: String(localized: "common.restore", defaultValue: "Restore"))
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel"))
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.placeholderString = String(localized: "command.cloudVM.restore.prompt.placeholder", defaultValue: "snapshot-id")
-        alert.accessoryView = field
-        let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else { return nil }
-        let snapshotId = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return snapshotId.isEmpty ? nil : snapshotId
-    }
-
-    private func presentCloudVMNotice(title: String, message: String, preferredWindow: NSWindow?) {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK"))
-        if let preferredWindow {
-            alert.beginSheetModal(for: preferredWindow, completionHandler: nil)
-        } else {
-            _ = alert.runModal()
-        }
     }
 
     func mainWindowContext(for tabManager: TabManager) -> MainWindowContext? {
@@ -9492,10 +6271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let beforeIds = (workspaceGroupTarget != nil || appendsToEnd)
             ? Set(context.tabManager.tabs.map(\.id))
             : nil
-        var asyncObserverId: UUID?
         // Named workspace commands and inline workspace actions both create a
         // workspace, so both must retire the throwaway initial workspace.
-        let actionCreatesWorkspace = action.workspaceCommandName != nil || action.action.inlineWorkspace != nil || action.action == .builtIn(.newAgentChat)
+        let actionCreatesWorkspace = action.workspaceCommandName != nil || action.action.inlineWorkspace != nil
         let onExecuted: (() -> Void)? = (!actionCreatesWorkspace && workspaceGroupTarget == nil && !appendsToEnd) ? nil : { [weak self, weak context] in
             if appendsToEnd,
                let context,
@@ -9521,15 +6299,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     newlyCreatedId = id
                     break
                 }
-                if newlyCreatedId == nil, case .builtIn(.cloudVM) = action.action {
-                    asyncObserverId = ConfiguredGroupActionAsyncWorkspaceObserver.install(
-                        tabManager: context.tabManager,
-                        groupId: workspaceGroupTarget.groupId,
-                        knownIds: Set(afterIds),
-                        placement: workspaceGroupTarget.placement,
-                        referenceWorkspaceId: workspaceGroupTarget.referenceWorkspaceId
-                    )
-                }
             }
             if actionCreatesWorkspace {
                 self?.closeInitialWorkspaceIfNeeded(
@@ -9538,27 +6307,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 )
             }
         }
-        let onCloudVMCompletion: ((CloudVMActionLauncher.Completion) -> Void)? = workspaceGroupTarget == nil ? nil : { [weak context] completion in
-            guard let context, let asyncObserverId else { return }
-            ConfiguredGroupActionAsyncWorkspaceObserver.finishPending(
-                tabManager: context.tabManager,
-                observerId: asyncObserverId,
-                workspaceId: completion.succeeded ? completion.workspaceId : nil
-            )
-        }
         return executeConfiguredCmdrAction(
             action,
             context: context,
             preferredWindow: window,
-            onExecuted: onExecuted,
-            onCloudVMCompletion: onCloudVMCompletion,
-            destination: CloudWorkspaceGroupDestination(
-                tabManager: context.tabManager,
-                groupId: workspaceGroupTarget?.groupId,
-                placement: workspaceGroupTarget?.placement ?? .end,
-                referenceWorkspaceId: workspaceGroupTarget?.referenceWorkspaceId,
-                initialWorkspaceId: initialWorkspaceId
-            )
+            onExecuted: onExecuted
         )
     }
 
@@ -9878,25 +6631,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return
         }
         _ = createMainWindow(initialWorkingDirectory: workingDirectory)
-    }
-
-    private func openTerminalDefaultFileRequest(
-        _ request: TerminalDefaultFileOpenRequest,
-        debugSource: String
-    ) {
-        if addWorkspaceInPreferredMainWindow(
-            workingDirectory: request.workingDirectory,
-            initialTerminalInput: request.initialInput,
-            shouldBringToFront: true,
-            debugSource: debugSource
-        ) != nil {
-            return
-        }
-        _ = createMainWindow(
-            initialWorkspaceTitle: request.fileURL.lastPathComponent,
-            initialWorkingDirectory: request.workingDirectory,
-            initialTerminalInput: request.initialInput
-        )
     }
 
     @discardableResult
@@ -10374,7 +7108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager = context.tabManager
             sidebarState = context.sidebarState
             sidebarSelectionState = context.sidebarSelectionState
-            fileExplorerState = context.fileExplorerState
             TerminalController.shared.setActiveTabManager(context.tabManager)
         }
 
@@ -10440,11 +7173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) -> UUID {
         let isRestoringSessionWindowSnapshot = sessionWindowSnapshot != nil
         if isRestoringSessionWindowSnapshot {
-            SurfaceResumeRunPromptBatch.shared.beginRestorePass()
         }
         defer {
             if isRestoringSessionWindowSnapshot {
-                SurfaceResumeRunPromptBatch.shared.endRestorePass()
             }
         }
 
@@ -10464,13 +7195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 && (initialWorkingDirectory != nil
                     || initialTerminalInput != nil
                     || initialWorkspaceTitle != nil),
-            tabDragTransferRegistry: tabDragTransferRegistry,
-            pullRequestProbeService: pullRequestProbeService,
             workspaceCustomizationStore: self.tabManager?.workspaceCustomizationStore
                 ?? WorkspaceCustomizationStore(defaults: .standard),
             nativeSSHConnectionBroker: TerminalController.shared.nativeSSHConnectionBroker,
-            fileContentChangeCoordinator: self.tabManager?.fileContentChangeCoordinator,
-            cloudWorkspaceSelection: cloudWorkspaceCoordinator?.makeSelectionState()
+            fileContentChangeCoordinator: self.tabManager?.fileContentChangeCoordinator
         )
         tabManager.windowId = windowId
         if let sessionWindowSnapshot {
@@ -10487,8 +7215,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             if let originalWindowId = sessionWindowSnapshot.windowId,
                originalWindowId != windowId {
-                ClosedItemHistoryStore.shared.remapWorkspaceWindowIds(from: originalWindowId, to: windowId)
-                ClosedItemHistoryStore.shared.flushPendingSaves()
             }
             restoredSessionSnapshotHandler?(restoredPanelIdsByWorkspaceIndex, tabManager)
         }
@@ -10527,33 +7253,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 ? MinimalModeTitlebarDebugSettings.trafficLightTabBarLeadingInset()
                 : 0
         tabManager.syncWorkspaceTabBarLeadingInset(initialTabBarLeadingInset)
-        let notificationStore = TerminalNotificationStore.shared
-
         let cmdrConfigStore = CmdrConfigStore()
         cmdrConfigStore.wireDirectoryTracking(tabManager: tabManager)
         cmdrConfigStore.loadAll()
 
-        let fileExplorerState = FileExplorerState()
-#if DEBUG
-        if ProcessInfo.processInfo.environment["CMDR_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1" {
-            fileExplorerState.mode = .files
-            fileExplorerState.isVisible = true
-        }
-#endif
-
         let root = ContentView(
             updateViewModel: updateViewModel,
-            windowId: windowId,
-            titlebarControlsLayoutModel: titlebarControlsLayoutModel
+            windowId: windowId
         )
             .environmentObject(tabManager)
-            .environmentObject(notificationStore)
             .environmentObject(sidebarState)
             .environmentObject(sidebarSelectionState)
-            .environmentObject(fileExplorerState)
             .environmentObject(cmdrConfigStore)
             .environment(\.sessionDragRegistry, sessionDragRegistry)
-            .environment(\.tabDragTransferRegistry, tabDragTransferRegistry)
             // AppKit hosts this ContentView in its own NSHostingView, which does
             // not inherit the App scene's SwiftUI environment. Inject the
             // settings runtime so `@LiveSetting` can resolve the stores it
@@ -10561,7 +7273,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // optional, so a nil runtime just leaves reads at their seeded
             // catalog default.
             .environment(\.settingsRuntime, settingsRuntime)
-            .environment(browserDataImportCoordinator)
             .cmdrFontMagnificationEnvironment()
 
         // Use the current key window's size for new windows so Cmd+Shift+N
@@ -10673,20 +7384,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return
             }
             let manager = exactOwner.tabManager
-            // An explicit close of the window's LAST remote workspace (a tab/session
-            // close) kills its remote session(s) — synced with tmux — even though it
-            // also closes the app window. A plain window/quit close leaves the marker
-            // unset and falls through to detach below (server stays alive for resume).
-            if self.remoteTmuxController.consumeKillSessionsOnWindowClose(
-                windowId: exactOwner.windowId
-            ) {
-                for workspace in manager.tabs where workspace.isRemoteTmuxMirror {
-                    self.remoteTmuxController.handleWorkspaceClosed(workspaceId: workspace.id)
-                }
-            }
-            self.remoteTmuxController.handleWindowWorkspacesClosed(
-                workspaceIds: manager.tabs.map { $0.id }
-            )
             self.mainWindowControllers.removeAll(where: { $0 === controller })
         }
         controller.shouldClose = { [weak self] candidateWindow in
@@ -10705,7 +7402,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager: tabManager,
             sidebarState: sidebarState,
             sidebarSelectionState: sidebarSelectionState,
-            fileExplorerState: fileExplorerState,
             cmdrConfigStore: cmdrConfigStore
         )
         refreshCmdrConfigDiagnostics()
@@ -10756,56 +7452,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return windowId
     }
 
-    @objc func checkForUpdates(_ sender: Any?) {
-        guard managedAutoUpdateAllowsCheck() else { return }
-        updateController.model.setOverrideState(nil)
-        updateController.checkForUpdates()
-    }
+    @objc func checkForUpdates(_ sender: Any?) {}
 
-    func checkForUpdatesInCustomUI() {
-        guard managedAutoUpdateAllowsCheck() else { return }
-        updateController.model.setOverrideState(nil)
-        updateController.checkForUpdatesInCustomUI()
-    }
+    func checkForUpdatesInCustomUI() {}
 
-    func openWelcomeWorkspace() {
-        guard let context = preferredMainWindowContextForWorkspaceCreation(event: nil, debugSource: "welcome") else {
-            return
-        }
-        if let window = context.window ?? windowForMainWindowId(context.windowId) {
-            setActiveMainWindow(window)
-            bringToFront(window)
-        }
-        let launch = WelcomeBannerDelivery.prepareLaunch(context.tabManager.welcomeBannerDeliveryResolver())
-        guard let workspace = context.tabManager.addWorkspaceIfActive(
-            initialTerminalEnvironment: launch.environment,
-            select: true,
-            autoWelcomeIfNeeded: false
-        ) else {
-            return
-        }
-        if launch.delivery == .typedCommand {
-            sendWelcomeCommandWhenReady(to: workspace)
-        }
-    }
+    @objc func attemptUpdate(_ sender: Any?) {}
 
-    func sendWelcomeCommandWhenReady(to workspace: Workspace, markShownOnSend: Bool = false) {
-        sendTextWhenReady(WelcomeBannerDelivery.typedCommandText, to: workspace, beforeSend: {
-            if markShownOnSend {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
-            }
-        })
-    }
-
-    @objc func applyUpdateIfAvailable(_ sender: Any?) {
-        updateController.model.setOverrideState(nil)
-        updateController.attemptUpdate() // re-resolve to the latest version at install time (#6366)
-    }
-
-    @objc func attemptUpdate(_ sender: Any?) {
-        updateController.model.setOverrideState(nil)
-        updateController.attemptUpdate()
-    }
 
     func isCmdrCLIInstalledInPATH() -> Bool {
         CmdrCLIPathInstaller().isInstalled()
@@ -10896,124 +7548,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         mainWindowContexts.values.flatMap { $0.tabManager.tabs }
     }
 
-    private func setupMenuBarExtra() {
-        guard menuBarExtraController == nil else { return }
-        removeTransientGlobalSearchMenuBarExtraController()
-        menuBarExtraController = makeMenuBarExtraController()
-        SleepyModeController.shared.onStateChange = { [weak self] in
-            self?.menuBarExtraController?.refreshForDebugControls()
-        }
-    }
-
-    private func makeMenuBarExtraController() -> MenuBarExtraController {
-        let store = TerminalNotificationStore.shared
-        return MenuBarExtraController(
-            notificationStore: store,
-            caffeineController: caffeineController,
-            onShowGlobalSearch: { button, onDismiss in
-                GlobalSearchCoordinator.shared.togglePalette(anchor: button, onDismiss: onDismiss)
-            },
-            onShowMainWindow: { [weak self] in
-                self?.showMainWindowFromMenuBar()
-            },
-            onShowNotifications: { [weak self] in
-                self?.showNotificationsPopoverFromMenuBar()
-            },
-            onOpenNotification: { [weak self] notification in
-                _ = self?.openTerminalNotification(notification)
-            },
-            onJumpToLatestUnread: { [weak self] in
-                self?.jumpToLatestUnread()
-            },
-            onOpenTaskManager: {
-                TaskManagerWindowController.shared.show()
-            },
-            onToggleSleepyMode: {
-                SleepyModeController.shared.toggle()
-            },
-            onCheckForUpdates: { [weak self] in
-                self?.checkForUpdates(nil)
-            },
-            onOpenPreferences: { [weak self] in
-                self?.openPreferencesWindow(debugSource: "menuBarExtra")
-            },
-            onQuitApp: {
-                AppDelegate.requestApplicationTermination()
-            },
-            cloudMenuEntries: { [weak self] in
-                guard let self else { return [] }
-                return CloudMenuContent.entries(
-                    self.cloudMenuContext(),
-                    actions: self.cloudMenuActions(fromStatusItem: true),
-                    layout: .statusItem
-                )
-            },
-            onCloudMenuWillOpen: {
-                CloudMenuModel.shared.menuWillOpen()
-            }
-        )
-    }
+    private func setupMenuBarExtra() {}
 
     func toggleGlobalSearchPalette() {
-        if menuBarExtraController == nil,
-           MenuBarExtraSettings.shouldInstallMenuBarExtra() {
-            setupMenuBarExtra()
-        }
-
-        if let menuBarExtraController,
-           menuBarExtraController.toggleGlobalSearchPalette() {
-            return
-        }
-
-        if toggleGlobalSearchPaletteFromTransientMenuBarExtra() {
-            return
-        }
-
         NSSound.beep()
-    }
-
-    private func toggleGlobalSearchPaletteFromTransientMenuBarExtra() -> Bool {
-        if let controller = transientGlobalSearchMenuBarExtraController {
-            if controller.toggleGlobalSearchPalette(
-                onDismiss: transientGlobalSearchDismissalHandler(for: controller)
-            ) {
-                return true
-            }
-            controller.removeFromMenuBar()
-            transientGlobalSearchMenuBarExtraController = nil
-        }
-
-        let controller = makeMenuBarExtraController()
-        transientGlobalSearchMenuBarExtraController = controller
-
-        let onDismiss = transientGlobalSearchDismissalHandler(for: controller)
-
-        guard controller.toggleGlobalSearchPalette(onDismiss: onDismiss) else {
-            controller.removeFromMenuBar()
-            transientGlobalSearchMenuBarExtraController = nil
-            return false
-        }
-
-        return true
-    }
-
-    private func removeTransientGlobalSearchMenuBarExtraController() {
-        transientGlobalSearchMenuBarExtraController?.removeFromMenuBar()
-        transientGlobalSearchMenuBarExtraController = nil
-    }
-
-    private func transientGlobalSearchDismissalHandler(
-        for controller: MenuBarExtraController
-    ) -> () -> Void {
-        return { [weak self, weak controller] in
-            guard let self,
-                  let controller,
-                  self.transientGlobalSearchMenuBarExtraController === controller else {
-                return
-            }
-            controller.removeFromMenuBar()
-            self.transientGlobalSearchMenuBarExtraController = nil
-        }
     }
 
     private func installMenuBarVisibilityObserver() {
@@ -11029,47 +7567,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         MenuBarOnlySettings.normalizeLegacyStoredPreference(defaults: defaults)
         syncActivationPolicy(defaults: defaults)
         syncMenuBarExtraVisibility(defaults: defaults)
-        computerUseUXCoordinator.install {
-            [weak self] workspaceID, surfaceID, effectIsCurrent in
-            _ = self?.focusTerminal(
-                tabId: workspaceID,
-                surfaceId: surfaceID,
-                while: effectIsCurrent
-            )
-        }
     }
 
     private func syncActivationPolicy(defaults: UserDefaults = .standard) {
         MenuBarOnlySettings.applyActivationPolicy(defaults: defaults)
     }
 
-    private func syncMenuBarExtraVisibility(defaults: UserDefaults = .standard) {
-        let shouldInstall = MenuBarExtraSettings.shouldInstallMenuBarExtra(defaults: defaults)
-        let previousShouldInstall = lastMenuBarExtraShouldInstall
-        lastMenuBarExtraShouldInstall = shouldInstall
-
-        if shouldInstall {
-            setupMenuBarExtra()
-            return
-        }
-
-        let hadPersistentController = menuBarExtraController != nil
-        menuBarExtraController?.removeFromMenuBar()
-        menuBarExtraController = nil
-        if previousShouldInstall == true || hadPersistentController {
-            removeTransientGlobalSearchMenuBarExtraController()
-        }
-    }
+    private func syncMenuBarExtraVisibility(defaults: UserDefaults = .standard) {}
 
     // presentPreferencesWindow / openPreferencesWindow live in
     // Sources/App/AppDelegateSettingsPresentation.swift.
 
-    func refreshMenuBarExtraForDebug() {
-        menuBarExtraController?.refreshForDebugControls()
-    }
+    func refreshMenuBarExtraForDebug() {}
 
     func openTaskManagerWindow() {
-        TaskManagerWindowController.shared.show()
     }
 
     func captureMainWindowVisibilityRestoreTargetsForApplicationHide() {
@@ -11189,4210 +7700,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return windows
     }
 
-    func showNotificationsPopoverFromMenuBar() {
-        let context: MainWindowContext? = {
-            if let keyWindow = NSApp.keyWindow,
-               let keyContext = contextForMainTerminalWindow(keyWindow) {
-                return keyContext
-            }
-            if let first = mainWindowContexts.values.first {
-                return first
-            }
-            let windowId = createMainWindow()
-            return mainWindowContexts.values.first(where: { $0.windowId == windowId })
-        }()
+    func showNotificationsPopoverFromMenuBar() {}
 
-        if let context,
-           let window = context.window ?? windowForMainWindowId(context.windowId) {
-            setActiveMainWindow(window)
-            bringToFront(window)
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.titlebarAccessoryController.showNotificationsPopover(animated: false)
-        }
-    }
-
-    #if DEBUG
-    @objc func showUpdatePill(_ sender: Any?) {
-        updateViewModel.debugOverrideText = nil
-        updateController.model.setOverrideState(.installing(.init(isAutoUpdate: true, retryTerminatingApplication: {}, dismiss: {})))
-    }
-
-    @objc func showUpdatePillLongNightly(_ sender: Any?) {
-        updateViewModel.debugOverrideText = "Update Available: 0.32.0-nightly+20260216.abc1234"
-        updateController.model.setOverrideState(.notFound(.init(acknowledgement: {})))
-    }
-
-    @objc func showUpdatePillLoading(_ sender: Any?) {
-        updateViewModel.debugOverrideText = nil
-        updateController.model.setOverrideState(.checking(.init(cancel: {})))
-    }
-
-    @objc func hideUpdatePill(_ sender: Any?) {
-        updateViewModel.debugOverrideText = nil
-        updateController.model.setOverrideState(.idle)
-    }
-
-    @objc func clearUpdatePillOverride(_ sender: Any?) {
-        updateViewModel.debugOverrideText = nil
-        updateController.model.setOverrideState(nil)
-    }
-#endif
-
-    @objc func copyUpdateLogs(_ sender: Any?) {
-        let logText = updateLog.snapshot()
-        let payload: String
-        if logText.isEmpty {
-            payload = "No update logs captured.\nLog file: \(updateLog.logPath())"
-        } else {
-            payload = logText + "\nLog file: \(updateLog.logPath())"
-        }
-        GhosttyApp.terminalPasteboard.writeString(
-            payload,
-            to: .general
-        )
-    }
-    @objc func copyFocusLogs(_ sender: Any?) {
-        let logText = focusLog.snapshot()
-        let payload: String
-        if logText.isEmpty {
-            payload = "No focus logs captured.\nLog file: \(focusLog.logPath())"
-        } else {
-            payload = logText + "\nLog file: \(focusLog.logPath())"
-        }
-        GhosttyApp.terminalPasteboard.writeString(
-            payload,
-            to: .general
-        )
-    }
-
-    @objc private func handleFeedRequestFocus(_ notification: Notification) {
-        guard let workspaceId = notification.userInfo?["workspaceId"] as? String,
-              let surfaceId = notification.userInfo?["surfaceId"] as? String
-        else { return }
-
-        // Invoke the existing V2 commands so the Feed-layer focus request
-        // goes through the same code path as a socket-initiated focus.
-        // Serialize through JSON so we reuse the v2 command parser.
-        let controller = TerminalController.shared
-        let invoke: (String, [String: Any]) -> Void = { method, params in
-            let payload: [String: Any] = [
-                "id": UUID().uuidString,
-                "method": method,
-                "params": params
-            ]
-            guard let data = try? JSONSerialization.data(withJSONObject: payload),
-                  let line = String(data: data, encoding: .utf8)
-            else { return }
-            _ = controller.handleSocketLine(line)
-        }
-        invoke("workspace.select", ["workspace_id": workspaceId])
-        invoke("surface.focus", ["surface_id": surfaceId])
-        // Flash the terminal's own focus ring (same visual as
-        // cmd+shift+H / Flash Focused Panel) so the user's eye is
-        // pulled to the terminal content the Feed jumped to.
-        invoke("surface.trigger_flash", ["surface_id": surfaceId])
-    }
-
-    @objc private func handleFeedRequestSendText(_ notification: Notification) {
-        guard let workspaceId = notification.userInfo?["workspaceId"] as? String,
-              let surfaceId = notification.userInfo?["surfaceId"] as? String,
-              let text = notification.userInfo?["text"] as? String,
-              !text.isEmpty
-        else { return }
-
-        // Share the phone composer's literal paste and provider-aware submit
-        // key. Appending CR to paste text inserts a newline in agent editors.
-        Task { @MainActor in
-            _ = await TerminalController.shared.v2ComposerPasteBlock(params: [
-                "workspace_id": workspaceId,
-                "surface_id": surfaceId,
-                "text": text,
-                "submit_key": "return",
-            ])
-        }
-    }
-
-    @objc private func handleAgentInboxReplyFieldFocusChanged(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        let isFocused = notification.userInfo?["focused"] as? Bool ?? false
-        if isFocused {
-            agentInboxReplyFieldWindow = window
-        } else if agentInboxReplyFieldWindow === window {
-            agentInboxReplyFieldWindow = nil
-        }
-    }
-
-    @objc private func handleReactGrabDidCopySelection(_ notification: Notification) {
-        let browserPanelId = notification.userInfo?[ReactGrabPastebackNotificationKey.browserPanelId] as? UUID
-        guard let workspaceId = notification.userInfo?[ReactGrabPastebackNotificationKey.workspaceId] as? UUID,
-              let returnPanelId = notification.userInfo?[ReactGrabPastebackNotificationKey.returnPanelId] as? UUID,
-              let content = notification.userInfo?[ReactGrabPastebackNotificationKey.content] as? String else {
-#if DEBUG
-            cmdrDebugLog(
-                "reactGrab.pasteback h3.didCopy.drop " +
-                "reason=missingNotificationFields " +
-                "workspace=\(Self.debugShortId(notification.userInfo?[ReactGrabPastebackNotificationKey.workspaceId] as? UUID)) " +
-                "browser=\(Self.debugShortId(browserPanelId)) " +
-                "return=\(Self.debugShortId(notification.userInfo?[ReactGrabPastebackNotificationKey.returnPanelId] as? UUID)) " +
-                "hasContent=\((notification.userInfo?[ReactGrabPastebackNotificationKey.content] as? String) != nil ? 1 : 0)"
-            )
-#endif
-            return
-        }
-
-        guard let manager = tabManagerFor(tabId: workspaceId),
-              let workspace = manager.tabs.first(where: { $0.id == workspaceId }) else {
-#if DEBUG
-            cmdrDebugLog(
-                "reactGrab.pasteback h3.didCopy.drop " +
-                "reason=missingWorkspace workspace=\(Self.debugShortId(workspaceId)) " +
-                "browser=\(Self.debugShortId(browserPanelId)) return=\(Self.debugShortId(returnPanelId))"
-            )
-#endif
-            return
-        }
-
-        guard workspace.terminalPanel(for: returnPanelId) != nil else {
-#if DEBUG
-            cmdrDebugLog(
-                "reactGrab.pasteback h3.didCopy.drop " +
-                "reason=missingReturnTerminal workspace=\(Self.debugShortId(workspaceId)) " +
-                "browser=\(Self.debugShortId(browserPanelId)) return=\(Self.debugShortId(returnPanelId)) " +
-                "focused=\(Self.debugShortId(workspace.focusedPanelId))"
-            )
-#endif
-            return
-        }
-
-#if DEBUG
-        cmdrDebugLog(
-            "reactGrab.pasteback h3.didCopy " +
-            "workspace=\(Self.debugShortId(workspaceId)) " +
-            "browser=\(Self.debugShortId(browserPanelId)) " +
-            "return=\(Self.debugShortId(returnPanelId)) " +
-            "focusedBefore=\(Self.debugShortId(workspace.focusedPanelId)) len=\(content.count)"
-        )
-#endif
-        manager.focusTab(workspaceId, surfaceId: returnPanelId, suppressFlash: true)
-#if DEBUG
-        cmdrDebugLog(
-            "reactGrab.pasteback h1.focusRequested " +
-            "workspace=\(Self.debugShortId(workspaceId)) " +
-            "return=\(Self.debugShortId(returnPanelId)) " +
-            "focusedAfterRequest=\(Self.debugShortId(workspace.focusedPanelId))"
-        )
-#endif
-        sendTextWhenReady(content, to: workspace, preferredPanelId: returnPanelId)
-    }
-
-    nonisolated private static func debugShortId(_ id: UUID?) -> String {
-        id.map { String($0.uuidString.prefix(5)) } ?? "nil"
-    }
-
-    static func resolveTerminalPanelForTextSend(in tab: Tab, preferredPanelId: UUID? = nil) -> TerminalPanel? {
-        if let preferredPanelId {
-            return tab.terminalInputTarget(forPanelID: preferredPanelId)?.panel
-        }
-        return tab.focusedTerminalInputTarget()?.panel
-    }
-
-    private func sendTextWhenReady(
-        _ text: String,
-        to tab: Tab,
-        preferredPanelId: UUID? = nil,
-        beforeSend: (() -> Void)? = nil,
-        onFailure: (() -> Void)? = nil
-    ) {
-        let isReactGrabPasteback = preferredPanelId != nil
-#if DEBUG
-        let initialTargetPanel = Self.resolveTerminalPanelForTextSend(
-            in: tab,
-            preferredPanelId: preferredPanelId
-        )
-        if isReactGrabPasteback {
-            cmdrDebugLog(
-                "reactGrab.pasteback h2.send.start " +
-                "workspace=\(Self.debugShortId(tab.id)) " +
-                "preferred=\(Self.debugShortId(preferredPanelId)) " +
-                "focused=\(Self.debugShortId(tab.focusedPanelId)) " +
-                "focusedTerminal=\(Self.debugShortId(tab.focusedTerminalPanel?.id)) " +
-                "resolved=\(Self.debugShortId(initialTargetPanel?.id)) " +
-                "surfaceReady=\(initialTargetPanel?.surface.surface != nil ? 1 : 0) len=\(text.count)"
-            )
-        }
-#endif
-        if let terminalPanel = Self.resolveTerminalPanelForTextSend(
-            in: tab,
-            preferredPanelId: preferredPanelId
-        ),
-           terminalPanel.isAgentHibernated {
-            beforeSend?()
-            if !terminalPanel.sendText(text) {
-                onFailure?()
-            }
-            return
-        }
-
-        if let terminalPanel = Self.resolveTerminalPanelForTextSend(
-            in: tab,
-            preferredPanelId: preferredPanelId
-        ),
-           terminalPanel.surface.surface != nil {
-#if DEBUG
-            if isReactGrabPasteback {
-                cmdrDebugLog(
-                    "reactGrab.pasteback h2.send.immediate " +
-                    "workspace=\(Self.debugShortId(tab.id)) " +
-                    "target=\(Self.debugShortId(terminalPanel.id)) len=\(text.count)"
-                )
-            }
-#endif
-            beforeSend?()
-            let didSend = terminalPanel.sendText(text)
-#if DEBUG
-            if isReactGrabPasteback, didSend {
-                cmdrDebugLog(
-                    "reactGrab.pasteback h2.send.sent " +
-                    "workspace=\(Self.debugShortId(tab.id)) " +
-                    "target=\(Self.debugShortId(terminalPanel.id)) mode=immediate len=\(text.count)"
-                )
-            }
-#endif
-            if !didSend {
-                onFailure?()
-            }
-            return
-        }
-
-        Self.resolveTerminalPanelForTextSend(in: tab, preferredPanelId: preferredPanelId)?.surface.requestInputDemandSurfaceStartIfNeeded()
-        var resolved = false
-        var readyObserver: NSObjectProtocol?
-        var focusObserver: NSObjectProtocol?
-        var firstResponderObserver: NSObjectProtocol?
-        var panelsCancellable: AnyCancellable?
-
-        func cleanupObservers() {
-            if let readyObserver {
-                NotificationCenter.default.removeObserver(readyObserver)
-            }
-            if let focusObserver {
-                NotificationCenter.default.removeObserver(focusObserver)
-            }
-            if let firstResponderObserver {
-                NotificationCenter.default.removeObserver(firstResponderObserver)
-            }
-            panelsCancellable?.cancel()
-        }
-
-        func finishIfReady() {
-            let terminalPanel = Self.resolveTerminalPanelForTextSend(
-                in: tab,
-                preferredPanelId: preferredPanelId
-            )
-#if DEBUG
-            if isReactGrabPasteback {
-                cmdrDebugLog(
-                    "reactGrab.pasteback h2.finishIfReady " +
-                    "workspace=\(Self.debugShortId(tab.id)) " +
-                    "preferred=\(Self.debugShortId(preferredPanelId)) " +
-                    "focused=\(Self.debugShortId(tab.focusedPanelId)) " +
-                    "resolved=\(Self.debugShortId(terminalPanel?.id)) " +
-                    "surfaceReady=\(terminalPanel?.surface.surface != nil ? 1 : 0) alreadyResolved=\(resolved ? 1 : 0)"
-                )
-            }
-#endif
-            guard !resolved,
-                  let terminalPanel,
-                  terminalPanel.surface.surface != nil else { return }
-            resolved = true
-            cleanupObservers()
-            beforeSend?()
-            let didSend = terminalPanel.sendText(text)
-#if DEBUG
-            if isReactGrabPasteback, didSend {
-                cmdrDebugLog(
-                    "reactGrab.pasteback h2.send.sent " +
-                    "workspace=\(Self.debugShortId(tab.id)) " +
-                    "target=\(Self.debugShortId(terminalPanel.id)) mode=delayed len=\(text.count)"
-                )
-            }
-#endif
-            if !didSend {
-                onFailure?()
-            }
-        }
-
-        panelsCancellable = tab.panelsPublisher
-            .map { _ in () }
-            .sink { _ in
-#if DEBUG
-                if isReactGrabPasteback {
-                    cmdrDebugLog(
-                        "reactGrab.pasteback h2.panelsChanged " +
-                        "workspace=\(Self.debugShortId(tab.id)) " +
-                        "focused=\(Self.debugShortId(tab.focusedPanelId))"
-                    )
-                }
-#endif
-                finishIfReady()
-            }
-        if isReactGrabPasteback {
-            focusObserver = NotificationCenter.default.addObserver(
-                forName: .ghosttyDidFocusSurface,
-                object: nil,
-                queue: .main
-            ) { note in
-                guard let candidateTabId = note.userInfo?[GhosttyNotificationKey.tabId] as? UUID,
-                      candidateTabId == tab.id,
-                      let candidateSurfaceId = note.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID else {
-                    return
-                }
-#if DEBUG
-                cmdrDebugLog(
-                    "reactGrab.pasteback h1.focusEvent " +
-                    "workspace=\(Self.debugShortId(candidateTabId)) " +
-                    "surface=\(Self.debugShortId(candidateSurfaceId)) " +
-                    "target=\(Self.debugShortId(preferredPanelId)) " +
-                    "match=\(candidateSurfaceId == preferredPanelId ? 1 : 0)"
-                )
-#endif
-            }
-            firstResponderObserver = NotificationCenter.default.addObserver(
-                forName: .ghosttyDidBecomeFirstResponderSurface,
-                object: nil,
-                queue: .main
-            ) { note in
-                guard let candidateTabId = note.userInfo?[GhosttyNotificationKey.tabId] as? UUID,
-                      candidateTabId == tab.id,
-                      let candidateSurfaceId = note.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID else {
-                    return
-                }
-#if DEBUG
-                cmdrDebugLog(
-                    "reactGrab.pasteback h1.firstResponderEvent " +
-                    "workspace=\(Self.debugShortId(candidateTabId)) " +
-                    "surface=\(Self.debugShortId(candidateSurfaceId)) " +
-                    "target=\(Self.debugShortId(preferredPanelId)) " +
-                    "match=\(candidateSurfaceId == preferredPanelId ? 1 : 0)"
-                )
-#endif
-            }
-        }
-        readyObserver = NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceDidBecomeReady,
-            object: nil,
-            queue: .main
-        ) { note in
-            guard let workspaceId = note.userInfo?["workspaceId"] as? UUID,
-                  workspaceId == tab.id else { return }
-            let surfaceId = note.userInfo?["surfaceId"] as? UUID
-#if DEBUG
-            if isReactGrabPasteback {
-                cmdrDebugLog(
-                    "reactGrab.pasteback h2.surfaceReadyEvent " +
-                    "workspace=\(Self.debugShortId(workspaceId)) " +
-                    "surface=\(Self.debugShortId(surfaceId)) " +
-                    "target=\(Self.debugShortId(preferredPanelId)) " +
-                    "match=\(surfaceId == preferredPanelId ? 1 : 0)"
-                )
-            }
-#endif
-            if let preferredPanelId,
-               let surfaceId,
-               surfaceId != preferredPanelId {
-                return
-            }
-            finishIfReady()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-            if !resolved {
-                resolved = true
-#if DEBUG
-                if isReactGrabPasteback {
-                    cmdrDebugLog(
-                        "reactGrab.pasteback h2.send.timeout " +
-                        "workspace=\(Self.debugShortId(tab.id)) " +
-                        "preferred=\(Self.debugShortId(preferredPanelId)) " +
-                        "focused=\(Self.debugShortId(tab.focusedPanelId)) " +
-                        "focusedTerminal=\(Self.debugShortId(tab.focusedTerminalPanel?.id))"
-                    )
-                }
-#endif
-                cleanupObservers()
-                NSLog("Command send: surface not ready after 3.0s")
-                onFailure?()
-            }
-        }
-    }
-
-#if DEBUG
-    private let debugColorWorkspaceTitlePrefix = "Debug Color - "
-    private let debugPerfWorkspaceTitlePrefix = "Debug Perf - "
-    private var debugStressWorkspaceCreationInProgress = false
-    private var debugStressLagProbeEnabled = false
-    private let debugStressWorkspaceCount = 20
-    private let debugStressPaneCount = 4
-    private let debugStressTabsPerPane = 4
-    private let debugStressYieldInterval = 4
-    private let debugStressSurfaceLoadTimeoutSeconds: TimeInterval = 10.0
-
-    @objc func openDebugScrollbackTab(_ sender: Any?) {
-        guard let tabManager else { return }
-        guard let tab = tabManager.addWorkspaceIfActive() else { return }
-        let config = GhosttyConfig.loadForCmdr()
-        let minimumTargetBytes = 2_000_000
-        let maximumTargetBytes = 200_000_000
-        let minimumLineCount = 2000
-        let effectiveLimit = max(config.scrollbackLimit, 0)
-        let doubledLimit = min(effectiveLimit, maximumTargetBytes / 2) * 2
-        let targetBytes = min(max(doubledLimit, minimumTargetBytes), maximumTargetBytes)
-        // `%06d` guarantees at least a 6-digit field width. Any lines beyond
-        // 999,999 only get wider, so this conservative floor always emits at
-        // least `targetBytes` without oscillating at digit-count boundaries.
-        let baseBytesPerLine = "scrollback 000000\n".utf8.count
-        let lineCount = max((targetBytes + baseBytesPerLine - 1) / baseBytesPerLine, minimumLineCount)
-
-        let command = #"awk 'BEGIN { for (i = 1; i <= \#(lineCount); ++i) printf "scrollback %06d\n", i }'"# + "\n"
-        sendTextWhenReady(command, to: tab)
-    }
-
-    @objc func openDebugLoremTab(_ sender: Any?) {
-        guard let tabManager else { return }
-        guard let tab = tabManager.addWorkspaceIfActive() else { return }
-        let lineCount = 2000
-        let base = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore."
-        var lines: [String] = []
-        lines.reserveCapacity(lineCount)
-        for index in 1...lineCount {
-            lines.append(String(format: "%04d %@", index, base))
-        }
-        let payload = lines.joined(separator: "\n") + "\n"
-        sendTextWhenReady(payload, to: tab)
-    }
-
-    @objc func openDebugAgentSessionReact(_ sender: Any?) {
-        openDebugAgentSession(rendererKind: .react)
-    }
-
-    @objc func openDebugAgentSessionSolid(_ sender: Any?) {
-        openDebugAgentSession(rendererKind: .solid)
-    }
-
-    private func openDebugAgentSession(rendererKind: AgentSessionRendererKind) {
-        guard let manager = activeTabManagerForCommands(),
-              let workspace = manager.selectedWorkspace,
-              let paneId = workspace.bonsplitController.focusedPaneId ?? workspace.bonsplitController.allPaneIds.first else {
-            return
-        }
-        _ = workspace.newAgentSessionSurface(
-            inPane: paneId,
-            providerID: .codex,
-            rendererKind: rendererKind,
-            workingDirectory: workspace.currentDirectory,
-            focus: true
-        )
-    }
-
-    @objc func openDebugColorComparisonWorkspaces(_ sender: Any?) {
-        guard let tabManager else { return }
-
-        let palette = WorkspaceTabColorSettings.palette()
-        guard !palette.isEmpty else { return }
-
-        var existingByTitle: [String: Workspace] = [:]
-        for tab in tabManager.tabs {
-            guard let title = tab.customTitle,
-                  title.hasPrefix(debugColorWorkspaceTitlePrefix) else { continue }
-            existingByTitle[title] = tab
-        }
-
-        for entry in palette {
-            let title = "\(debugColorWorkspaceTitlePrefix)\(entry.name)"
-            let targetTab: Workspace
-            if let existing = existingByTitle[title] {
-                targetTab = existing
-            } else {
-                guard let createdTab = tabManager.addWorkspaceIfActive() else { return }
-                targetTab = createdTab
-            }
-            tabManager.setCustomTitle(tabId: targetTab.id, title: title)
-            tabManager.setTabColor(tabId: targetTab.id, color: entry.hex)
-        }
-    }
-
-    @objc func openDebugStressWorkspacesWithLoadedSurfaces(_ sender: Any?) {
-        guard !debugStressWorkspaceCreationInProgress else { return }
-        guard let tabManager else { return }
-
-        debugStressLagProbeEnabled = true
-        debugStressWorkspaceCreationInProgress = true
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer { self.debugStressWorkspaceCreationInProgress = false }
-
-            let totalStart = ProcessInfo.processInfo.systemUptime
-            let originalSelectedWorkspaceId = tabManager.selectedTabId
-            var created: [Workspace] = []
-            created.reserveCapacity(self.debugStressWorkspaceCount)
-            var layoutFailures = 0
-            var cumulativeWorkspaceMs: Double = 0
-            var slowWorkspaceCount = 0
-            var worstWorkspaceMs: Double = 0
-
-            cmdrDebugLog(
-                "stress.setup.start workspaces=\(self.debugStressWorkspaceCount) panes=\(self.debugStressPaneCount) " +
-                "tabsPerPane=\(self.debugStressTabsPerPane) lagProbe=1"
-            )
-
-            for index in 0..<self.debugStressWorkspaceCount {
-                let workspaceStart = ProcessInfo.processInfo.systemUptime
-                guard let workspace = tabManager.acquireOptionalWorkspaceIfActive({
-                    tabManager.addWorkspaceIfActive(select: false, placementOverride: .end)
-                }) else {
-                    break
-                }
-                created.append(workspace)
-                tabManager.setCustomTitle(
-                    tabId: workspace.id,
-                    title: "\(self.debugPerfWorkspaceTitlePrefix)\(index + 1)"
-                )
-
-                if !(await self.configureDebugStressWorkspaceLayout(
-                    workspace,
-                    paneCount: self.debugStressPaneCount,
-                    tabsPerPane: self.debugStressTabsPerPane
-                )) {
-                    layoutFailures += 1
-                }
-
-                let workspaceMs = (ProcessInfo.processInfo.systemUptime - workspaceStart) * 1000.0
-                cumulativeWorkspaceMs += workspaceMs
-                worstWorkspaceMs = max(worstWorkspaceMs, workspaceMs)
-                if workspaceMs >= 35 {
-                    slowWorkspaceCount += 1
-                }
-
-                if workspaceMs >= 35 || ((index + 1) % 5 == 0) {
-                    let pending = self.pendingDebugTerminalSurfaceCount(in: created)
-                    cmdrDebugLog(
-                        "stress.setup.workspace idx=\(index + 1)/\(self.debugStressWorkspaceCount) " +
-                        "ms=\(String(format: "%.2f", workspaceMs)) failures=\(layoutFailures) pending=\(pending)"
-                    )
-                }
-
-                if ((index + 1) % self.debugStressYieldInterval) == 0 {
-                    await Task.yield()
-                }
-            }
-
-            let creationElapsedMs = (ProcessInfo.processInfo.systemUptime - totalStart) * 1000.0
-            let loadStats = await self.loadAllDebugStressWorkspacesForTerminalSurfaceReadiness(
-                created,
-                tabManager: tabManager
-            )
-            let totalElapsedMs = (ProcessInfo.processInfo.systemUptime - totalStart) * 1000.0
-            let avgWorkspaceMs = created.isEmpty ? 0 : (cumulativeWorkspaceMs / Double(created.count))
-            let expectedSurfaceCount = self.debugStressWorkspaceCount
-                * self.debugStressPaneCount
-                * self.debugStressTabsPerPane
-            if let originalSelectedWorkspaceId,
-               tabManager.tabs.contains(where: { $0.id == originalSelectedWorkspaceId }) {
-                tabManager.selectedTabId = originalSelectedWorkspaceId
-            }
-
-            cmdrDebugLog(
-                "stress.setup.done createMs=\(String(format: "%.2f", creationElapsedMs)) " +
-                "loadMs=\(String(format: "%.2f", loadStats.elapsedMs)) loadedPanels=\(loadStats.loadedPanels) " +
-                "loadFailures=\(loadStats.failedPanels) totalMs=\(String(format: "%.2f", totalElapsedMs)) " +
-                "workspaceAvgMs=\(String(format: "%.2f", avgWorkspaceMs)) workspaceWorstMs=\(String(format: "%.2f", worstWorkspaceMs)) " +
-                "workspaceSlowCount=\(slowWorkspaceCount) waitAttempts=\(loadStats.attempts) " +
-                "pendingSurfaces=\(loadStats.pendingSurfaces) expectedSurfaces=\(expectedSurfaceCount)"
-            )
-
-            NSLog(
-                "Debug stress workspaces: created=%d panesPerWorkspace=%d tabsPerPane=%d expectedSurfaces=%d layoutFailures=%d pendingSurfaces=%d createMs=%.2f loadMs=%.2f loadedPanels=%d failedPanels=%d totalMs=%.2f workspaceAvgMs=%.2f workspaceWorstMs=%.2f waitAttempts=%d",
-                self.debugStressWorkspaceCount,
-                self.debugStressPaneCount,
-                self.debugStressTabsPerPane,
-                expectedSurfaceCount,
-                layoutFailures,
-                loadStats.pendingSurfaces,
-                creationElapsedMs,
-                loadStats.elapsedMs,
-                loadStats.loadedPanels,
-                loadStats.failedPanels,
-                totalElapsedMs,
-                avgWorkspaceMs,
-                worstWorkspaceMs,
-                loadStats.attempts
-            )
-        }
-    }
-
-    private func configureDebugStressWorkspaceLayout(
-        _ workspace: Workspace,
-        paneCount: Int,
-        tabsPerPane: Int
-    ) async -> Bool {
-        guard let topLeftPanelId = workspace.focusedTerminalPanel?.id ?? workspace.focusedPanelId else {
-            return false
-        }
-        guard let topRight = workspace.newTerminalSplit(
-            from: topLeftPanelId,
-            orientation: .horizontal,
-            focus: false
-        ) else {
-            return false
-        }
-        await Task.yield()
-        guard workspace.newTerminalSplit(
-            from: topLeftPanelId,
-            orientation: .vertical,
-            focus: false
-        ) != nil else {
-            return false
-        }
-        await Task.yield()
-        guard workspace.newTerminalSplit(
-            from: topRight.id,
-            orientation: .vertical,
-            focus: false
-        ) != nil else {
-            return false
-        }
-        await Task.yield()
-
-        let paneIds = workspace.bonsplitController.allPaneIds
-        guard paneIds.count == paneCount else { return false }
-
-        let additionalTabsPerPane = max(0, tabsPerPane - 1)
-        if additionalTabsPerPane > 0 {
-            for (paneIndex, paneId) in paneIds.enumerated() {
-                for tabOffset in 0..<additionalTabsPerPane {
-                    guard workspace.newTerminalSurface(inPane: paneId, focus: false) != nil else {
-                        return false
-                    }
-                    if ((tabOffset + 1) % debugStressYieldInterval) == 0 {
-                        await Task.yield()
-                    }
-                }
-                if ((paneIndex + 1) % debugStressYieldInterval) == 0 {
-                    await Task.yield()
-                }
-            }
-        }
-
-        return true
-    }
-
-    private struct DebugStressSurfaceLoadStats {
-        let pendingSurfaces: Int
-        let loadedPanels: Int
-        let failedPanels: Int
-        let attempts: Int
-        let elapsedMs: Double
-    }
-
-    private struct DebugStressTerminalLoadTarget {
-        let workspace: Workspace
-        let paneId: PaneID
-        let tabId: TabID
-        let panelId: UUID
-    }
-
-    private func waitForDebugStressCondition(
-        timeout: TimeInterval,
-        installObservers: (@escaping () -> Void) -> [NSObjectProtocol],
-        evaluate: @escaping () -> Bool
-    ) async -> Bool {
-        await withCheckedContinuation { continuation in
-            var observers: [NSObjectProtocol] = []
-            var timeoutWorkItem: DispatchWorkItem?
-            var finished = false
-
-            func cleanup() {
-                observers.forEach { NotificationCenter.default.removeObserver($0) }
-                observers.removeAll()
-                timeoutWorkItem?.cancel()
-                timeoutWorkItem = nil
-            }
-
-            func finish(_ result: Bool) {
-                guard !finished else { return }
-                finished = true
-                cleanup()
-                continuation.resume(returning: result)
-            }
-
-            let trigger = {
-                if evaluate() {
-                    finish(true)
-                }
-            }
-
-            observers = installObservers {
-                DispatchQueue.main.async {
-                    trigger()
-                }
-            }
-            let workItem = DispatchWorkItem {
-                finish(evaluate())
-            }
-            timeoutWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: workItem)
-            trigger()
-        }
-    }
-
-    private func loadAllDebugStressWorkspacesForTerminalSurfaceReadiness(
-        _ workspaces: [Workspace],
-        tabManager: TabManager
-    ) async -> DebugStressSurfaceLoadStats {
-        guard !workspaces.isEmpty else {
-            return DebugStressSurfaceLoadStats(
-                pendingSurfaces: 0,
-                loadedPanels: 0,
-                failedPanels: 0,
-                attempts: 0,
-                elapsedMs: 0
-            )
-        }
-
-        let retainedWorkspaceIds = Set(workspaces.map(\.id))
-        let loadStart = ProcessInfo.processInfo.systemUptime
-        var attempts = 0
-        var queuedTargets: [DebugStressTerminalLoadTarget] = []
-        queuedTargets.reserveCapacity(
-            workspaces.count * debugStressPaneCount * debugStressTabsPerPane
-        )
-
-        tabManager.retainDebugWorkspaceLoads(for: retainedWorkspaceIds)
-        defer { tabManager.releaseDebugWorkspaceLoads(for: retainedWorkspaceIds) }
-
-        await Task.yield()
-        forceDebugStressVisibleLayout()
-        let mountedWorkspaceCount = await waitForDebugStressMountedWorkspaces(workspaces)
-
-        for (workspaceIndex, workspace) in workspaces.enumerated() {
-            for paneId in workspace.bonsplitController.allPaneIds {
-                for tab in workspace.bonsplitController.tabs(inPane: paneId) {
-                    guard let panelId = workspace.panelIdFromSurfaceId(tab.id),
-                          workspace.panel(for: tab.id) is TerminalPanel else {
-                        continue
-                    }
-                    if workspace.preloadTerminalPanelForDebugStress(tabId: tab.id, inPane: paneId) != nil {
-                        queuedTargets.append(
-                            DebugStressTerminalLoadTarget(
-                                workspace: workspace,
-                                paneId: paneId,
-                                tabId: tab.id,
-                                panelId: panelId
-                            )
-                        )
-                        attempts += 1
-                    }
-                }
-            }
-
-            cmdrDebugLog(
-                "stress.setup.queue workspace=\(workspaceIndex + 1)/\(workspaces.count) " +
-                "mounted=\(mountedWorkspaceCount)/\(workspaces.count) queued=\(queuedTargets.count)"
-            )
-            await Task.yield()
-        }
-
-        let waitResult = await waitForDebugStressTerminalPanelSurfaces(queuedTargets)
-        attempts += waitResult.attempts
-        let failedPanels = waitResult.pendingTargets.count
-        let loadedPanels = max(0, queuedTargets.count - failedPanels)
-        for target in waitResult.pendingTargets {
-            cmdrDebugLog(
-                "stress.setup.surfaceTimeout workspace=\(target.workspace.id.uuidString.prefix(5)) " +
-                "panel=\(target.panelId.uuidString.prefix(5)) pane=\(target.paneId.id.uuidString.prefix(5))"
-            )
-        }
-
-        let elapsedMs = (ProcessInfo.processInfo.systemUptime - loadStart) * 1000.0
-        return DebugStressSurfaceLoadStats(
-            pendingSurfaces: pendingDebugTerminalSurfaceCount(in: workspaces),
-            loadedPanels: loadedPanels,
-            failedPanels: failedPanels,
-            attempts: attempts,
-            elapsedMs: elapsedMs
-        )
-    }
-
-    private func waitForDebugStressMountedWorkspaces(_ workspaces: [Workspace]) async -> Int {
-        guard !workspaces.isEmpty else { return 0 }
-        var mountedWorkspaceCount = 0
-        let selectedWorkspaceId = tabManager?.selectedTabId
-
-        let updateMountedCount = { [self] in
-            self.forceDebugStressVisibleLayout()
-            mountedWorkspaceCount = 0
-            for workspace in workspaces {
-                if workspace.id == selectedWorkspaceId {
-                    workspace.scheduleDebugStressTerminalGeometryReconcile()
-                } else {
-                    workspace.panels.values.compactMap { $0 as? TerminalPanel }.forEach { $0.surface.requestBackgroundSurfaceStartIfNeeded() }
-                }
-                if workspace.panels.values.contains(where: { panel in
-                    guard let terminalPanel = panel as? TerminalPanel else { return false }
-                    return terminalPanel.hostedView.superview != nil || terminalPanel.surface.surface != nil
-                }) {
-                    mountedWorkspaceCount += 1
-                }
-            }
-        }
-        let _ = await waitForDebugStressCondition(
-            timeout: 0.25,
-            installObservers: { trigger in
-                [
-                    NotificationCenter.default.addObserver(
-                        forName: .terminalSurfaceDidBecomeReady,
-                        object: nil,
-                        queue: .main
-                    ) { _ in
-                        trigger()
-                    },
-                    NotificationCenter.default.addObserver(
-                        forName: .terminalSurfaceHostedViewDidMoveToWindow,
-                        object: nil,
-                        queue: .main
-                    ) { _ in
-                        trigger()
-                    },
-                    NotificationCenter.default.addObserver(
-                        forName: NSWindow.didUpdateNotification,
-                        object: nil,
-                        queue: .main
-                    ) { _ in
-                        trigger()
-                    }
-                ]
-            },
-            evaluate: {
-                updateMountedCount()
-                return mountedWorkspaceCount == workspaces.count
-            }
-        )
-
-        cmdrDebugLog("stress.setup.mount mounted=\(mountedWorkspaceCount)/\(workspaces.count)")
-        return mountedWorkspaceCount
-    }
-
-    private func waitForDebugStressTerminalPanelSurfaces(
-        _ targets: [DebugStressTerminalLoadTarget]
-    ) async -> (pendingTargets: [DebugStressTerminalLoadTarget], attempts: Int) {
-        guard !targets.isEmpty else {
-            return (pendingTargets: [], attempts: 0)
-        }
-
-        let deadline = Date().addingTimeInterval(debugStressSurfaceLoadTimeoutSeconds)
-        let selectedWorkspaceId = tabManager?.selectedTabId
-        var pendingTargets = targets
-        var attempts = 0
-        var eventCount = 0
-
-        func refreshPendingTargets() {
-            self.forceDebugStressVisibleLayout()
-            var nextPending: [DebugStressTerminalLoadTarget] = []
-            nextPending.reserveCapacity(pendingTargets.count)
-            var startedThisPass = 0
-
-            for target in pendingTargets {
-                guard let terminalPanel = target.workspace.panel(for: target.tabId) as? TerminalPanel else {
-                    nextPending.append(target)
-                    continue
-                }
-                if terminalPanel.surface.surface != nil {
-                    continue
-                }
-
-                let hostedView = terminalPanel.hostedView
-                let shouldReconcileVisibleSelection =
-                    target.workspace.id == selectedWorkspaceId &&
-                    terminalPanel.surface.isViewInWindow &&
-                    hostedView.superview != nil
-
-                if shouldReconcileVisibleSelection {
-                    target.workspace.scheduleDebugStressTerminalGeometryReconcile()
-                    terminalPanel.requestViewReattach()
-                }
-                terminalPanel.surface.requestBackgroundSurfaceStartIfNeeded()
-                startedThisPass += 1
-                nextPending.append(target)
-            }
-
-            eventCount += 1
-            if nextPending.count != pendingTargets.count || startedThisPass > 0 || eventCount == 1 {
-                cmdrDebugLog(
-                    "stress.setup.await event=\(eventCount) pending=\(nextPending.count) " +
-                    "started=\(startedThisPass)"
-                )
-            }
-            attempts += startedThisPass
-            pendingTargets = nextPending
-        }
-        refreshPendingTargets()
-        let remaining = deadline.timeIntervalSinceNow
-        if remaining > 0, !pendingTargets.isEmpty {
-            let _ = await waitForDebugStressCondition(
-                timeout: remaining,
-                installObservers: { trigger in
-                    [
-                        NotificationCenter.default.addObserver(
-                            forName: .terminalSurfaceDidBecomeReady,
-                            object: nil,
-                            queue: .main
-                        ) { _ in
-                            trigger()
-                        },
-                        NotificationCenter.default.addObserver(
-                            forName: .terminalSurfaceHostedViewDidMoveToWindow,
-                            object: nil,
-                            queue: .main
-                        ) { _ in
-                            trigger()
-                        },
-                        NotificationCenter.default.addObserver(
-                            forName: NSWindow.didUpdateNotification,
-                            object: nil,
-                            queue: .main
-                        ) { _ in
-                            trigger()
-                        }
-                    ]
-                },
-                evaluate: {
-                    refreshPendingTargets()
-                    return pendingTargets.isEmpty
-                }
-            )
-        }
-
-        return (pendingTargets: pendingTargets, attempts: attempts)
-    }
-
-    private func forceDebugStressVisibleLayout() {
-        if let activeWindow = NSApp.keyWindow ?? NSApp.mainWindow {
-            activeWindow.contentView?.layoutSubtreeIfNeeded()
-            activeWindow.contentView?.displayIfNeeded()
-            return
-        }
-
-        for (windowIndex, window) in NSApp.windows.enumerated() {
-            window.contentView?.layoutSubtreeIfNeeded()
-            if windowIndex == 0 {
-                window.contentView?.displayIfNeeded()
-            }
-        }
-    }
-
-    private func pendingDebugTerminalSurfaceCount(in workspaces: [Workspace]) -> Int {
-        var pending = 0
-        for workspace in workspaces {
-            for panel in workspace.panels.values {
-                guard let terminalPanel = panel as? TerminalPanel else { continue }
-                if terminalPanel.surface.surface == nil {
-                    pending += 1
-                }
-            }
-        }
-        return pending
-    }
-
-    private func debugStressLagSnapshot() -> (
-        workspaceCount: Int,
-        terminalPanelCount: Int,
-        loadedSurfaceCount: Int,
-        selectedWorkspace: String
-    ) {
-        guard let tabManager else {
-            return (0, 0, 0, "nil")
-        }
-        var terminalPanelCount = 0
-        var loadedSurfaceCount = 0
-        for workspace in tabManager.tabs {
-            for panel in workspace.panels.values {
-                guard let terminalPanel = panel as? TerminalPanel else { continue }
-                terminalPanelCount += 1
-                if terminalPanel.surface.surface != nil {
-                    loadedSurfaceCount += 1
-                }
-            }
-        }
-        let selectedWorkspace = tabManager.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        return (
-            tabManager.tabs.count,
-            terminalPanelCount,
-            loadedSurfaceCount,
-            selectedWorkspace
-        )
-    }
-
-    private func logSlowShortcutMonitorLatencyIfNeeded(
-        event: NSEvent,
-        handledByShortcut: Bool,
-        elapsedMs: Double
-    ) {
-        guard debugStressLagProbeEnabled else { return }
-        guard event.type == .keyDown else { return }
-
-        let normalizedFlags = event.modifierFlags
-            .intersection(.deviceIndependentFlagsMask)
-            .subtracting([.numericPad, .function, .capsLock])
-        let isPlainTyping = normalizedFlags.isDisjoint(with: [.command, .control, .option])
-        let thresholdMs: Double = event.isARepeat ? 1.5 : (isPlainTyping ? 2.5 : 6.0)
-        guard elapsedMs >= thresholdMs else { return }
-
-        let snapshot = debugStressLagSnapshot()
-        cmdrDebugLog(
-            "stress.inputLag path=appMonitor ms=\(String(format: "%.2f", elapsedMs)) " +
-            "threshold=\(String(format: "%.2f", thresholdMs)) handled=\(handledByShortcut ? 1 : 0) " +
-            "plain=\(isPlainTyping ? 1 : 0) repeat=\(event.isARepeat ? 1 : 0) keyCode=\(event.keyCode) " +
-            "mods=\(event.modifierFlags.rawValue) workspaces=\(snapshot.workspaceCount) " +
-            "terminals=\(snapshot.terminalPanelCount) surfacesReady=\(snapshot.loadedSurfaceCount) " +
-            "selected=\(snapshot.selectedWorkspace)"
-        )
-    }
-
-    @objc func triggerSentryTestCrash(_ sender: Any?) {
-        guard SentrySDK.isEnabled else { return }
-        SentrySDK.crash()
-    }
-#endif
-
-#if DEBUG
-    private func setupJumpUnreadUITestIfNeeded() {
-        guard !didSetupJumpUnreadUITest else { return }
-        didSetupJumpUnreadUITest = true
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" else { return }
-        guard let notificationStore else { return }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                // In UI tests, the initial SwiftUI `WindowGroup` window can lag behind launch. Wait for a
-                // registered main terminal window context so notifications can be routed back correctly.
-                let deadline = Date().addingTimeInterval(8.0)
-                @MainActor func waitForContext(_ completion: @escaping (MainWindowContext) -> Void) {
-                    if let context = self.mainWindowContexts.values.first,
-                       context.window != nil {
-                        completion(context)
-                        return
-                    }
-                    guard Date() < deadline else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        Task { @MainActor in
-                            waitForContext(completion)
-                        }
-                    }
-                }
-
-                waitForContext { context in
-                    let tabManager = context.tabManager
-                    let initialIndex = tabManager.tabs.firstIndex(where: { $0.id == tabManager.selectedTabId }) ?? 0
-                    guard let tab = tabManager.addWorkspaceIfActive() else { return }
-                    guard let initialPanelId = tab.focusedPanelId else { return }
-
-                    _ = tabManager.newSplit(tabId: tab.id, surfaceId: initialPanelId, direction: .right)
-                    guard let targetPanelId = tab.focusedPanelId else { return }
-                    // Find another panel that's not the currently focused one
-                    let otherPanelId = tab.panels.keys.first(where: { $0 != targetPanelId })
-                    if let otherPanelId {
-                        tab.focusPanel(otherPanelId)
-                    }
-
-                    // Avoid flakiness in the VM where focus can lag selection by a tick, which would
-                    // cause notification suppression to incorrectly drop this UI-test notification.
-                    let prevOverride = AppFocusState.overrideIsFocused
-                    AppFocusState.overrideIsFocused = false
-                    notificationStore.addNotification(
-                        tabId: tab.id,
-                        surfaceId: targetPanelId,
-                        title: "JumpToUnread",
-                        subtitle: "",
-                        body: ""
-                    )
-                    AppFocusState.overrideIsFocused = prevOverride
-
-                    self.writeJumpUnreadTestData([
-                        "expectedTabId": tab.id.uuidString,
-                        "expectedSurfaceId": targetPanelId.uuidString
-                    ])
-
-                    tabManager.selectTab(at: initialIndex)
-                }
-            }
-        }
-    }
-
-    func recordJumpToUnreadFocus(tabId: UUID, surfaceId: UUID) {
-        writeJumpUnreadTestData([
-            "focusedTabId": tabId.uuidString,
-            "focusedSurfaceId": surfaceId.uuidString
-        ])
-    }
-
-    func armJumpUnreadFocusRecord(tabId: UUID, surfaceId: UUID) {
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
-        jumpUnreadFocusExpectation = (tabId: tabId, surfaceId: surfaceId)
-        installJumpUnreadFocusObserverIfNeeded()
-    }
-
-    func recordJumpUnreadFocusIfExpected(tabId: UUID, surfaceId: UUID) {
-        guard let expectation = jumpUnreadFocusExpectation else { return }
-        guard expectation.tabId == tabId && expectation.surfaceId == surfaceId else { return }
-        jumpUnreadFocusExpectation = nil
-        recordJumpToUnreadFocus(tabId: tabId, surfaceId: surfaceId)
-        if let jumpUnreadFocusObserver {
-            NotificationCenter.default.removeObserver(jumpUnreadFocusObserver)
-            self.jumpUnreadFocusObserver = nil
-        }
-    }
-
-    private func installJumpUnreadFocusObserverIfNeeded() {
-        guard jumpUnreadFocusObserver == nil else { return }
-        jumpUnreadFocusObserver = NotificationCenter.default.addObserver(
-            forName: .ghosttyDidFocusSurface,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let tabId = notification.userInfo?[GhosttyNotificationKey.tabId] as? UUID else { return }
-            guard let surfaceId = notification.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID else { return }
-            self.recordJumpUnreadFocusIfExpected(tabId: tabId, surfaceId: surfaceId)
-        }
-    }
-
-    func writeJumpUnreadTestData(_ updates: [String: String]) {
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_JUMP_UNREAD_PATH"], !path.isEmpty else { return }
-        var payload = loadJumpUnreadTestData(at: path)
-        for (key, value) in updates {
-            payload[key] = value
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
-    }
-
-    private func loadJumpUnreadTestData(at path: String) -> [String: String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            return [:]
-        }
-        return object
-    }
-
-    private func setupGotoSplitUITestIfNeeded() {
-        guard !didSetupGotoSplitUITest else { return }
-        didSetupGotoSplitUITest = true
-        let env = ProcessInfo.processInfo.environment
-        if env["CMDR_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1" {
-            installGotoSplitUITestFocusObserversIfNeeded()
-            startGotoSplitRecordOnlyRecorder()
-            return
-        }
-        guard env["CMDR_UI_TEST_GOTO_SPLIT_SETUP"] == "1" else { return }
-        guard tabManager != nil else { return }
-
-        let useGhosttyConfig = env["CMDR_UI_TEST_GOTO_SPLIT_USE_GHOSTTY_CONFIG"] == "1"
-
-        if useGhosttyConfig {
-            // Keep the test hermetic: ensure the app does not accidentally pass using a persisted
-            // KeyboardShortcutSettings override instead of the Ghostty config-trigger path.
-            UserDefaults.standard.removeObject(forKey: KeyboardShortcutSettings.focusLeftKey)
-            UserDefaults.standard.removeObject(forKey: KeyboardShortcutSettings.focusRightKey)
-            UserDefaults.standard.removeObject(forKey: KeyboardShortcutSettings.focusUpKey)
-            UserDefaults.standard.removeObject(forKey: KeyboardShortcutSettings.focusDownKey)
-        } else {
-            // For this UI test we want a letter-based shortcut (Cmd+Ctrl+H) to drive pane navigation,
-            // since arrow keys can't be recorded by the shortcut recorder.
-            KeyboardShortcutSettings.setShortcut(
-                StoredShortcut(key: "h", command: true, shift: false, option: false, control: true),
-                for: .focusLeft
-            )
-            KeyboardShortcutSettings.setShortcut(
-                StoredShortcut(key: "l", command: true, shift: false, option: false, control: true),
-                for: .focusRight
-            )
-            KeyboardShortcutSettings.setShortcut(
-                StoredShortcut(key: "k", command: true, shift: false, option: false, control: true),
-                for: .focusUp
-            )
-            KeyboardShortcutSettings.setShortcut(
-                StoredShortcut(key: "j", command: true, shift: false, option: false, control: true),
-                for: .focusDown
-            )
-        }
-
-        installGotoSplitUITestFocusObserversIfNeeded()
-
-        // On the VM, launching/initializing multiple windows can occasionally take longer than a
-        // few seconds; keep the deadline generous so the test doesn't flake.
-        let deadline = Date().addingTimeInterval(20.0)
-        func hasMainTerminalWindow() -> Bool {
-            NSApp.windows.contains { window in
-                guard let raw = window.identifier?.rawValue else { return false }
-                return raw == "cmdr.main" || raw.hasPrefix("cmdr.main.")
-            }
-        }
-
-        func runSetupWhenWindowReady() {
-            guard Date() < deadline else {
-                writeGotoSplitTestData(["setupError": "Timed out waiting for main window"])
-                return
-            }
-            guard hasMainTerminalWindow() else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    runSetupWhenWindowReady()
-                }
-                return
-            }
-            guard let tabManager = self.tabManager else { return }
-
-            let layout = env["CMDR_UI_TEST_GOTO_SPLIT_LAYOUT"]?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
-            if layout == "three_pane_terminal" {
-                GotoSplitCycleUITestSupport().setupThreePaneTerminalLayout(
-                    tabManager: tabManager,
-                    previousShortcutDisplay: ghosttyGotoSplitPreviousShortcut?.displayString ?? "",
-                    nextShortcutDisplay: ghosttyGotoSplitNextShortcut?.displayString ?? ""
-                )
-                return
-            }
-
-            guard let tab = tabManager.addWorkspaceIfActive() else { return }
-            guard let initialPanelId = tab.focusedPanelId else {
-                self.writeGotoSplitTestData(["setupError": "Missing initial panel id"])
-                return
-            }
-
-            let requestedBrowserURL = env["CMDR_UI_TEST_GOTO_SPLIT_BROWSER_URL"]?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let url = requestedBrowserURL.flatMap { rawURL in
-                guard !rawURL.isEmpty else { return nil }
-                return URL(string: rawURL)
-            } ?? URL(string: "https://example.com")
-            guard let url else {
-                self.writeGotoSplitTestData(["setupError": "Invalid browser URL"])
-                return
-            }
-            guard let browserPanelId = tabManager.newBrowserSplit(
-                tabId: tab.id,
-                fromPanelId: initialPanelId,
-                orientation: .horizontal,
-                url: url
-            ) else {
-                self.writeGotoSplitTestData(["setupError": "Failed to create browser split"])
-                return
-            }
-
-            self.focusWebViewForGotoSplitUITest(tab: tab, browserPanelId: browserPanelId)
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard self != nil else { return }
-            runSetupWhenWindowReady()
-        }
-    }
-
-    private func setupBonsplitTabDragUITestIfNeeded() {
-        guard !didSetupBonsplitTabDragUITest else { return }
-        didSetupBonsplitTabDragUITest = true
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1" else { return }
-        guard tabManager != nil else { return }
-        let startWithHiddenSidebar = env["CMDR_UI_TEST_BONSPLIT_START_WITH_HIDDEN_SIDEBAR"] == "1"
-        let showRightSidebar = env["CMDR_UI_TEST_BONSPLIT_SHOW_RIGHT_SIDEBAR"] == "1"
-        let fourTabSetup = env["CMDR_UI_TEST_BONSPLIT_FOUR_TAB_SETUP"] == "1"
-
-        let deadline = Date().addingTimeInterval(20.0)
-        func mainWindowContextForUITest() -> (window: NSWindow, context: MainWindowContext)? {
-            for window in NSApp.windows {
-                guard let raw = window.identifier?.rawValue else { continue }
-                guard raw == "cmdr.main" || raw.hasPrefix("cmdr.main.") else { continue }
-                guard let context = self.contextForMainTerminalWindow(window),
-                      context.fileExplorerState != nil else {
-                    continue
-                }
-                return (window, context)
-            }
-            return nil
-        }
-
-        func runSetupWhenWindowReady() {
-            guard Date() < deadline else {
-                writeBonsplitTabDragUITestData(["setupError": "Timed out waiting for main window"])
-                return
-            }
-            guard let (mainWindow, context) = mainWindowContextForUITest() else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    runSetupWhenWindowReady()
-                }
-                return
-            }
-
-            let screenFrame = mainWindow.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-            if let screenFrame {
-                let targetSize: NSSize
-                if let rawSize = env["CMDR_UI_TEST_BONSPLIT_WINDOW_SIZE"] {
-                    let parts = rawSize
-                        .split(separator: "x", maxSplits: 1)
-                        .compactMap { Double(String($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
-                    if parts.count == 2 {
-                        targetSize = NSSize(
-                            width: min(max(320, parts[0]), screenFrame.width - 80),
-                            height: min(max(240, parts[1]), screenFrame.height - 80)
-                        )
-                    } else {
-                        targetSize = NSSize(width: min(960, screenFrame.width - 80), height: min(720, screenFrame.height - 80))
-                    }
-                } else {
-                    targetSize = NSSize(width: min(960, screenFrame.width - 80), height: min(720, screenFrame.height - 80))
-                }
-                let targetOrigin = NSPoint(
-                    x: screenFrame.minX + 40,
-                    y: screenFrame.maxY - 40 - targetSize.height
-                )
-                let targetFrame = NSRect(origin: targetOrigin, size: targetSize)
-                if !mainWindow.frame.equalTo(targetFrame) {
-                    mainWindow.setFrame(targetFrame, display: true)
-                }
-            }
-            let tabManager = context.tabManager
-            guard let workspace = tabManager.selectedWorkspace ?? tabManager.tabs.first,
-                  let alphaPanelId = workspace.focusedPanelId else {
-                self.writeBonsplitTabDragUITestData(["setupError": "Missing initial workspace or panel"])
-                return
-            }
-
-            let workspaceTitle = "UITest Workspace"
-            let alphaTitle = "UITest Alpha"
-            let betaTitle = "UITest Beta"
-            let gammaTitle = "UITest Gamma"
-            let deltaTitle = "UITest Delta"
-            tabManager.setCustomTitle(tabId: workspace.id, title: workspaceTitle)
-            workspace.setPanelCustomTitle(panelId: alphaPanelId, title: alphaTitle)
-            tabManager.newSurface()
-
-            guard let betaPanelId = workspace.focusedPanelId, betaPanelId != alphaPanelId else {
-                self.writeBonsplitTabDragUITestData(["setupError": "Failed to create second surface"])
-                return
-            }
-
-            workspace.setPanelCustomTitle(panelId: betaPanelId, title: betaTitle)
-            var gammaPanelId: UUID?
-            var deltaPanelId: UUID?
-            if fourTabSetup {
-                tabManager.newSurface()
-                guard let createdGammaPanelId = workspace.focusedPanelId,
-                      createdGammaPanelId != alphaPanelId,
-                      createdGammaPanelId != betaPanelId else {
-                    self.writeBonsplitTabDragUITestData(["setupError": "Failed to create third surface"])
-                    return
-                }
-                gammaPanelId = createdGammaPanelId
-                workspace.setPanelCustomTitle(panelId: createdGammaPanelId, title: gammaTitle)
-
-                tabManager.newSurface()
-                guard let createdDeltaPanelId = workspace.focusedPanelId,
-                      createdDeltaPanelId != alphaPanelId,
-                      createdDeltaPanelId != betaPanelId,
-                      createdDeltaPanelId != createdGammaPanelId else {
-                    self.writeBonsplitTabDragUITestData(["setupError": "Failed to create fourth surface"])
-                    return
-                }
-                deltaPanelId = createdDeltaPanelId
-                workspace.setPanelCustomTitle(panelId: createdDeltaPanelId, title: deltaTitle)
-            }
-            if let rawActionButtonCount = env["CMDR_UI_TEST_BONSPLIT_ACTION_BUTTON_COUNT"],
-               let requestedActionButtonCount = Int(rawActionButtonCount),
-               requestedActionButtonCount > 0 {
-                guard let cmdrConfigStore = context.cmdrConfigStore else {
-                    self.writeBonsplitTabDragUITestData(["setupError": "Missing cmdr config store"])
-                    return
-                }
-                let actionButtonCount = min(requestedActionButtonCount, 32)
-                let buttons = (1...actionButtonCount).map { index in
-                    let actionTitle = String(
-                        format: String(
-                            localized: "uiTest.bonsplit.action.title",
-                            defaultValue: "UITest Action %lld"
-                        ),
-                        Int64(index)
-                    )
-                    return CmdrSurfaceTabBarButton.actionReference(
-                        "cmdr-ui-test-action-\(index)",
-                        title: actionTitle,
-                        icon: .symbol("circle.fill"),
-                        tooltip: actionTitle
-                    )
-                }
-                workspace.applySurfaceTabBarButtons(
-                    buttons,
-                    sourcePath: nil,
-                    globalConfigPath: cmdrConfigStore.globalConfigPath,
-                    terminalCommandSourcePaths: [:],
-                    workspaceCommands: [:]
-                )
-            }
-            if startWithHiddenSidebar {
-                context.sidebarState.setVisible(false)
-            }
-            if env["CMDR_UI_TEST_BONSPLIT_CLOUD_WORKSPACE"] == "1" {
-                // Binds the workspace to a Cloud machine without a transport, so the
-                // Cloud pane destinations (CloudSurfaceDropGate) cover its tab strips.
-                workspace.cloudVMBinding = WorkspaceCloudVMBinding(vmID: "ui-test-cloud-vm", isBase: false)
-            }
-            if showRightSidebar {
-                guard let fileExplorerState = context.fileExplorerState else {
-                    self.writeBonsplitTabDragUITestData(["setupError": "Missing right sidebar state"])
-                    return
-                }
-                fileExplorerState.mode = env["CMDR_UI_TEST_BONSPLIT_RIGHT_SIDEBAR_MODE"]
-                    .flatMap(RightSidebarMode.init(rawValue:)) ?? .files
-                fileExplorerState.setVisible(true)
-            }
-            self.writeBonsplitTabDragUITestData([
-                "ready": "1",
-                "sidebarVisible": startWithHiddenSidebar ? "0" : "1",
-                "rightSidebarVisible": context.fileExplorerState?.isVisible == true ? "1" : "0",
-                "cloudWorkspace": workspace.isManagedCloudVMWorkspace ? "1" : "0",
-                "workspaceId": workspace.id.uuidString,
-                "workspaceTitle": workspaceTitle,
-                "alphaTitle": alphaTitle,
-                "betaTitle": betaTitle,
-                "gammaTitle": fourTabSetup ? gammaTitle : "",
-                "deltaTitle": fourTabSetup ? deltaTitle : "",
-                "alphaPanelId": alphaPanelId.uuidString,
-                "betaPanelId": betaPanelId.uuidString,
-                "gammaPanelId": gammaPanelId?.uuidString ?? "",
-                "deltaPanelId": deltaPanelId?.uuidString ?? "",
-            ])
-            self.startBonsplitTabDragUITestRecorder(
-                workspaceId: workspace.id,
-                alphaPanelId: alphaPanelId,
-                betaPanelId: betaPanelId
-            )
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard self != nil else { return }
-            runSetupWhenWindowReady()
-        }
-    }
-
-    private func setupTerminalViewportUITestIfNeeded() {
-        guard !didSetupTerminalViewportUITest else { return }
-        let env = ProcessInfo.processInfo.environment
-        guard TerminalViewportUITestRecorder.isEnabled(environment: env) else { return }
-        didSetupTerminalViewportUITest = true
-
-        terminalViewportUITestRecorder?.stop()
-        terminalViewportUITestRecorder = TerminalViewportUITestRecorder(environment: env) { [weak self] in
-            guard let self else { return [] }
-            return Array(self.mainWindowContexts.values)
-        }
-        terminalViewportUITestRecorder?.start()
-    }
-
-    private func bonsplitTabDragUITestDataPath() -> String? {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_SETUP"] == "1",
-              let path = env["CMDR_UI_TEST_BONSPLIT_TAB_DRAG_PATH"],
-              !path.isEmpty else {
-            return nil
-        }
-        return path
-    }
-
-    private func startBonsplitTabDragUITestRecorder(
-        workspaceId: UUID,
-        alphaPanelId: UUID,
-        betaPanelId: UUID
-    ) {
-        bonsplitTabDragUITestRecorder?.cancel()
-        bonsplitTabDragUITestRecorder = nil
-
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(100))
-        timer.setEventHandler { [weak self] in
-            self?.recordBonsplitTabDragUITestState(
-                workspaceId: workspaceId,
-                alphaPanelId: alphaPanelId,
-                betaPanelId: betaPanelId
-            )
-        }
-        bonsplitTabDragUITestRecorder = timer
-        timer.resume()
-    }
-
-    private func recordBonsplitTabDragUITestState(
-        workspaceId: UUID,
-        alphaPanelId: UUID,
-        betaPanelId: UUID
-    ) {
-        guard let tabManager else { return }
-        guard let workspace = (tabManager.tabs.first { $0.id == workspaceId } ?? tabManager.selectedWorkspace ?? tabManager.tabs.first) else {
-            return
-        }
-
-        let trackedPaneId = workspace.paneId(forPanelId: alphaPanelId)
-            ?? workspace.paneId(forPanelId: betaPanelId)
-            ?? workspace.bonsplitController.focusedPaneId
-            ?? workspace.bonsplitController.allPaneIds.first
-        guard let trackedPaneId else { return }
-
-        let titles: [String] = workspace.bonsplitController.tabs(inPane: trackedPaneId).compactMap { tab in
-            guard let panelId = workspace.panelIdFromSurfaceId(tab.id) else { return nil }
-            return workspace.panelTitle(panelId: panelId)
-        }
-        let selectedTitle = workspace.bonsplitController.selectedTab(inPane: trackedPaneId)
-            .flatMap { workspace.panelIdFromSurfaceId($0.id) }
-            .flatMap { workspace.panelTitle(panelId: $0) } ?? ""
-
-        writeBonsplitTabDragUITestData([
-            "trackedPaneId": trackedPaneId.description,
-            "trackedPaneTabTitles": titles.joined(separator: "|"),
-            "trackedPaneTabCount": String(titles.count),
-            "trackedPaneSelectedTitle": selectedTitle,
-        ])
-    }
-
-    private func writeBonsplitTabDragUITestData(_ updates: [String: String]) {
-        guard let path = bonsplitTabDragUITestDataPath() else { return }
-        var payload = loadBonsplitTabDragUITestData(at: path)
-        for (key, value) in updates {
-            payload[key] = value
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
-    }
-
-    private func loadBonsplitTabDragUITestData(at path: String) -> [String: String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            return [:]
-        }
-        return object
-    }
-    private func isGotoSplitUITestRecordingEnabled() -> Bool {
-        let env = ProcessInfo.processInfo.environment
-        return env["CMDR_UI_TEST_GOTO_SPLIT_SETUP"] == "1" || env["CMDR_UI_TEST_GOTO_SPLIT_RECORD_ONLY"] == "1"
-    }
-
-    private func gotoSplitUITestDataPath() -> String? {
-        guard isGotoSplitUITestRecordingEnabled() else { return nil }
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
-        return path
-    }
-
-    private func gotoSplitFindStateSnapshot(for workspace: Workspace) -> [String: String] {
-        var updates: [String: String] = [
-            "focusedPaneId": workspace.bonsplitController.focusedPaneId?.description ?? ""
-        ]
-
-        if let focusedPanelId = workspace.focusedPanelId {
-            updates["focusedPanelId"] = focusedPanelId.uuidString
-            if let terminal = workspace.focusedTerminalInputTarget()?.panel {
-                updates["focusedPanelKind"] = "terminal"
-                updates["focusedTerminalFindNeedle"] = terminal.searchState?.needle ?? ""
-                updates["focusedBrowserFindNeedle"] = ""
-            } else if let browser = workspace.browserPanel(for: focusedPanelId) {
-                updates["focusedPanelKind"] = "browser"
-                updates["focusedBrowserFindNeedle"] = browser.searchState?.needle ?? ""
-                updates["focusedTerminalFindNeedle"] = ""
-            } else {
-                updates["focusedPanelKind"] = "other"
-                updates["focusedTerminalFindNeedle"] = ""
-                updates["focusedBrowserFindNeedle"] = ""
-            }
-        } else {
-            updates["focusedPanelId"] = ""
-            updates["focusedPanelKind"] = "none"
-            updates["focusedTerminalFindNeedle"] = ""
-            updates["focusedBrowserFindNeedle"] = ""
-        }
-
-        let terminalWithFind = workspace.panels.values
-            .compactMap { $0 as? TerminalPanel }
-            .first(where: { $0.searchState != nil })
-        updates["terminalFindPanelId"] = terminalWithFind?.id.uuidString ?? ""
-        updates["terminalFindNeedle"] = terminalWithFind?.searchState?.needle ?? ""
-        updates["terminalFindVisible"] = terminalWithFind == nil ? "false" : "true"
-
-        let browserWithFind = workspace.panels.values
-            .compactMap { $0 as? BrowserPanel }
-            .first(where: { $0.searchState != nil })
-        updates["browserFindPanelId"] = browserWithFind?.id.uuidString ?? ""
-        updates["browserFindNeedle"] = browserWithFind?.searchState?.needle ?? ""
-        updates["browserFindSelected"] = browserWithFind?.searchState?.selected.map {
-            String($0 + 1)
-        } ?? ""
-        updates["browserFindTotal"] = browserWithFind?.searchState?.total.map(String.init) ?? ""
-        updates["browserFindVisible"] = browserWithFind == nil ? "false" : "true"
-
-        let currentResponder = (NSApp.keyWindow ?? NSApp.mainWindow)?.firstResponder
-        updates["firstResponderTerminalPanelId"] =
-            currentResponder
-                .cmdrStrictOwningGhosttyView()?
-                .terminalSurface?.id.uuidString ?? ""
-
-        updates.merge(cmdrFindResponderSnapshot()) { _, new in new }
-        return updates
-    }
-
-    private func focusWebViewForGotoSplitUITest(tab: Workspace, browserPanelId: UUID) {
-        guard let browserPanel = tab.browserPanel(for: browserPanelId) else {
-            writeGotoSplitTestData([
-                "webViewFocused": "false",
-                "setupError": "Browser panel missing"
-            ])
-            return
-        }
-
-        var resolved = false
-        var observers: [NSObjectProtocol] = []
-        var panelsCancellable: AnyCancellable?
-
-        func cleanup() {
-            observers.forEach { NotificationCenter.default.removeObserver($0) }
-            observers.removeAll()
-            panelsCancellable?.cancel()
-        }
-
-        func recordFocusedState() {
-            guard !resolved else { return }
-            guard let panel = tab.browserPanel(for: browserPanelId) else {
-                resolved = true
-                cleanup()
-                writeGotoSplitTestData([
-                    "webViewFocused": "false",
-                    "setupError": "Browser panel missing"
-                ])
-                return
-            }
-
-            tab.focusPanel(browserPanelId)
-
-            guard isWebViewFocused(panel),
-                  let (browserPaneId, terminalPaneId) = paneIdsForGotoSplitUITest(
-                    tab: tab,
-                    browserPanelId: browserPanelId
-                  ) else {
-                return
-            }
-
-            resolved = true
-            cleanup()
-            self.startGotoSplitUITestRecorder(browserPanelId: browserPanelId)
-            writeGotoSplitTestData([
-                "browserPanelId": browserPanelId.uuidString,
-                "browserPaneId": browserPaneId.description,
-                "terminalPaneId": terminalPaneId.description,
-                "initialPaneCount": String(tab.bonsplitController.allPaneIds.count),
-                "focusedPaneId": tab.bonsplitController.focusedPaneId?.description ?? "",
-                "ghosttyGotoSplitLeftShortcut": ghosttyGotoSplitLeftShortcut?.displayString ?? "",
-                "ghosttyGotoSplitRightShortcut": ghosttyGotoSplitRightShortcut?.displayString ?? "",
-                "ghosttyGotoSplitUpShortcut": ghosttyGotoSplitUpShortcut?.displayString ?? "",
-                "ghosttyGotoSplitDownShortcut": ghosttyGotoSplitDownShortcut?.displayString ?? "",
-                "ghosttyGotoSplitPreviousShortcut": ghosttyGotoSplitPreviousShortcut?.displayString ?? "",
-                "ghosttyGotoSplitNextShortcut": ghosttyGotoSplitNextShortcut?.displayString ?? "",
-                "webViewFocused": "true"
-            ])
-            if ProcessInfo.processInfo.environment["CMDR_UI_TEST_GOTO_SPLIT_INPUT_SETUP"] == "1" {
-                setupFocusedInputForGotoSplitUITest(panel: panel)
-            }
-        }
-
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .browserDidBecomeFirstResponderWebView,
-            object: nil,
-            queue: .main
-        ) { _ in
-            recordFocusedState()
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .ghosttyDidFocusSurface,
-            object: nil,
-            queue: .main
-        ) { note in
-            guard let surfaceId = note.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID,
-                  surfaceId == browserPanelId else { return }
-            recordFocusedState()
-        })
-        panelsCancellable = tab.panelsPublisher
-            .map { _ in () }
-            .sink { _ in recordFocusedState() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) { [weak self] in
-            guard let self else { return }
-            if !resolved {
-                cleanup()
-                self.writeGotoSplitTestData([
-                    "webViewFocused": "false",
-                    "setupError": "Timed out waiting for WKWebView focus"
-                ])
-            }
-        }
-
-        recordFocusedState()
-    }
-
-    private func startGotoSplitUITestRecorder(browserPanelId: UUID) {
-        guard isGotoSplitUITestRecordingEnabled() else { return }
-        gotoSplitUITestRecorder?.cancel()
-        gotoSplitUITestRecorder = nil
-
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(100))
-        timer.setEventHandler { [weak self] in
-            self?.recordGotoSplitUITestState(browserPanelId: browserPanelId)
-        }
-        gotoSplitUITestRecorder = timer
-        timer.resume()
-    }
-
-    private func startGotoSplitRecordOnlyRecorder() {
-        guard isGotoSplitUITestRecordingEnabled() else { return }
-        gotoSplitUITestRecorder?.cancel()
-        gotoSplitUITestRecorder = nil
-
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(100))
-        timer.setEventHandler { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, let workspace = self.tabManager?.selectedWorkspace else { return }
-                self.writeGotoSplitTestData(self.gotoSplitFindStateSnapshot(for: workspace))
-            }
-        }
-        gotoSplitUITestRecorder = timer
-        timer.resume()
-    }
-
-    private func recordGotoSplitUITestState(browserPanelId: UUID) {
-        guard let tabManager,
-              let workspace = tabManager.selectedWorkspace,
-              let browserPanel = workspace.browserPanel(for: browserPanelId) else {
-            return
-        }
-
-        var updates = gotoSplitFindStateSnapshot(for: workspace)
-        updates["browserPageTitle"] = browserPanel.webView.title?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        updates["browserPageURL"] = browserPanel.preferredURLStringForOmnibar() ?? ""
-        updates["browserFocusModeActive"] = browserPanel.isBrowserFocusModeActive ? "true" : "false"
-        updates["browserFocusModeExitArmed"] = browserPanel.isBrowserFocusModeExitArmed ? "true" : "false"
-        writeGotoSplitTestData(updates)
-    }
-
-    private func paneIdsForGotoSplitUITest(tab: Workspace, browserPanelId: UUID) -> (browser: PaneID, terminal: PaneID)? {
-        let paneIds = tab.bonsplitController.allPaneIds
-        guard paneIds.count >= 2 else { return nil }
-
-        var browserPane: PaneID?
-        var terminalPane: PaneID?
-        for paneId in paneIds {
-            guard let selected = tab.bonsplitController.selectedTab(inPane: paneId),
-                  let panelId = tab.panelIdFromSurfaceId(selected.id) else { continue }
-            if panelId == browserPanelId {
-                browserPane = paneId
-            } else if terminalPane == nil {
-                terminalPane = paneId
-            }
-        }
-
-        guard let browserPane, let terminalPane else { return nil }
-        return (browserPane, terminalPane)
-    }
-
-    private func installGotoSplitUITestFocusObserversIfNeeded() {
-        guard gotoSplitUITestObservers.isEmpty else { return }
-
-        gotoSplitUITestObservers.append(NotificationCenter.default.addObserver(
-            forName: .browserFocusAddressBar,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let panelId = notification.object as? UUID else { return }
-            self.recordGotoSplitUITestWebViewFocus(panelId: panelId, key: "webViewFocusedAfterAddressBarFocus")
-            self.recordGotoSplitUITestActiveElement(panelId: panelId, keyPrefix: "addressBarFocus")
-        })
-
-        gotoSplitUITestObservers.append(NotificationCenter.default.addObserver(
-            forName: .browserDidExitAddressBar,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let panelId = notification.object as? UUID else { return }
-            self.recordGotoSplitUITestWebViewFocus(panelId: panelId, key: "webViewFocusedAfterAddressBarExit")
-            self.recordGotoSplitUITestActiveElement(panelId: panelId, keyPrefix: "addressBarExit")
-        })
-
-    }
-
-    private func recordGotoSplitUITestWebViewFocus(panelId: UUID, key: String) {
-        guard let tabManager,
-              let tab = tabManager.selectedWorkspace,
-              let panel = tab.browserPanel(for: panelId) else {
-            return
-        }
-
-        guard key.contains("Exit") else {
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.writeGotoSplitTestData([
-                    key: self.isWebViewFocused(panel) ? "true" : "false",
-                    "\(key)PanelId": panelId.uuidString
-                ])
-            }
-            return
-        }
-
-        var resolved = false
-        var observers: [NSObjectProtocol] = []
-        var panelsCancellable: AnyCancellable?
-
-        func cleanup() {
-            observers.forEach { NotificationCenter.default.removeObserver($0) }
-            observers.removeAll()
-            panelsCancellable?.cancel()
-            panelsCancellable = nil
-        }
-
-        @MainActor
-        func finish(with focused: Bool) {
-            guard !resolved else { return }
-            resolved = true
-            cleanup()
-            self.writeGotoSplitTestData([
-                key: focused ? "true" : "false",
-                "\(key)PanelId": panelId.uuidString
-            ])
-        }
-
-        @MainActor
-        func evaluate() {
-            guard !resolved,
-                  let currentTabManager = self.tabManager,
-                  let currentTab = currentTabManager.selectedWorkspace,
-                  let currentPanel = currentTab.browserPanel(for: panelId) else {
-                return
-            }
-            guard self.isWebViewFocused(currentPanel) else { return }
-            finish(with: true)
-        }
-
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .browserDidBecomeFirstResponderWebView,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard notification.object as? WKWebView === panel.webView else { return }
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .ghosttyDidFocusSurface,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let surfaceId = notification.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID,
-                  surfaceId == panelId else { return }
-            Task { @MainActor in evaluate() }
-        })
-        panelsCancellable = tab.panelsPublisher
-            .map { _ in () }
-            .sink { _ in
-                Task { @MainActor in evaluate() }
-            }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                guard !resolved else { return }
-                let focused = (self.tabManager?.selectedWorkspace?.browserPanel(for: panelId)).map(self.isWebViewFocused) ?? false
-                finish(with: focused)
-            }
-        }
-        Task { @MainActor in evaluate() }
-    }
-
-    private func setupFocusedInputForGotoSplitUITest(panel: BrowserPanel) {
-        let script = """
-        (() => {
-          const snapshot = () => {
-            const active = document.activeElement;
-            return {
-              focused: false,
-              id: "",
-              secondaryId: "",
-              secondaryCenterX: -1,
-              secondaryCenterY: -1,
-              activeId: active && typeof active.id === "string" ? active.id : "",
-              activeTag: active && active.tagName ? active.tagName.toLowerCase() : "",
-              trackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true,
-              trackedStateId:
-                window.__cmdrAddressBarFocusState &&
-                typeof window.__cmdrAddressBarFocusState.id === "string"
-                  ? window.__cmdrAddressBarFocusState.id
-                  : "",
-              readyState: String(document.readyState || "")
-            };
-          };
-          const seed = () => {
-            const ensureInput = (id, value) => {
-              const existing = document.getElementById(id);
-              const input = (existing && existing.tagName && existing.tagName.toLowerCase() === "input")
-                ? existing
-                : (() => {
-                    const created = document.createElement("input");
-                    created.id = id;
-                    created.type = "text";
-                    created.value = value;
-                    return created;
-                  })();
-              input.autocapitalize = "off";
-              input.autocomplete = "off";
-              input.spellcheck = false;
-              input.style.display = "block";
-              input.style.width = "100%";
-              input.style.margin = "0";
-              input.style.padding = "8px 10px";
-              input.style.border = "1px solid #5f6368";
-              input.style.borderRadius = "6px";
-              input.style.boxSizing = "border-box";
-              input.style.fontSize = "14px";
-              input.style.fontFamily = "system-ui, -apple-system, sans-serif";
-              input.style.background = "white";
-              input.style.color = "black";
-              return input;
-            };
-
-            let container = document.getElementById("cmdr-ui-test-focus-container");
-            if (!container || !container.tagName || container.tagName.toLowerCase() !== "div") {
-              container = document.createElement("div");
-              container.id = "cmdr-ui-test-focus-container";
-              document.body.appendChild(container);
-            }
-            container.style.position = "fixed";
-            container.style.left = "24px";
-            container.style.top = "24px";
-            container.style.width = "min(520px, calc(100vw - 48px))";
-            container.style.display = "grid";
-            container.style.rowGap = "12px";
-            container.style.padding = "12px";
-            container.style.background = "rgba(255,255,255,0.92)";
-            container.style.border = "1px solid rgba(95,99,104,0.55)";
-            container.style.borderRadius = "8px";
-            container.style.boxShadow = "0 2px 10px rgba(0,0,0,0.2)";
-            container.style.zIndex = "2147483647";
-
-            const input = ensureInput("cmdr-ui-test-focus-input", "cmdr-ui-focus-primary");
-            const secondaryInput = ensureInput("cmdr-ui-test-focus-input-secondary", "cmdr-ui-focus-secondary");
-            if (input.parentElement !== container) {
-              container.appendChild(input);
-            }
-            if (secondaryInput.parentElement !== container) {
-              container.appendChild(secondaryInput);
-            }
-
-            input.focus({ preventScroll: true });
-            if (typeof input.setSelectionRange === "function") {
-              const end = input.value.length;
-              input.setSelectionRange(end, end);
-            }
-
-            let trackedFocusId = input.getAttribute("data-cmdr-addressbar-focus-id");
-            if (!trackedFocusId) {
-              trackedFocusId = "cmdr-ui-test-focus-input-tracked";
-              input.setAttribute("data-cmdr-addressbar-focus-id", trackedFocusId);
-            }
-            const selectionStart = typeof input.selectionStart === "number" ? input.selectionStart : null;
-            const selectionEnd = typeof input.selectionEnd === "number" ? input.selectionEnd : null;
-            if (
-              !window.__cmdrAddressBarFocusState ||
-              typeof window.__cmdrAddressBarFocusState.id !== "string" ||
-              window.__cmdrAddressBarFocusState.id !== trackedFocusId
-            ) {
-              window.__cmdrAddressBarFocusState = { id: trackedFocusId, selectionStart, selectionEnd };
-            }
-
-            const secondaryRect = secondaryInput.getBoundingClientRect();
-            const viewportWidth = Math.max(Number(window.innerWidth) || 0, 1);
-            const viewportHeight = Math.max(Number(window.innerHeight) || 0, 1);
-            const secondaryCenterX = Math.min(
-              0.98,
-              Math.max(0.02, (secondaryRect.left + (secondaryRect.width / 2)) / viewportWidth)
-            );
-            const secondaryCenterY = Math.min(
-              0.98,
-              Math.max(0.02, (secondaryRect.top + (secondaryRect.height / 2)) / viewportHeight)
-            );
-            const active = document.activeElement;
-            return {
-              focused: active === input,
-              id: input.id || "",
-              secondaryId: secondaryInput.id || "",
-              secondaryCenterX,
-              secondaryCenterY,
-              activeId: active && typeof active.id === "string" ? active.id : "",
-              activeTag: active && active.tagName ? active.tagName.toLowerCase() : "",
-              trackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true,
-              trackedStateId:
-                window.__cmdrAddressBarFocusState &&
-                typeof window.__cmdrAddressBarFocusState.id === "string"
-                  ? window.__cmdrAddressBarFocusState.id
-                  : "",
-              readyState: String(document.readyState || "")
-            };
-          };
-          const ready = () =>
-            window.__cmdrAddressBarFocusTrackerInstalled === true &&
-            String(document.readyState || "") === "complete";
-
-          if (ready()) {
-            try {
-              return seed();
-            } catch (_) {
-              return snapshot();
-            }
-          }
-
-          return new Promise((resolve) => {
-            let finished = false;
-            let observer = null;
-            const cleanups = [];
-            const finish = (value) => {
-              if (finished) return;
-              finished = true;
-              if (observer) observer.disconnect();
-              for (const cleanup of cleanups) {
-                try { cleanup(); } catch (_) {}
-              }
-              resolve(value);
-            };
-            const maybeFinish = () => {
-              if (!ready()) return;
-              try {
-                finish(seed());
-              } catch (_) {
-                finish(snapshot());
-              }
-            };
-            const addListener = (target, eventName, options) => {
-              if (!target || typeof target.addEventListener !== "function") return;
-              const handler = () => maybeFinish();
-              target.addEventListener(eventName, handler, options);
-              cleanups.push(() => target.removeEventListener(eventName, handler, options));
-            };
-            try {
-              observer = new MutationObserver(() => maybeFinish());
-              observer.observe(document.documentElement || document, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                characterData: true
-              });
-            } catch (_) {}
-            addListener(document, "readystatechange", true);
-            addListener(window, "load", true);
-            const timeoutId = window.setTimeout(() => finish(snapshot()), 4000);
-            cleanups.push(() => window.clearTimeout(timeoutId));
-            maybeFinish();
-          });
-        })();
-        """
-
-        panel.webView.evaluateJavaScript(script) { [weak self] result, _ in
-            guard let self else { return }
-            let payload = result as? [String: Any]
-            let focused = (payload?["focused"] as? Bool) ?? false
-            let inputId = (payload?["id"] as? String) ?? ""
-            let secondaryInputId = (payload?["secondaryId"] as? String) ?? ""
-            let secondaryCenterX = (payload?["secondaryCenterX"] as? NSNumber)?.doubleValue ?? -1
-            let secondaryCenterY = (payload?["secondaryCenterY"] as? NSNumber)?.doubleValue ?? -1
-            let activeId = (payload?["activeId"] as? String) ?? ""
-            let trackerInstalled = (payload?["trackerInstalled"] as? Bool) ?? false
-            let trackedStateId = (payload?["trackedStateId"] as? String) ?? ""
-            let readyState = (payload?["readyState"] as? String) ?? ""
-            var secondaryClickOffsetX = -1.0
-            var secondaryClickOffsetY = -1.0
-            if let window = panel.webView.window {
-                let webFrame = panel.webView.convert(panel.webView.bounds, to: nil)
-                let contentHeight = Double(window.contentView?.bounds.height ?? 0)
-                if webFrame.width > 1,
-                   webFrame.height > 1,
-                   contentHeight > 1,
-                   secondaryCenterX > 0,
-                   secondaryCenterX < 1,
-                   secondaryCenterY > 0,
-                   secondaryCenterY < 1 {
-                    let xInContent = Double(webFrame.minX) + (secondaryCenterX * Double(webFrame.width))
-                    let yFromTopInWeb = secondaryCenterY * Double(webFrame.height)
-                    let yInContent = Double(webFrame.maxY) - yFromTopInWeb
-                    let yFromTopInContent = contentHeight - yInContent
-                    let titlebarHeight = max(0, Double(window.frame.height) - contentHeight)
-                    secondaryClickOffsetX = xInContent
-                    secondaryClickOffsetY = titlebarHeight + yFromTopInContent
-                }
-            }
-            if focused,
-               !inputId.isEmpty,
-               !secondaryInputId.isEmpty,
-               inputId == activeId,
-               trackerInstalled,
-               !trackedStateId.isEmpty,
-               secondaryCenterX > 0,
-               secondaryCenterX < 1,
-               secondaryCenterY > 0,
-               secondaryCenterY < 1,
-               secondaryClickOffsetX > 0,
-               secondaryClickOffsetY > 0 {
-                self.writeGotoSplitTestData([
-                    "webInputFocusSeeded": "true",
-                    "webInputFocusElementId": inputId,
-                    "webInputFocusSecondaryElementId": secondaryInputId,
-                    "webInputFocusSecondaryCenterX": "\(secondaryCenterX)",
-                    "webInputFocusSecondaryCenterY": "\(secondaryCenterY)",
-                    "webInputFocusSecondaryClickOffsetX": "\(secondaryClickOffsetX)",
-                    "webInputFocusSecondaryClickOffsetY": "\(secondaryClickOffsetY)",
-                    "webInputFocusActiveElementId": activeId,
-                    "webInputFocusTrackerInstalled": trackerInstalled ? "true" : "false",
-                    "webInputFocusTrackedStateId": trackedStateId,
-                    "webInputFocusReadyState": readyState
-                ])
-                return
-            }
-            self.writeGotoSplitTestData([
-                "webInputFocusSeeded": "false",
-                "setupError": "Timed out focusing page input for omnibar restore test"
-            ])
-        }
-    }
-
-    private func recordGotoSplitUITestActiveElement(panelId: UUID, keyPrefix: String) {
-        guard let tabManager,
-              let tab = tabManager.selectedWorkspace,
-              let panel = tab.browserPanel(for: panelId) else {
-            return
-        }
-
-        let expectedInputId = keyPrefix == "addressBarExit" ? gotoSplitUITestExpectedInputId() : nil
-        let capture: @MainActor @Sendable () -> Void = { [weak self] in
-            guard let self else { return }
-            self.evaluateGotoSplitUITestActiveElement(
-                panel: panel,
-                awaitingInputId: expectedInputId
-            ) { snapshot in
-                self.writeGotoSplitTestData([
-                    "\(keyPrefix)PanelId": panelId.uuidString,
-                    "\(keyPrefix)ActiveElementId": snapshot["id"] ?? "",
-                    "\(keyPrefix)ActiveElementTag": snapshot["tag"] ?? "",
-                    "\(keyPrefix)ActiveElementType": snapshot["type"] ?? "",
-                    "\(keyPrefix)ActiveElementEditable": snapshot["editable"] ?? "false",
-                    "\(keyPrefix)TrackedFocusStateId": snapshot["trackedFocusStateId"] ?? "",
-                    "\(keyPrefix)FocusTrackerInstalled": snapshot["focusTrackerInstalled"] ?? "false"
-                ])
-            }
-        }
-
-        if expectedInputId == nil {
-            DispatchQueue.main.async {
-                Task { @MainActor in capture() }
-            }
-        } else {
-            Task { @MainActor in capture() }
-        }
-    }
-
-    private func evaluateGotoSplitUITestActiveElement(
-        panel: BrowserPanel,
-        awaitingInputId: String? = nil,
-        completion: @escaping ([String: String]) -> Void
-    ) {
-        let expectedInputIdLiteral = awaitingInputId?.javaScriptStringLiteral ?? "null"
-        let script = """
-        (() => {
-          const expectedInputId = \(expectedInputIdLiteral);
-          const snapshot = () => {
-            try {
-              const active = document.activeElement;
-              if (!active) {
-                return {
-                  id: "",
-                  tag: "",
-                  type: "",
-                  editable: "false",
-                  trackedFocusStateId: "",
-                  focusTrackerInstalled: window.__cmdrAddressBarFocusTrackerInstalled === true ? "true" : "false"
-                };
-              }
-              const tag = (active.tagName || "").toLowerCase();
-              const type = (active.type || "").toLowerCase();
-              const editable =
-                !!active.isContentEditable ||
-                tag === "textarea" ||
-                (tag === "input" && type !== "hidden");
-              return {
-                id: typeof active.id === "string" ? active.id : "",
-                tag,
-                type,
-                editable: editable ? "true" : "false",
-                trackedFocusStateId:
-                  window.__cmdrAddressBarFocusState &&
-                  typeof window.__cmdrAddressBarFocusState.id === "string"
-                    ? window.__cmdrAddressBarFocusState.id
-                    : "",
-                focusTrackerInstalled:
-                  window.__cmdrAddressBarFocusTrackerInstalled === true ? "true" : "false"
-              };
-            } catch (_) {
-              return {
-                id: "",
-                tag: "",
-                type: "",
-                editable: "false",
-                trackedFocusStateId: "",
-                focusTrackerInstalled: "false"
-              };
-            }
-          };
-          const matchesExpectation = (state) =>
-            !expectedInputId || (typeof expectedInputId === "string" && state.id === expectedInputId);
-
-          const initial = snapshot();
-          if (matchesExpectation(initial)) {
-            return initial;
-          }
-
-          return new Promise((resolve) => {
-            let finished = false;
-            let observer = null;
-            const cleanups = [];
-            const finish = (value) => {
-              if (finished) return;
-              finished = true;
-              if (observer) observer.disconnect();
-              for (const cleanup of cleanups) {
-                try { cleanup(); } catch (_) {}
-              }
-              resolve(value);
-            };
-            const maybeFinish = () => {
-              const state = snapshot();
-              if (matchesExpectation(state)) {
-                finish(state);
-              }
-            };
-            const addListener = (target, eventName, options) => {
-              if (!target || typeof target.addEventListener !== "function") return;
-              const handler = () => maybeFinish();
-              target.addEventListener(eventName, handler, options);
-              cleanups.push(() => target.removeEventListener(eventName, handler, options));
-            };
-            try {
-              observer = new MutationObserver(() => maybeFinish());
-              observer.observe(document.documentElement || document, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                characterData: true
-              });
-            } catch (_) {}
-            addListener(document, "focusin", true);
-            addListener(document, "focusout", true);
-            addListener(document, "selectionchange", true);
-            addListener(document, "readystatechange", true);
-            addListener(window, "load", true);
-            const timeoutId = window.setTimeout(() => finish(snapshot()), 1500);
-            cleanups.push(() => window.clearTimeout(timeoutId));
-            maybeFinish();
-          });
-        })();
-        """
-
-        panel.webView.evaluateJavaScript(script) { result, _ in
-            let payload = result as? [String: Any]
-            completion([
-                "id": (payload?["id"] as? String) ?? "",
-                "tag": (payload?["tag"] as? String) ?? "",
-                "type": (payload?["type"] as? String) ?? "",
-                "editable": (payload?["editable"] as? String) ?? "false",
-                "trackedFocusStateId": (payload?["trackedFocusStateId"] as? String) ?? "",
-                "focusTrackerInstalled": (payload?["focusTrackerInstalled"] as? String) ?? "false"
-            ])
-        }
-    }
-
-    private func gotoSplitUITestExpectedInputId() -> String? {
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_GOTO_SPLIT_PATH"], !path.isEmpty else { return nil }
-        return loadGotoSplitTestData(at: path)["webInputFocusElementId"]
-    }
-
-    private func recordGotoSplitMoveIfNeeded(direction: NavigationDirection) {
-        guard isGotoSplitUITestRecordingEnabled() else { return }
-        guard let tabManager, let workspace = tabManager.selectedWorkspace else { return }
-
-        let directionValue: String
-        switch direction {
-        case .left:
-            directionValue = "left"
-        case .right:
-            directionValue = "right"
-        case .up:
-            directionValue = "up"
-        case .down:
-            directionValue = "down"
-        }
-
-        var updates = gotoSplitFindStateSnapshot(for: workspace)
-        updates["lastMoveDirection"] = directionValue
-        writeGotoSplitTestData(updates)
-    }
-
-    private func recordGotoSplitSplitIfNeeded(direction: SplitDirection) {
-        guard isGotoSplitUITestRecordingEnabled() else { return }
-        guard let workspace = tabManager?.selectedWorkspace else { return }
-
-        let directionValue: String
-        switch direction {
-        case .left:
-            directionValue = "left"
-        case .right:
-            directionValue = "right"
-        case .up:
-            directionValue = "up"
-        case .down:
-            directionValue = "down"
-        }
-
-        var updates = gotoSplitFindStateSnapshot(for: workspace)
-        updates["lastSplitDirection"] = directionValue
-        updates["paneCountAfterSplit"] = String(workspace.bonsplitController.allPaneIds.count)
-        writeGotoSplitTestData(updates)
-    }
-
-    private func recordGotoSplitZoomIfNeeded(tabManager: TabManager? = nil) {
-        guard isGotoSplitUITestRecordingEnabled() else { return }
-        guard let workspace = (tabManager ?? self.tabManager)?.selectedWorkspace else { return }
-
-        func snapshot(for workspace: Workspace) -> ([String: String], Bool) {
-            let browserPanel = workspace.panels.values.compactMap { $0 as? BrowserPanel }.first
-            let otherTerminal = workspace.panels.values.compactMap { $0 as? TerminalPanel }.first
-            let browserSnapshot = browserPanel.flatMap { BrowserWindowPortalRegistry.debugSnapshot(for: $0.webView) }
-
-            var updates = self.gotoSplitFindStateSnapshot(for: workspace)
-            updates["splitZoomedAfterToggle"] = workspace.bonsplitController.isSplitZoomed ? "true" : "false"
-            updates["zoomedPaneIdAfterToggle"] = workspace.bonsplitController.zoomedPaneId?.description ?? ""
-            updates["browserPanelIdAfterToggle"] = browserPanel?.id.uuidString ?? ""
-            updates["browserContainerHiddenAfterToggle"] = browserSnapshot.map { $0.containerHidden ? "true" : "false" } ?? ""
-            updates["browserVisibleFlagAfterToggle"] = browserSnapshot.map { $0.visibleInUI ? "true" : "false" } ?? ""
-            updates["browserFrameAfterToggle"] = browserSnapshot.map {
-                String(
-                    format: "%.1f,%.1f %.1fx%.1f",
-                    $0.frameInWindow.origin.x,
-                    $0.frameInWindow.origin.y,
-                    $0.frameInWindow.size.width,
-                    $0.frameInWindow.size.height
-                )
-            } ?? ""
-            updates["otherTerminalPanelIdAfterToggle"] = otherTerminal?.id.uuidString ?? ""
-            updates["otherTerminalHostHiddenAfterToggle"] = otherTerminal.map { $0.hostedView.isHidden ? "true" : "false" } ?? ""
-            updates["otherTerminalVisibleFlagAfterToggle"] = otherTerminal.map { $0.hostedView.debugPortalVisibleInUI ? "true" : "false" } ?? ""
-            updates["otherTerminalFrameAfterToggle"] = otherTerminal.map {
-                let frame = $0.hostedView.debugPortalFrameInWindow
-                return String(
-                    format: "%.1f,%.1f %.1fx%.1f",
-                    frame.origin.x,
-                    frame.origin.y,
-                    frame.size.width,
-                    frame.size.height
-                )
-            } ?? ""
-
-            let settled: Bool = {
-                if workspace.bonsplitController.isSplitZoomed {
-                    if let focusedPanelId = workspace.focusedPanelId,
-                       workspace.terminalPanel(for: focusedPanelId) != nil {
-                        guard let browserSnapshot else { return false }
-                        return browserSnapshot.containerHidden && !browserSnapshot.visibleInUI
-                    }
-                    guard let otherTerminal else { return true }
-                    return otherTerminal.hostedView.isHidden && !otherTerminal.hostedView.debugPortalVisibleInUI
-                }
-                let browserRestored = browserSnapshot.map { !$0.containerHidden && $0.visibleInUI } ?? true
-                let terminalRestored = otherTerminal.map {
-                    !$0.hostedView.isHidden && $0.hostedView.debugPortalVisibleInUI
-                } ?? true
-                return browserRestored && terminalRestored
-            }()
-
-            return (updates, settled)
-        }
-
-        var resolved = false
-        var observers: [NSObjectProtocol] = []
-        var panelsCancellable: AnyCancellable?
-
-        func cleanup() {
-            observers.forEach { NotificationCenter.default.removeObserver($0) }
-            observers.removeAll()
-            panelsCancellable?.cancel()
-            panelsCancellable = nil
-        }
-
-        @MainActor
-        func finish(with updates: [String: String]) {
-            guard !resolved else { return }
-            resolved = true
-            cleanup()
-            self.writeGotoSplitTestData(updates)
-        }
-
-        @MainActor
-        func evaluate() {
-            guard !resolved, let currentWorkspace = (tabManager ?? self.tabManager)?.selectedWorkspace else { return }
-            let (updates, settled) = snapshot(for: currentWorkspace)
-            guard settled else { return }
-            finish(with: updates)
-        }
-
-        observers.append(NotificationCenter.default.addObserver(
-            forName: NSWindow.didUpdateNotification,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceHostedViewDidMoveToWindow,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceDidBecomeReady,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in evaluate() }
-        })
-        panelsCancellable = workspace.panelsPublisher
-            .map { _ in () }
-            .sink { _ in
-                Task { @MainActor in evaluate() }
-            }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                guard !resolved, let currentWorkspace = (tabManager ?? self.tabManager)?.selectedWorkspace else { return }
-                finish(with: snapshot(for: currentWorkspace).0)
-            }
-        }
-        Task { @MainActor in evaluate() }
-    }
-
-    private func writeGotoSplitTestData(_ updates: [String: String]) {
-        guard let path = gotoSplitUITestDataPath() else { return }
-        var payload = loadGotoSplitTestData(at: path)
-        for (key, value) in updates {
-            payload[key] = value
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
-    }
-
-    private func loadGotoSplitTestData(at path: String) -> [String: String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            return [:]
-        }
-        return object
-    }
-
-    private func setupMultiWindowNotificationsUITestIfNeeded() {
-        guard !didSetupMultiWindowNotificationsUITest else { return }
-        didSetupMultiWindowNotificationsUITest = true
-
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_SETUP"] == "1" else { return }
-        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
-
-        try? FileManager.default.removeItem(atPath: path)
-
-        func waitForContexts(minCount: Int, _ completion: @escaping () -> Void) {
-            let isReady = {
-                self.mainWindowContexts.count >= minCount &&
-                    self.mainWindowContexts.values.allSatisfy { $0.window != nil }
-            }
-            guard !isReady() else {
-                completion()
-                return
-            }
-
-            var resolved = false
-            var observer: NSObjectProtocol?
-            let finish = {
-                guard !resolved else { return }
-                resolved = true
-                if let observer {
-                    NotificationCenter.default.removeObserver(observer)
-                }
-                completion()
-            }
-            observer = NotificationCenter.default.addObserver(
-                forName: .mainWindowContextsDidChange,
-                object: self,
-                queue: .main
-            ) { _ in
-                if isReady() {
-                    finish()
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) {
-                if isReady() {
-                    finish()
-                } else if let observer, !resolved {
-                    NotificationCenter.default.removeObserver(observer)
-                }
-            }
-        }
-
-        func waitForSurfaceId(
-            on tabManager: TabManager,
-            tabId: UUID,
-            timeout: TimeInterval = 8.0,
-            _ completion: @escaping (UUID) -> Void
-        ) {
-            func resolvedSurfaceId() -> UUID? {
-                if let surfaceId = tabManager.focusedPanelId(for: tabId) {
-                    return surfaceId
-                }
-
-                guard let workspace = tabManager.tabs.first(where: { $0.id == tabId }) else {
-                    return nil
-                }
-
-                if let terminalPanelId = workspace.focusedTerminalPanel?.id {
-                    return terminalPanelId
-                }
-
-                if let terminalPanelId = workspace.terminalPanelForConfigInheritance()?.id {
-                    return terminalPanelId
-                }
-
-                return workspace.panels.values
-                    .compactMap { ($0 as? TerminalPanel)?.id }
-                    .sorted(by: { $0.uuidString < $1.uuidString })
-                    .first
-            }
-
-            if let surfaceId = resolvedSurfaceId() {
-                completion(surfaceId)
-                return
-            }
-
-            var resolved = false
-            var focusObserver: NSObjectProtocol?
-            var surfaceReadyObserver: NSObjectProtocol?
-            var tabsCancellable: AnyCancellable?
-            var panelsCancellable: AnyCancellable?
-            var observedWorkspaceId: UUID?
-
-            func cleanup() {
-                if let focusObserver {
-                    NotificationCenter.default.removeObserver(focusObserver)
-                }
-                if let surfaceReadyObserver {
-                    NotificationCenter.default.removeObserver(surfaceReadyObserver)
-                }
-                tabsCancellable?.cancel()
-                panelsCancellable?.cancel()
-            }
-
-            func attemptResolve() {
-                guard !resolved else { return }
-                if let workspace = tabManager.tabs.first(where: { $0.id == tabId }),
-                   observedWorkspaceId != workspace.id {
-                    observedWorkspaceId = workspace.id
-                    panelsCancellable?.cancel()
-                    panelsCancellable = workspace.panelsPublisher
-                        .map { _ in () }
-                        .sink { _ in attemptResolve() }
-                }
-                if let surfaceId = resolvedSurfaceId() {
-                    resolved = true
-                    cleanup()
-                    completion(surfaceId)
-                }
-            }
-
-            tabsCancellable = tabManager.tabsPublisher
-                .map { _ in () }
-                .sink { _ in attemptResolve() }
-            focusObserver = NotificationCenter.default.addObserver(
-                forName: .ghosttyDidFocusSurface,
-                object: nil,
-                queue: .main
-            ) { note in
-                guard let candidateTabId = note.userInfo?[GhosttyNotificationKey.tabId] as? UUID,
-                      candidateTabId == tabId else { return }
-                attemptResolve()
-            }
-            surfaceReadyObserver = NotificationCenter.default.addObserver(
-                forName: .terminalSurfaceDidBecomeReady,
-                object: nil,
-                queue: .main
-            ) { note in
-                guard let workspaceId = note.userInfo?["workspaceId"] as? UUID,
-                      workspaceId == tabId else { return }
-                attemptResolve()
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
-                if !resolved {
-                    cleanup()
-                }
-            }
-            attemptResolve()
-        }
-
-        waitForContexts(minCount: 1) { [weak self] in
-            guard let self else { return }
-            guard let window1 = self.mainWindowContexts.values.first else { return }
-            guard let tabId1 = window1.tabManager.selectedTabId ?? window1.tabManager.tabs.first?.id else { return }
-
-            // Create a second main terminal window.
-            self.openNewMainWindow(nil)
-
-            waitForContexts(minCount: 2) { [weak self] in
-                guard let self else { return }
-                let contexts = Array(self.mainWindowContexts.values)
-                guard let window2 = contexts.first(where: { $0.windowId != window1.windowId }) else { return }
-                guard let tabId2 = window2.tabManager.selectedTabId ?? window2.tabManager.tabs.first?.id else { return }
-                waitForSurfaceId(on: window1.tabManager, tabId: tabId1) { [weak self] surfaceId1 in
-                    guard let self else { return }
-                    waitForSurfaceId(on: window2.tabManager, tabId: tabId2) { [weak self] surfaceId2 in
-                    guard let self else { return }
-                    guard let store = self.notificationStore else { return }
-
-                    // Ensure the target window is currently showing the Notifications overlay,
-                    // so opening a notification must switch it back to the terminal UI.
-                    window2.sidebarSelectionState.selection = .notifications
-
-                    let fixture = self.makeMultiWindowNotificationUITestFixture(
-                        first: (window1.tabManager, tabId1),
-                        second: (window2.tabManager, tabId2),
-                        store: store
-                    )
-
-                    self.writeMultiWindowNotificationTestData([
-                        "window1Id": window1.windowId.uuidString,
-                        "window2Id": window2.windowId.uuidString,
-                        "window2InitialSidebarSelection": "notifications",
-                        "tabId1": tabId1.uuidString,
-                        "tabId2": tabId2.uuidString,
-                        "surfaceId1": surfaceId1.uuidString,
-                        "surfaceId2": surfaceId2.uuidString,
-                        "notifId1": fixture.notification1?.id.uuidString ?? "",
-                        "notifId2": fixture.notification2?.id.uuidString ?? "",
-                        "workspaceTitle1": fixture.workspaceTitle1,
-                        "workspaceTitle2": fixture.workspaceTitle2,
-                        "expectedLatestWindowId": window1.windowId.uuidString,
-                        "expectedLatestTabId": tabId1.uuidString,
-                    ], at: path)
-                    self.prepareMultiWindowNotificationSourceTerminalIfNeeded(
-                        at: path,
-                        windowId: window1.windowId,
-                        tabManager: window1.tabManager,
-                        tabId: tabId1,
-                        surfaceId: surfaceId1
-                    )
-                    self.publishMultiWindowNotificationSocketStateIfNeeded(
-                        at: path,
-                        window1Id: window1.windowId,
-                        window2Id: window2.windowId
-                    )
-                }
-                }
-            }
-        }
-    }
-
-    private func prepareMultiWindowNotificationSourceTerminalIfNeeded(
-        at path: String,
-        windowId: UUID,
-        tabManager: TabManager,
-        tabId: UUID,
-        surfaceId: UUID
-    ) {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_NOTIFY_SOURCE_TERMINAL_READY"] == "1" else { return }
-
-        writeMultiWindowNotificationTestData([
-            "sourceTerminalReady": "pending",
-            "sourceTerminalFocusFailure": "",
-        ], at: path)
-
-        let deadline = Date().addingTimeInterval(8.0)
-
-        func publish(ready: Bool, failure: String = "") {
-            writeMultiWindowNotificationTestData([
-                "sourceTerminalReady": ready ? "1" : "0",
-                "sourceTerminalFocusFailure": failure,
-            ], at: path)
-        }
-
-        var resolved = false
-        var observers: [NSObjectProtocol] = []
-        var selectedTabCancellable: AnyCancellable?
-        var panelsCancellable: AnyCancellable?
-
-        func cleanup() {
-            observers.forEach { NotificationCenter.default.removeObserver($0) }
-            observers.removeAll()
-            selectedTabCancellable?.cancel()
-            panelsCancellable?.cancel()
-        }
-
-        func attemptFocus() {
-            guard !resolved else { return }
-            guard let workspace = tabManager.tabs.first(where: { $0.id == tabId }) else {
-                resolved = true
-                cleanup()
-                publish(ready: false, failure: "workspace_missing")
-                return
-            }
-            panelsCancellable?.cancel()
-            panelsCancellable = workspace.panelsPublisher
-                .map { _ in () }
-                .sink { _ in attemptFocus() }
-            guard let terminalPanel = workspace.terminalPanel(for: surfaceId) else {
-                resolved = true
-                cleanup()
-                publish(ready: false, failure: "terminal_missing")
-                return
-            }
-
-            let isWindowFrontmost = {
-                guard let window = self.mainWindow(for: windowId) else { return false }
-                return NSApp.keyWindow === window || NSApp.mainWindow === window
-            }()
-            if isWindowFrontmost && terminalPanel.hostedView.isSurfaceViewFirstResponder() {
-                resolved = true
-                cleanup()
-                publish(ready: true)
-                return
-            }
-
-            guard Date() < deadline else {
-                resolved = true
-                cleanup()
-                publish(
-                    ready: false,
-                    failure: isWindowFrontmost ? "terminal_not_first_responder" : "window_not_frontmost"
-                )
-                return
-            }
-
-            _ = self.focusMainWindow(windowId: windowId)
-            if let tab = tabManager.tabs.first(where: { $0.id == tabId }) {
-                tabManager.selectTab(tab)
-                tabManager.focusSurface(tabId: tabId, surfaceId: surfaceId)
-            }
-        }
-
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .mainWindowContextsDidChange,
-            object: self,
-            queue: .main
-        ) { _ in
-            attemptFocus()
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .ghosttyDidBecomeFirstResponderSurface,
-            object: nil,
-            queue: .main
-        ) { note in
-            guard let candidateTabId = note.userInfo?[GhosttyNotificationKey.tabId] as? UUID,
-                  let candidateSurfaceId = note.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID,
-                  candidateTabId == tabId,
-                  candidateSurfaceId == surfaceId else { return }
-            attemptFocus()
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .ghosttyDidFocusSurface,
-            object: nil,
-            queue: .main
-        ) { note in
-            guard let candidateTabId = note.userInfo?[GhosttyNotificationKey.tabId] as? UUID,
-                  let candidateSurfaceId = note.userInfo?[GhosttyNotificationKey.surfaceId] as? UUID,
-                  candidateTabId == tabId,
-                  candidateSurfaceId == surfaceId else { return }
-            attemptFocus()
-        })
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .terminalSurfaceDidBecomeReady,
-            object: nil,
-            queue: .main
-        ) { note in
-            guard let workspaceId = note.userInfo?["workspaceId"] as? UUID,
-                  let readySurfaceId = note.userInfo?["surfaceId"] as? UUID,
-                  workspaceId == tabId,
-                  readySurfaceId == surfaceId else { return }
-            attemptFocus()
-        })
-        selectedTabCancellable = tabManager.selectedTabIdPublisher
-            .map { _ in () }
-            .sink { _ in attemptFocus() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) {
-            if !resolved {
-                attemptFocus()
-            }
-        }
-        attemptFocus()
-    }
-
-    private func runMultiWindowWindowRouteCLIIfNeeded(
-        at path: String,
-        window1Id: UUID,
-        window2Id: UUID,
-        socketPath: String
-    ) {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_WINDOW_ROUTE_CLI"] == "1" else { return }
-        let currentStatus = loadMultiWindowNotificationTestData(at: path)["windowRouteStatus"] ?? ""
-        guard currentStatus.isEmpty else { return }
-
-        let title = env["CMDR_UI_TEST_WINDOW_ROUTE_CLI_TITLE"] ?? "window-route-\(UUID().uuidString.prefix(8))"
-        writeMultiWindowNotificationTestData([
-            "windowRouteTitle": title,
-            "windowRouteStatus": "pending",
-            "windowRouteFailure": "",
-        ], at: path)
-
-        guard let cliURL = Bundle.main.resourceURL?.appendingPathComponent("bin/cmdr"),
-              FileManager.default.isExecutableFile(atPath: cliURL.path) else {
-            writeMultiWindowNotificationTestData([
-                "windowRouteStatus": "0",
-                "windowRouteFailure": "missing_cli",
-            ], at: path)
-            return
-        }
-
-        let processEnv = env.merging([
-            "CMDRTERM_CLI_RESPONSE_TIMEOUT_SEC": "6",
-        ]) { _, new in new }
-
-        let health = TerminalController.shared.socketListenerHealth(expectedSocketPath: socketPath)
-        guard health.socketPathExists else {
-            writeMultiWindowNotificationTestData([
-                "windowRouteStatus": "0",
-                "windowRouteFailure": "socket_not_ready",
-            ], at: path)
-            return
-        }
-
-        let router = MultiWindowRouter(
-            cliURL: cliURL,
-            socketPath: socketPath,
-            environment: processEnv
-        )
-        // Inherits MainActor; each await runs the CLI off-main and the final
-        // write lands back on main, matching the legacy queue hops.
-        Task(priority: .userInitiated) { [weak self] in
-            let create = await router.routeCapturingLaunchFailure(
-                arguments: [
-                    "new-workspace",
-                    "--window",
-                    window2Id.uuidString,
-                    "--name",
-                    title,
-                    "--focus",
-                    "false",
-                ]
-            )
-            let window2List = await router.routeCapturingLaunchFailure(
-                arguments: [
-                    "--json",
-                    "--id-format",
-                    "uuids",
-                    "list-workspaces",
-                    "--window",
-                    window2Id.uuidString,
-                ]
-            )
-            let window1List = await router.routeCapturingLaunchFailure(
-                arguments: [
-                    "--json",
-                    "--id-format",
-                    "uuids",
-                    "list-workspaces",
-                    "--window",
-                    window1Id.uuidString,
-                ]
-            )
-
-            self?.writeMultiWindowNotificationTestData([
-                "windowRouteStatus": "1",
-                "windowRouteCreateStatus": String(create.terminationStatus),
-                "windowRouteCreateStdout": create.stdout,
-                "windowRouteCreateStderr": create.stderr,
-                "windowRouteWindow2Status": String(window2List.terminationStatus),
-                "windowRouteWindow2Stdout": window2List.stdout,
-                "windowRouteWindow2Stderr": window2List.stderr,
-                "windowRouteWindow1Status": String(window1List.terminationStatus),
-                "windowRouteWindow1Stdout": window1List.stdout,
-                "windowRouteWindow1Stderr": window1List.stderr,
-            ], at: path)
-        }
-    }
-
-    private func publishMultiWindowNotificationSocketStateIfNeeded(
-        at path: String,
-        window1Id: UUID? = nil,
-        window2Id: UUID? = nil
-    ) {
-        let env = ProcessInfo.processInfo.environment
-        guard env["CMDR_UI_TEST_SOCKET_SANITY"] == "1" else { return }
-
-        guard let config = socketListenerConfigurationIfEnabled() else {
-            writeMultiWindowNotificationTestData([
-                "socketExpectedPath": env["CMDR_SOCKET_PATH"] ?? "",
-                "socketMode": "off",
-                "socketReady": "0",
-                "socketPingResponse": "",
-                "socketIsRunning": "0",
-                "socketAcceptLoopAlive": "0",
-                "socketPathMatches": "0",
-                "socketPathExists": "0",
-                "socketPathOwnedByListener": "0",
-                "socketFailureSignals": "socket_disabled",
-            ], at: path)
-            return
-        }
-
-        writeMultiWindowNotificationTestData([
-            "socketExpectedPath": config.preferredSocketPath,
-            "socketMode": config.accessMode.rawValue,
-            "socketReady": "pending",
-            "socketPingResponse": "",
-        ], at: path)
-
-        let socketPath = config.preferredSocketPath
-        let socketMode = config.accessMode.rawValue
-        var observer: NSObjectProtocol?
-        var timeoutWorkItem: DispatchWorkItem?
-
-        func publishCurrentState(isTimedOut: Bool) {
-            let health = TerminalController.shared.socketListenerHealth(expectedSocketPath: socketPath)
-            let dataPath = path
-            let socketTransport = self.socketTransport
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                let pingResponse = health.isHealthy
-                    ? socketTransport.probeCommand("ping", at: socketPath, timeout: 1.0)
-                    : nil
-                let isReady = health.isHealthy && pingResponse == "PONG"
-                let failureSignals = {
-                    var signals = health.failureSignals
-                    if health.isHealthy && pingResponse != "PONG" {
-                        signals.append("ping_timeout")
-                    }
-                    return signals.joined(separator: ",")
-                }()
-
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    self.writeMultiWindowNotificationTestData([
-                        "socketExpectedPath": socketPath,
-                        "socketMode": socketMode,
-                        "socketReady": isReady ? "1" : (isTimedOut ? "0" : "pending"),
-                        "socketPingResponse": pingResponse ?? "",
-                        "socketIsRunning": health.isRunning ? "1" : "0",
-                        "socketAcceptLoopAlive": health.acceptLoopAlive ? "1" : "0",
-                        "socketPathMatches": health.socketPathMatches ? "1" : "0",
-                        "socketPathExists": health.socketPathExists ? "1" : "0",
-                        "socketPathOwnedByListener": health.socketPathOwnedByListener ? "1" : "0",
-                        "socketFailureSignals": failureSignals,
-                    ], at: dataPath)
-                    if isReady, let window1Id, let window2Id {
-                        self.runMultiWindowWindowRouteCLIIfNeeded(
-                            at: dataPath,
-                            window1Id: window1Id,
-                            window2Id: window2Id,
-                            socketPath: socketPath
-                        )
-                    }
-                    guard isReady || isTimedOut else { return }
-                    timeoutWorkItem?.cancel()
-                    if let observer {
-                        NotificationCenter.default.removeObserver(observer)
-                    }
-                }
-            }
-        }
-
-        observer = NotificationCenter.default.addObserver(
-            forName: .socketListenerDidStart,
-            object: TerminalController.shared,
-            queue: .main
-        ) { notification in
-            let startedPath = notification.userInfo?["path"] as? String
-            guard startedPath == socketPath else { return }
-            publishCurrentState(isTimedOut: false)
-        }
-
-        let timeout = DispatchWorkItem {
-            publishCurrentState(isTimedOut: true)
-        }
-        timeoutWorkItem = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20.0, execute: timeout)
-
-        restartSocketListenerIfEnabled(source: "uiTest.multiWindowNotifications.setup")
-        publishCurrentState(isTimedOut: false)
-    }
-
-    private func writeMultiWindowNotificationTestData(_ updates: [String: String], at path: String) {
-        var payload = loadMultiWindowNotificationTestData(at: path)
-        for (key, value) in updates {
-            payload[key] = value
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
-    }
-
-    private func loadMultiWindowNotificationTestData(at path: String) -> [String: String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            return [:]
-        }
-        return object
-    }
-
-    func recordMultiWindowNotificationFocusIfNeeded(
-        windowId: UUID,
-        tabId: UUID,
-        surfaceId: UUID?,
-        sidebarSelection: SidebarSelection
-    ) {
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
-        let sidebarSelectionString: String = {
-            switch sidebarSelection {
-            case .tabs: return "tabs"
-            case .notifications: return "notifications"
-            }
-        }()
-        writeMultiWindowNotificationTestData([
-            "focusToken": UUID().uuidString,
-            "focusedWindowId": windowId.uuidString,
-            "focusedTabId": tabId.uuidString,
-            "focusedSurfaceId": surfaceId?.uuidString ?? "",
-            "focusedSidebarSelection": sidebarSelectionString,
-        ], at: path)
-    }
-#endif
-
-    func attachUpdateAccessory(to window: NSWindow) {
-        titlebarAccessoryController.start()
-        titlebarAccessoryController.attach(to: window)
-    }
-
-    // Satisfies CmdrAppKitSupportUI's WindowDecorating seam (see extension below).
-    func applyWindowDecorations(to window: NSWindow) {
-        windowDecorationsController.apply(to: window)
-    }
-
-    func toggleNotificationsPopover(animated: Bool = true, anchorView: NSView? = nil) {
-        titlebarAccessoryController.toggleNotificationsPopover(animated: animated, anchorView: anchorView)
-    }
+    func toggleNotificationsPopover(animated: Bool = true, anchorView: NSView? = nil) {}
 
     @discardableResult
-    func dismissNotificationsPopoverIfShown() -> Bool {
-        titlebarAccessoryController.dismissNotificationsPopoverIfShown()
-    }
+    func dismissNotificationsPopoverIfShown() -> Bool { false }
 
-    func isNotificationsPopoverShown() -> Bool {
-        titlebarAccessoryController.isNotificationsPopoverShown()
-    }
+    func isNotificationsPopoverShown() -> Bool { false }
 
-    /// Forwards to `notificationNavigation` (the extracted
-    /// `NotificationNavigationCoordinator`). The nil-store guard and the
-    /// `#if DEBUG` UI-test recorder stay here because they read app-target state
-    /// (`notificationStore`, the env-gated test sink). The coordinator returns
-    /// the opened notification's id, which we re-resolve to the current store
-    /// snapshot exactly as the legacy body did.
     @discardableResult
     func jumpToLatestUnread(
         excludingNotificationId excludedNotificationId: UUID? = nil,
-        excludingWorkspaceId excludedWorkspaceId: UUID? = nil,
-        excludingWindowDockTarget excludedWindowDockTarget: WindowDockUnreadTarget? = nil
-    ) -> TerminalNotification? {
-        guard let notificationStore else { return nil }
-#if DEBUG
-        if ProcessInfo.processInfo.environment["CMDR_UI_TEST_JUMP_UNREAD_SETUP"] == "1" {
-            writeJumpUnreadTestData([
-                "jumpUnreadInvoked": "1",
-                "jumpUnreadNotificationCount": String(notificationStore.notifications.count),
-            ])
-        }
-#endif
-        guard let openedId = notificationNavigation.jumpToLatestUnread(
-            excludingNotificationId: excludedNotificationId,
-            excludingWorkspaceId: excludedWorkspaceId,
-            excludingWindowDockTarget: excludedWindowDockTarget
-        ) else {
-            return nil
-        }
-        return notificationStore.notifications.first(where: { $0.id == openedId })
-    }
-
-    /// Forwards to `notificationNavigation` (the extracted
-    /// `NotificationNavigationCoordinator` and its `FocusedNotificationMarker`).
-    /// The state machine and its workspace/store predicates now live in
-    /// `CmdrNotifications`, reached through the `FocusedNotificationResolving`
-    /// seam (see `AppDelegate+NotificationNavSeams.swift`). `preferredWindow` is
-    /// passed through as the opaque resolver token.
-    @discardableResult
-    func toggleFocusedNotificationUnread(
-        preferredWindow: NSWindow? = nil
-    ) -> Bool {
-        notificationNavigation.toggleFocusedNotificationUnread(preferredWindowToken: preferredWindow)
-    }
-
-    /// Forwards to `notificationNavigation`. The marker returns the opened
-    /// notification id, which we re-resolve to the current store snapshot
-    /// exactly as the legacy body did via `jumpToLatestUnread`.
-    @discardableResult
-    func markFocusedNotificationAsOldestUnreadAndJumpToNextLatestUnread(
-        preferredWindow: NSWindow? = nil
-    ) -> TerminalNotification? {
-        guard let openedId = notificationNavigation
-            .markFocusedNotificationAsOldestUnreadAndJumpToNextLatestUnread(preferredWindowToken: preferredWindow) else {
-            return nil
-        }
-        return notificationStore?.notifications.first(where: { $0.id == openedId })
-    }
-
-    /// Installs the production responder guards plus the test window-routing override.
-    static func installWindowResponderSwizzlesForTesting() {
-        TextViewUndoRegistrationLifetime.install()
-        _ = didInstallApplicationAccessibilitySwizzle
-        _ = didInstallApplicationSendActionSwizzle
-        _ = didInstallApplicationSendEventSwizzle
-        _ = didInstallWindowKeyEquivalentSwizzle
-        _ = didInstallWindowFirstResponderSwizzle
-        _ = didInstallWindowSendEventSwizzle
-        SwiftUIKeyViewProxyResponderGuard.install()
-#if DEBUG
-        installShortcutRoutingFocusedWindowSwizzleForTesting()
-#endif
-    }
-
-#if DEBUG
-    static func setWindowFirstResponderGuardTesting(currentEvent: NSEvent?, hitView: NSView?) {
-        cmdrFirstResponderGuardCurrentEventOverride = currentEvent
-        cmdrFirstResponderGuardHitViewOverride = hitView
-    }
-
-    static func clearWindowFirstResponderGuardTesting() {
-        cmdrFirstResponderGuardCurrentEventOverride = nil
-        cmdrFirstResponderGuardHitViewOverride = nil
-    }
-#endif
-
-    /// Installs event routing and stale SwiftUI proxy guards once during application setup.
-    private func installWindowResponderSwizzles() {
-        TextViewUndoRegistrationLifetime.install()
-        _ = Self.didInstallApplicationAccessibilitySwizzle
-        _ = Self.didInstallApplicationSendActionSwizzle
-        _ = Self.didInstallApplicationSendEventSwizzle
-        _ = Self.didInstallWindowKeyEquivalentSwizzle
-        _ = Self.didInstallWindowFirstResponderSwizzle
-        _ = Self.didInstallWindowSendEventSwizzle
-        SwiftUIKeyViewProxyResponderGuard.install()
-    }
-
-    private func installShortcutMonitor() {
-        // Local monitor only receives events when app is active (not global)
-        shortcutMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .keyUp, .flagsChanged, .systemDefined]
-        ) { [weak self] event in
-            guard let self else { return event }
-            if ShortcutRecorderEventRouter.dispatchActiveRecordingEvent(
-                event,
-                preferredWindow: event.window ?? shortcutRoutingActiveWindow
-            ) {
-                return nil
-            }
-            if event.type == .systemDefined {
-                return event
-            }
-            if event.type == .keyDown {
-#if DEBUG
-                let phaseTotalStart = ProcessInfo.processInfo.systemUptime
-                let preludeStart = ProcessInfo.processInfo.systemUptime
-                var preludeMs: Double = 0
-                var shortcutMs: Double = 0
-                CmdrTypingTiming.logEventDelay(path: "appMonitor", event: event)
-                let shortcutMonitorTraceEnabled =
-                    Self.shortcutMonitorTraceEnvironmentEnabled
-                    || UserDefaults.standard.bool(forKey: "cmdrShortcutMonitorTrace")
-                if shortcutMonitorTraceEnabled {
-                    let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-                    cmdrDebugLog(
-                        "monitor.keyDown: \(NSWindow.keyDescription(event)) fr=\(frType) addrBarId=\(self.browserAddressBarFocusedPanelId?.uuidString.prefix(8) ?? "nil") \(self.debugShortcutRouteSnapshot(event: event))"
-                    )
-                }
-                if let probeKind = self.developerToolsShortcutProbeKind(event: event) {
-                    self.logDeveloperToolsShortcutSnapshot(phase: "monitor.pre.\(probeKind)", event: event)
-                }
-                preludeMs = (ProcessInfo.processInfo.systemUptime - preludeStart) * 1000.0
-                let shortcutTimingStart = CmdrTypingTiming.start()
-#endif
-                let shortcutStart = ProcessInfo.processInfo.systemUptime
-                let handledByShortcut = cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: self)
-                    || self.handleCustomShortcut(event: event)
-#if DEBUG
-                shortcutMs = (ProcessInfo.processInfo.systemUptime - shortcutStart) * 1000.0
-                CmdrTypingTiming.logDuration(
-                    path: "appMonitor.handleCustomShortcut",
-                    startedAt: shortcutTimingStart,
-                    event: event,
-                    extra: "handled=\(handledByShortcut ? 1 : 0)"
-                )
-                let shortcutElapsedMs = (ProcessInfo.processInfo.systemUptime - shortcutStart) * 1000.0
-                self.logSlowShortcutMonitorLatencyIfNeeded(
-                    event: event,
-                    handledByShortcut: handledByShortcut,
-                    elapsedMs: shortcutElapsedMs
-                )
-                let totalMs = (ProcessInfo.processInfo.systemUptime - phaseTotalStart) * 1000.0
-                CmdrTypingTiming.logBreakdown(
-                    path: "appMonitor.phase",
-                    totalMs: totalMs,
-                    event: event,
-                    thresholdMs: 0.75,
-                    parts: [
-                        ("preludeMs", preludeMs),
-                        ("shortcutMs", shortcutMs),
-                    ],
-                    extra: "handled=\(handledByShortcut ? 1 : 0)"
-                )
-#endif
-                if handledByShortcut {
-#if DEBUG
-                    cmdrDebugLog("  → consumed by handleCustomShortcut")
-#endif
-                    return nil // Consume the event
-                }
-                return event // Pass through
-            }
-            self.handleBrowserOmnibarSelectionRepeatLifecycleEvent(event)
-            if self.clearEscapeSuppressionForKeyUp(event: event, consumeIfSuppressed: true) {
-                return nil
-            }
-            return event
-        }
-    }
-
-    private func installShortcutDefaultsObserver() {
-        guard shortcutDefaultsObserver == nil else { return }
-        shortcutDefaultsObserver = NotificationCenter.default.addObserver(
-            forName: KeyboardShortcutSettings.didChangeNotification,
-            object: nil,
-            queue: nil
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.handleShortcutDefaultsDidChange()
-            }
-        }
-    }
-
-    private func handleShortcutDefaultsDidChange() {
-        clearConfiguredShortcutChordState()
-        scheduleReloadConfigurationMenuItemRefresh()
-        scheduleSplitButtonTooltipRefreshAcrossWorkspaces()
-    }
-
-    private func currentConfiguredShortcutChordActions() -> [KeyboardShortcutSettings.Action] {
-        KeyboardShortcutSettings.Action.allCases.filter { action in
-            // Carbon owns the opt-in hotkey, while Global Search has a cached
-            // foreground route before generic chord handling.
-            guard !action.isSystemWideHotkey,
-                  action != .globalSearch,
-                  action.allowsChordShortcut else {
-                return false
-            }
-            guard !action.isBrowserContentShortcut else { return false }
-            return KeyboardShortcutSettings.shortcut(for: action).hasChord
-        }
-    }
-
-    func clearConfiguredShortcutChordState() {
-        pendingConfiguredShortcutChord = nil
-        activeConfiguredShortcutChordPrefixForCurrentEvent = nil
-    }
-
-    /// Coalesce shortcut-default changes and refresh on the next runloop turn to
-    /// avoid mutating Bonsplit/SwiftUI-observed state during an active update pass.
-    private func scheduleSplitButtonTooltipRefreshAcrossWorkspaces() {
-        guard !splitButtonTooltipRefreshScheduled else { return }
-        splitButtonTooltipRefreshScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.splitButtonTooltipRefreshScheduled = false
-            self.refreshSplitButtonTooltipsAcrossWorkspaces()
-        }
-    }
-
-    private func refreshSplitButtonTooltipsAcrossWorkspaces() {
-        var refreshedManagers: Set<ObjectIdentifier> = []
-        if let manager = tabManager {
-            manager.refreshSplitButtonTooltips()
-            refreshedManagers.insert(ObjectIdentifier(manager))
-        }
-        for context in mainWindowContexts.values {
-            let manager = context.tabManager
-            let identifier = ObjectIdentifier(manager)
-            guard refreshedManagers.insert(identifier).inserted else { continue }
-            manager.refreshSplitButtonTooltips()
-        }
-    }
-
-    private func installGhosttyConfigObserver() {
-        guard ghosttyConfigObserver == nil else { return }
-        ghosttyConfigObserver = NotificationCenter.default.addObserver(
-            forName: .ghosttyConfigDidReload,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.refreshGhosttyGotoSplitShortcuts()
-            Task { @MainActor [weak self] in
-                self?.ghosttyConfigDidReloadForLiveReload()
-            }
-        }
-    }
-
-    /// Starts the Ghostty config file watcher and shows diagnostics from the
-    /// launch-time config load, which ran before the reload observer existed.
-    private func startGhosttyConfigLiveReload() {
-        ghosttyConfigLiveReloadCoordinator.start()
-        GhosttyApp.shared.configurationFilesWillLoad = { [weak self] in
-            self?.ghosttyConfigLiveReloadCoordinator.noteConfigurationFilesWillLoad()
-        }
-        updateConfigurationDiagnosticsNotice()
-    }
-
-    private func ghosttyConfigDidReloadForLiveReload() {
-        guard !isRunningUnderXCTestCached else { return }
-        ghosttyConfigLiveReloadCoordinator.noteConfigurationDidReload()
-        updateConfigurationDiagnosticsNotice()
-    }
-
-    @MainActor
-    func cmdrConfigDiagnosticsDidReload(source: String, messages: [String]) {
-        cmdrConfigDiagnosticMessages[source] = messages
-        updateConfigurationDiagnosticsNotice()
-    }
-
-    @MainActor
-    private func refreshCmdrConfigDiagnostics() {
-        var messagesByStore: [String: [String]] = [:]
-        for context in mainWindowContexts.values {
-            guard let store = context.cmdrConfigStore else { continue }
-            let messages = store.configurationIssues.compactMap { issue -> String? in
-                guard let path = issue.sourcePath else { return nil }
-                let location = issue.line.map { "\(path):\($0)" } ?? path
-                return "\(location): \(issue.message ?? issue.settingName)"
-            }
-            messagesByStore[String(ObjectIdentifier(store).hashValue)] = messages
-        }
-        messagesByStore[CmdrSettingsFileStore.defaultPrimaryPath] =
-            KeyboardShortcutSettings.settingsFileStore.configurationIssues
-        cmdrConfigDiagnosticMessages = messagesByStore
-        updateConfigurationDiagnosticsNotice()
-    }
-
-    @MainActor
-    private func updateConfigurationDiagnosticsNotice() {
-        var seen = Set<String>()
-        let diagnosticMessages = (
-            GhosttyApp.shared.lastLoadedConfigDiagnosticMessages
-                + cmdrConfigDiagnosticMessages.values.flatMap { $0 }
-        ).filter { seen.insert($0).inserted }
-        ghosttyConfigDiagnosticsNoticePresenter.update(
-            diagnosticMessages: diagnosticMessages
-        )
-    }
-
-    private func installGlobalFontMagnificationObserver() {
-        guard globalFontMagnificationObserver == nil else { return }
-        globalFontMagnificationObserver = NotificationCenter.default.addObserver(
-            forName: GlobalFontMagnification.didChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            GhosttyConfig.invalidateLoadCache()
-            Task { @MainActor [weak self] in
-                self?.reloadConfiguration(
-                    source: "globalFontMagnificationDidChange",
-                    reloadSettingsFromFile: false
-                )
-            }
-        }
-    }
-
-    @objc func reloadConfigurationMenuItem(_ sender: Any?) {
-        reloadConfiguration(source: "menu.reload_configuration")
-    }
-
-    func installReloadConfigurationMenuItemAction() {
-        guard let appMenu = NSApp.mainMenu?.items.first?.submenu else { return }
-        appMenu.delegate = self
-        configureReloadConfigurationMenuItem(in: appMenu)
-    }
-
-    private func scheduleReloadConfigurationMenuItemRefresh() {
-        guard !reloadConfigurationMenuItemRefreshScheduled else { return }
-        reloadConfigurationMenuItemRefreshScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.reloadConfigurationMenuItemRefreshScheduled = false
-            self.installReloadConfigurationMenuItemAction()
-        }
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu === NSApp.mainMenu?.items.first?.submenu else { return }
-        configureReloadConfigurationMenuItem(in: menu)
-    }
-
-    private func configureReloadConfigurationMenuItem(in menu: NSMenu) {
-        guard let item = reloadConfigurationMenuItem(in: menu) else { return }
-
-        item.identifier = Self.reloadConfigurationMenuItemIdentifier
-        item.target = self
-        item.action = #selector(reloadConfigurationMenuItem(_:))
-
-        let shortcut = KeyboardShortcutSettings.menuShortcut(for: .reloadConfiguration)
-        if let keyEquivalent = shortcut.menuItemKeyEquivalent {
-            item.keyEquivalent = keyEquivalent
-            item.keyEquivalentModifierMask = shortcut.modifierFlags
-        } else {
-            item.keyEquivalent = ""
-            item.keyEquivalentModifierMask = []
-        }
-    }
-
-    private func reloadConfigurationMenuItem(in menu: NSMenu) -> NSMenuItem? {
-        if let identifiedItem = menu.items.first(where: { $0.identifier == Self.reloadConfigurationMenuItemIdentifier }) {
-            return identifiedItem
-        }
-
-        let reloadConfigurationTitle = String(
-            localized: "menu.app.reloadConfiguration",
-            defaultValue: "Reload Configuration"
-        )
-        return menu.items.first(where: { $0.title == reloadConfigurationTitle })
-    }
+        excludingWorkspaceId excludedWorkspaceId: UUID? = nil
+    ) -> Bool { false }
 
     @discardableResult
-    func reloadConfiguration(
-        soft: Bool = false,
-        source: String,
-        reloadSettingsFromFile: Bool = true,
-        preferredColorScheme: GhosttyConfig.ColorSchemePreference? = nil,
-        completion:
-            GhosttyApp.ConfigurationReloadCompletion? = nil,
-        commitCompletion:
-            GhosttyApp.ConfigurationReloadCommitCompletion? = nil
-    ) -> Bool {
-#if DEBUG
-        cmdrDebugLog("reload.config.request source=\(source) soft=\(soft)")
-#endif
-        return GhosttyApp.shared.reloadConfiguration(
-            soft: soft,
-            source: source,
-            reloadSettingsFromFile: reloadSettingsFromFile,
-            preferredColorScheme: preferredColorScheme,
-            completion: completion,
-            commitCompletion: commitCompletion
-        )
-    }
+    func toggleFocusedNotificationUnread(preferredWindow: NSWindow? = nil) -> Bool { false }
 
-    @MainActor
-    func reloadCmdrConfigStores(source: String) {
-        configStoreReloadCoordinator.reload(source: source)
-        reconcileSocketListenerConfiguration(source: source)
-        refreshCmdrConfigDiagnostics()
-    }
-
-    var reloadableConfigStores: [any CmdrConfigStoreReloading] {
-        mainWindowContexts.values.compactMap { $0.cmdrConfigStore }
-    }
-
-    func refreshWindowTitlesAfterConfigReload() {
-        refreshWindowTitlesAcrossMainWindows()
-    }
-
-    private func refreshGhosttyGotoSplitShortcuts() {
-        ghosttyGotoSplitLeftShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:left"
-        )
-        ghosttyGotoSplitRightShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:right"
-        )
-        ghosttyGotoSplitUpShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:up"
-        )
-        ghosttyGotoSplitDownShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:down"
-        )
-        ghosttyGotoSplitPreviousShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:previous"
-        )
-        ghosttyGotoSplitNextShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:next"
-        )
-    }
-
-    private func handleQuitShortcutWarning(
-        onCancel: (() -> Void)? = nil
-    ) -> Bool {
-        if let activeQuitConfirmationAlertPresenter {
-            if let onCancel {
-                activeQuitConfirmationAlertPresenter.joinCancellationAction(onCancel)
-            }
-            return true
-        }
-        let buildFlavor = BuildFlavor.current
-        let quitConfirmationStore = QuitConfirmationStore(defaults: .standard)
-        let confirmQuitMode = quitConfirmationStore.confirmQuitMode
-        let shouldEvaluateDirtyWorkspaces = Self.shouldEvaluateQuitConfirmationDirtyWorkspaces(
-            isQuitWarningConfirmed: false,
-            buildFlavor: buildFlavor,
-            confirmQuitMode: confirmQuitMode
-        )
-        let hasDirtyWorkspaces = shouldEvaluateDirtyWorkspaces
-            ? hasQuitConfirmationDirtyWorkspaces()
-            : false
-        if !quitConfirmationStore.shouldShowConfirmation(
-            isQuitWarningConfirmed: false,
-            hasDirtyWorkspaces: hasDirtyWorkspaces,
-            isDevBuild: buildFlavor == .dev
-        ) {
-            Self.requestApplicationTermination()
-            return true
-        }
-
-        presentQuitConfirmationAlert(ownsTerminateRequest: false) { [weak self] response, suppressionState in
-            if suppressionState == .on {
-                QuitConfirmationStore(defaults: .standard).setEnabled(false)
-            }
-
-            if response == .alertFirstButtonReturn {
-                // Mark as confirmed so applicationShouldTerminate does not show a
-                // second alert when NSApp.terminate re-enters the delegate callback.
-                self?.isQuitWarningConfirmed = true
-                AppDelegate.requestApplicationTermination()
-            } else {
-                onCancel?()
-            }
-        }
-        return true
-    }
-
-    /// Engages the real macOS login lock through the system login window
-    /// (`SACLockScreenImmediate`, with `CGSession -suspend` / display sleep as the
-    /// fallbacks for older or restricted systems), reusing the App's Sleepy Mode
-    /// power-control adapter. The lock is dispatched off the current event, so the
-    /// shortcut returns immediately and the request lands right after it.
     @discardableResult
-    func lockScreenNow() -> Bool {
-        Task { await SleepyModeController.shared.powerControls.lockMacNow() }
-        return true
-    }
+    func markFocusedNotificationAsOldestUnreadAndJumpToNextLatestUnread(preferredWindow: NSWindow? = nil) -> Bool { false }
 
-    /// Dispatches configured shortcuts using the event window’s focus and chord state.
+    func attachUpdateAccessory(to window: NSWindow) {}
+
+    @discardableResult
+    func toggleRightSidebarInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool { false }
+
+    private func handleCycleWorkspaceStatusShortcut(preferredWindow: NSWindow?) -> Bool { false }
+
+    private func sentryBreadcrumb(_ message: String, category: String, data: [String: Any] = [:]) {}
+
     private func handleCustomShortcut(event: NSEvent) -> Bool {
         guard event.type == .keyDown else {
             clearConfiguredShortcutChordState()
             return false
         }
-        // A recorder being armed must suppress every app-level shortcut so the
-        // keystroke reaches it to be rebound. The legacy in-app recorder signals
-        // this via `KeyboardShortcutRecorderActivity`; the live Settings UI uses
-        // the `CmdrSettingsUI` package recorder, which publishes its own armed
-        // flag (it cannot reach the app-target activity type). Honor both — or
-        // the numbered ⌃/⌘1–9 handler below silently eats keystrokes mid-record
-        // and the recorder never captures (issue #5189).
         guard !KeyboardShortcutRecorderActivity.isAnyRecorderActive,
               !RecorderHostButton.isActivelyRecording else {
             clearConfiguredShortcutChordState()
             return false
         }
-
-        if shortcutRoutingShouldBypassForPrintableOptionText(event: event) {
-            let shortcutWindow = resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
-            if shortcutResponderHasMarkedText(shortcutWindow?.firstResponder) {
-                clearConfiguredShortcutChordState()
-                return false
-            }
-        }
-
-        // `charactersIgnoringModifiers` can be nil for some synthetic NSEvents and certain special keys.
-        // Treat nil as "" and rely on keyCode/layout-aware fallback logic where needed.
-        // When a non-Latin input source is active (Korean, Chinese, Japanese, etc.),
-        // charactersIgnoringModifiers returns non-ASCII characters that never match
-        // Latin shortcut keys. Normalize via KeyboardLayout so downstream comparisons
-        // (Cmd+1-9, Ctrl+1-9, omnibar N/P, command palette, etc.) work correctly.
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if let pendingConfiguredShortcutChord,
-           pendingConfiguredShortcutChord.windowNumber == configuredShortcutChordWindowNumber(for: event) {
-            activeConfiguredShortcutChordPrefixForCurrentEvent = pendingConfiguredShortcutChord.firstStroke
-        } else {
-            activeConfiguredShortcutChordPrefixForCurrentEvent = nil
-        }
-        pendingConfiguredShortcutChord = nil
-        defer { activeConfiguredShortcutChordPrefixForCurrentEvent = nil; clearShortcutEventFocusContextCache(for: event) }
-
-        // While hint labels show, every key belongs to hint mode first.
-        if WindowHintController.shared.isActive {
-            if matchConfiguredShortcut(event: event, action: .showWindowHints) {
-                WindowHintController.shared.cancel()
-                return true
-            }
-            if WindowHintController.shared.interceptKeyDown(event, in: resolvedShortcutEventWindow(event) ?? NSApp.keyWindow) {
-                return true
-            }
-        }
-
-        if let textBoxShortcutTabManager = terminalTextShortcutBypassTabManagerBeforeContextResolution(
-            event: event,
-            normalizedFlags: flags.subtracting([.numericPad, .function, .capsLock])
-        ) {
-            textBoxShortcutTabManager.clearFocusedTerminalTextBoxHideEscapeArm()
-            return false
-        }
-
         let chars = KeyboardLayout.normalizedCharacters(for: event)
+        let normalizedFlags = flags.subtracting([.numericPad, .function, .capsLock])
         let hasControl = flags.contains(.control)
         let hasCommand = flags.contains(.command)
         let hasOption = flags.contains(.option)
         let isControlOnly = hasControl && !hasCommand && !hasOption
         let controlDChar = chars == "d" || event.characters == "\u{04}"
-        let isControlD = isControlOnly && (controlDChar || event.keyCode == 2)
-#if DEBUG
-        if isControlD {
-            writeChildExitKeyboardProbe(
-                [
-                    "probeAppShortcutCharsHex": childExitKeyboardProbeHex(event.characters),
-                    "probeAppShortcutCharsIgnoringHex": childExitKeyboardProbeHex(event.charactersIgnoringModifiers),
-                    "probeAppShortcutKeyCode": String(event.keyCode),
-                    "probeAppShortcutModsRaw": String(event.modifierFlags.rawValue),
-                ],
-                increments: ["probeAppShortcutCtrlDSeenCount": 1]
-            )
-        }
-#endif
-
-        // Don't steal shortcuts from close-confirmation alerts. Keep standard alert key
-        // equivalents working and avoid surprising actions while the confirmation is up.
-        let closeConfirmationTitles = [
-            String(localized: "dialog.closeWorkspace.title", defaultValue: "Close workspace?"),
-            String(localized: "dialog.closeWorkspaces.title", defaultValue: "Close workspaces?"),
-            String(localized: "dialog.closeTab.title", defaultValue: "Close tab?"),
-            String(localized: "dialog.closeOtherTabs.title", defaultValue: "Close other tabs?"),
-            String(localized: "dialog.closePane.title", defaultValue: "Close pane?"),
-            String(localized: "dialog.closeWindow.title", defaultValue: "Close window?"),
-        ]
-        let closeConfirmationPanel = NSApp.windows
-            .compactMap { $0 as? NSPanel }
-            .first { panel in
-                guard panel.isVisible, let root = panel.contentView else { return false }
-                return closeConfirmationTitles.contains { title in
-                    findStaticText(in: root, equals: title)
-                }
-            }
-        if let closeConfirmationPanel {
-            // Special-case: Cmd+D should confirm destructive close on alerts.
-            // XCUITest key events often hit the app-level local monitor first, so forward the key
-            // equivalent to the alert panel explicitly.
-            if matchShortcut(
-                event: event,
-                shortcut: StoredShortcut(key: "d", command: true, shift: false, option: false, control: false)
-            ),
-               let root = closeConfirmationPanel.contentView,
-               let closeButton = findButton(
-                   in: root,
-                   titled: String(localized: "common.close", defaultValue: "Close")
-               ) {
-                closeButton.performClick(nil)
-                return true
-            }
-            return false
-        }
-
-        if NSApp.modalWindow != nil || shortcutRoutingKeyWindow?.attachedSheet != nil {
-            return false
-        }
-
-        if browserFocusModePanelForShortcutEvent(event) != nil {
-#if DEBUG
-            cmdrDebugLog("browser.focusMode.shortcutMonitor.bypass \(debugShortcutRouteSnapshot(event: event))")
-#endif
-            return false
-        }
-
-        let normalizedFlags = flags.subtracting([.numericPad, .function, .capsLock])
         let commandPaletteTargetWindow = commandPaletteWindowForShortcutEvent(event)
-        let isPlainEscape = normalizedFlags.isEmpty && event.keyCode == 53
-        if !isPlainEscape {
-            let textBoxShortcutTabManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            textBoxShortcutTabManager?.clearFocusedTerminalTextBoxHideEscapeArm()
-        }
-        let commandPaletteShortcutWindow = shouldHandleCommandPaletteShortcutEvent(
-            event,
-            paletteWindow: commandPaletteTargetWindow
-        ) ? commandPaletteTargetWindow : nil
-        let commandPaletteVisibleInTargetWindow = commandPaletteShortcutWindow.map {
-            isCommandPaletteVisible(for: $0)
-        } ?? false
-        let commandPalettePendingOpenInTargetWindow = commandPaletteTargetWindow.map {
-            isCommandPalettePendingOpen(for: $0)
-        } ?? false
-        let commandPaletteOverlayVisibleInTargetWindow = commandPaletteTargetWindow.map {
-            isCommandPaletteOverlayPresented(in: $0)
-        } ?? false
-        let commandPaletteResponderActiveInTargetWindow = commandPaletteTargetWindow.map {
-            isCommandPaletteResponderActive(in: $0)
-        } ?? false
-        let commandPaletteInteractiveInTargetWindow =
-            commandPaletteVisibleInTargetWindow
-            || commandPaletteOverlayVisibleInTargetWindow
-            || commandPaletteResponderActiveInTargetWindow
-        let commandPaletteEffectiveInTargetWindow =
-            commandPaletteInteractiveInTargetWindow
-            || commandPalettePendingOpenInTargetWindow
-
-#if DEBUG
-        if event.keyCode == 36 || event.keyCode == 76 {
-            cmdrDebugLog(
-                "shortcut.return.raw " +
-                "interactive=\(commandPaletteInteractiveInTargetWindow ? 1 : 0) " +
-                "effective=\(commandPaletteEffectiveInTargetWindow ? 1 : 0) " +
-                "target={\(debugWindowToken(commandPaletteTargetWindow))} " +
-                "shortcutWindow={\(debugWindowToken(commandPaletteShortcutWindow))} " +
-                "responderTarget=\(commandPaletteResponderActiveInTargetWindow ? 1 : 0) " +
-                "overlayTarget=\(commandPaletteOverlayVisibleInTargetWindow ? 1 : 0) " +
-                "pendingTarget=\(commandPalettePendingOpenInTargetWindow ? 1 : 0) " +
-                "\(debugShortcutRouteSnapshot(event: event))"
-            )
-        }
-#endif
-
-        if isPlainEscape {
-            let activePaletteWindow = activeCommandPaletteWindow()
-            let escapePaletteWindow: NSWindow? = {
-                if let targetWindow = commandPaletteTargetWindow {
-                    guard commandPaletteEffectiveInTargetWindow else {
-                        return nil
-                    }
-                    return targetWindow
-                }
-                return activePaletteWindow
-            }()
-#if DEBUG
-            cmdrDebugLog(
-                "shortcut.escape route target={\(debugWindowToken(commandPaletteTargetWindow))} " +
-                "active={\(debugWindowToken(activePaletteWindow))} " +
-                "visibleTarget=\(commandPaletteVisibleInTargetWindow ? 1 : 0) " +
-                "pendingTarget=\(commandPalettePendingOpenInTargetWindow ? 1 : 0) " +
-                "overlayTarget=\(commandPaletteOverlayVisibleInTargetWindow ? 1 : 0) " +
-                "responderTarget=\(commandPaletteResponderActiveInTargetWindow ? 1 : 0) " +
-                "effectiveTarget=\(commandPaletteEffectiveInTargetWindow ? 1 : 0) " +
-                "\(debugShortcutRouteSnapshot(event: event))"
-            )
-            if commandPaletteTargetWindow != nil,
-               !commandPaletteVisibleInTargetWindow,
-               !commandPalettePendingOpenInTargetWindow,
-               (commandPaletteOverlayVisibleInTargetWindow || commandPaletteResponderActiveInTargetWindow) {
-                cmdrDebugLog(
-                    "shortcut.escape stateMismatch target={\(debugWindowToken(commandPaletteTargetWindow))} " +
-                    "overlayTarget=\(commandPaletteOverlayVisibleInTargetWindow ? 1 : 0) " +
-                    "responderTarget=\(commandPaletteResponderActiveInTargetWindow ? 1 : 0)"
-                )
-            }
-#endif
-            if let paletteWindow = escapePaletteWindow,
-               isCommandPaletteEffectivelyVisible(in: paletteWindow) {
-                if commandPaletteMarkedTextInput(in: paletteWindow) != nil {
-#if DEBUG
-                    cmdrDebugLog(
-                        "shortcut.escape imeMarkedTextBypass consumed=0 target={\(debugWindowToken(paletteWindow))}"
-                    )
-#endif
-                    return false
-                }
-                clearCommandPalettePendingOpen(for: paletteWindow)
-                beginCommandPaletteEscapeSuppression(for: paletteWindow)
-                NotificationCenter.default.post(name: .commandPaletteDismissRequested, object: paletteWindow)
-#if DEBUG
-                cmdrDebugLog("shortcut.escape paletteDismiss consumed=1 target={\(debugWindowToken(paletteWindow))}")
-#endif
-                return true
-            }
-            let suppressionWindow = commandPaletteTargetWindow
-                ?? event.window
-                ?? shortcutRoutingActiveWindow
-            if shouldConsumeSuppressedEscape(event: event, window: suppressionWindow) {
-#if DEBUG
-                cmdrDebugLog(
-                    "shortcut.escape suppressionConsume consumed=1 target={\(debugWindowToken(suppressionWindow))} " +
-                    "repeat=\(event.isARepeat ? 1 : 0)"
-                )
-#endif
-                return true
-            }
-            if let requestAge = recentCommandPaletteRequestAge(for: suppressionWindow) {
-                beginCommandPaletteEscapeSuppression(for: suppressionWindow)
-#if DEBUG
-                cmdrDebugLog(
-                    "shortcut.escape requestGraceConsume consumed=1 target={\(debugWindowToken(suppressionWindow))} " +
-                    "ageMs=\(Int(requestAge * 1000)) repeat=\(event.isARepeat ? 1 : 0)"
-                )
-#endif
-                return true
-            }
-#if DEBUG
-            cmdrDebugLog(
-                "shortcut.escape paletteDismiss consumed=0 target={\(debugWindowToken(commandPaletteTargetWindow))} " +
-                "active={\(debugWindowToken(activePaletteWindow))}"
-            )
-#endif
-        }
-
-        let paletteUsesInlineTextHandling = commandPaletteShortcutWindow.map { isCommandPaletteMultilineTextResponderActive(in: $0) } ?? false
-        let isAgentInboxReplyFieldFocused = commandPaletteShortcutWindow.map {
-            agentInboxReplyFieldWindow === $0
-        } ?? false
-
-        let paletteSelectionDelta = contextAwareCommandPaletteSelectionDelta(for: event)
-
-        if shouldRouteCommandPaletteSelectionNavigation(
-            delta: paletteSelectionDelta,
-            isInteractive: commandPaletteInteractiveInTargetWindow,
-            usesInlineTextHandling: paletteUsesInlineTextHandling,
-            isAgentInboxReplyFieldFocused: isAgentInboxReplyFieldFocused
-        ),
-           let delta = paletteSelectionDelta,
-           let paletteWindow = commandPaletteShortcutWindow {
-            NotificationCenter.default.post(name: .commandPaletteMoveSelection, object: paletteWindow, userInfo: ["delta": delta])
-            return true
-        }
-
-        let shouldRouteConfiguredPaletteSelection = commandPaletteShortcutWindow != nil && shouldRouteCommandPaletteSelectionNavigation(
-            delta: 1,
-            isInteractive: commandPaletteInteractiveInTargetWindow,
-            usesInlineTextHandling: paletteUsesInlineTextHandling,
-            isAgentInboxReplyFieldFocused: isAgentInboxReplyFieldFocused
-        )
-
-        if shouldRouteConfiguredPaletteSelection, let paletteWindow = commandPaletteShortcutWindow {
-            for (action, delta) in [(KeyboardShortcutSettings.Action.commandPaletteNext, 1), (.commandPalettePrevious, -1)] {
-                guard KeyboardShortcutSettings.shortcut(for: action).hasChord, matchConfiguredShortcut(event: event, action: action) else { continue }
-                NotificationCenter.default.post(name: .commandPaletteMoveSelection, object: paletteWindow, userInfo: ["delta": delta])
-                return true
-            }
-        }
-
-        if commandPaletteInteractiveInTargetWindow,
-           let paletteWindow = commandPaletteShortcutWindow {
-            let paletteFieldEditorHasMarkedText = commandPaletteFieldEditorHasMarkedText(in: paletteWindow)
-            let paletteSnapshot = mainWindowId(for: paletteWindow).map(commandPaletteSnapshot(windowId:)) ?? .empty
-            let paletteUsesInlineReturnHandling = paletteUsesInlineTextHandling
-            if isPlainEscape {
-                if paletteFieldEditorHasMarkedText {
-                    return false
-                }
-                NotificationCenter.default.post(name: .commandPaletteDismissRequested, object: paletteWindow)
-                return true
-            }
-
-            let shouldSubmitPalette = shouldSubmitCommandPaletteWithReturn(
-                keyCode: event.keyCode,
-                flags: event.modifierFlags,
-                mode: paletteSnapshot.mode
-            )
-#if DEBUG
-            if event.keyCode == 36 || event.keyCode == 76 {
-                cmdrDebugLog(
-                    "shortcut.palette.return target={\(debugWindowToken(paletteWindow))} " +
-                    "mode=\(paletteSnapshot.mode) " +
-                    "inline=\(paletteUsesInlineReturnHandling ? 1 : 0) " +
-                    "submit=\(shouldSubmitPalette ? 1 : 0) " +
-                    "marked=\(paletteFieldEditorHasMarkedText ? 1 : 0) " +
-                    "\(debugShortcutRouteSnapshot(event: event))"
-                )
-            }
-#endif
-            if paletteUsesInlineReturnHandling,
-               event.keyCode == 36 || event.keyCode == 76 {
-                return false
-            }
-            if shouldSubmitPalette {
-                if paletteFieldEditorHasMarkedText {
-                    return false
-                }
-                NotificationCenter.default.post(name: .commandPaletteSubmitRequested, object: paletteWindow)
-                return true
-            }
-        }
-
-        // Guard against stale browserAddressBarFocusedPanelId after focus transitions
-        // (e.g., split that doesn't properly blur the address bar). If the first responder
-        // is a terminal surface, the address bar can't be focused.
-        if browserAddressBarFocusedPanelId != nil,
-           (shortcutRoutingKeyWindow?.firstResponder).cmdrStrictOwningGhosttyView() != nil {
-#if DEBUG
-            let stalePanelToken = browserAddressBarFocusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            let firstResponderType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmdrDebugLog(
-                "browser.focus.addressBar.staleClear panel=\(stalePanelToken) " +
-                "reason=terminal_first_responder fr=\(firstResponderType)"
-            )
-#endif
-            browserAddressBarFocusedPanelId = nil
-            stopBrowserOmnibarSelectionRepeat()
-        }
-
-        let focusedAddressBarPanelIdInShortcutContext = focusedBrowserAddressBarPanelIdForShortcutEvent(event)
-        let hasFocusedAddressBarInShortcutContext = focusedAddressBarPanelIdInShortcutContext != nil
-
-        if shouldRouteConfiguredPaletteSelection, activeConfiguredShortcutChordPrefixForCurrentEvent == nil, armConfiguredShortcutChordIfNeeded(event: event, actions: [.commandPaletteNext, .commandPalettePrevious]) {
-            return true
-        }
-
-        if CmdrFeatureFlags.shared.isAgentInboxQuickViewEnabled,
-           matchConfiguredShortcut(event: event, action: .agentInbox) {
-            let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
-            requestAgentInbox(preferredWindow: targetWindow, source: "shortcut.agentInbox")
-            return true
-        }
-
-        if commandPaletteEffectiveInTargetWindow {
-            if matchConfiguredShortcut(event: event, action: .commandPalette) {
-                let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
-                requestCommandPaletteCommands(preferredWindow: targetWindow, source: "shortcut.commandPalette")
-                return true
-            }
-
-            if !hasFocusedAddressBarInShortcutContext,
-               matchConfiguredShortcut(event: event, action: .goToWorkspace) {
-                let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
-                requestCommandPaletteSwitcher(preferredWindow: targetWindow, source: "shortcut.goToWorkspace")
-                return true
-            }
-
-            if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
-               armConfiguredShortcutChordIfNeeded(event: event, actions: [.commandPalette]) {
-                return true
-            }
-
-            if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
-               !hasFocusedAddressBarInShortcutContext,
-               armConfiguredShortcutChordIfNeeded(event: event, actions: [.goToWorkspace]) {
-                return true
-            }
-        }
-
-        // Active marked text owns every non-Command event, regardless of which
-        // NSTextInputClient has focus. Command shortcuts remain available while
-        // composing because Command is not part of IME input sequences.
-        let shortcutWindowForMarkedText = resolvedShortcutEventWindow(event)
-            ?? event.window
-            ?? shortcutRoutingActiveWindow
-            ?? shortcutRoutingKeyWindow
-        let shortcutResponderForMarkedText = shortcutWindowForMarkedText?.firstResponder
-        if !normalizedFlags.contains(.command) {
-            if let ghosttyView = shortcutResponderForMarkedText.cmdrStrictOwningGhosttyView(),
-               ghosttyView.hasMarkedText() {
-                return false
-            }
-            if shortcutResponderHasMarkedText(shortcutResponderForMarkedText) {
-                return false
-            }
-        }
-
-        let globalSearchShortcut = globalSearchShortcutForRouting()
-        let matchesGlobalSearchShortcut = matchGlobalSearchShortcut(
-            event: event,
-            normalizedFlags: normalizedFlags
-        )
-        let commandPaletteConsumesShortcut = shouldConsumeShortcutWhileCommandPaletteVisible(
-            isCommandPaletteVisible: commandPaletteEffectiveInTargetWindow,
-            normalizedFlags: normalizedFlags, chars: chars, keyCode: event.keyCode
-        )
-        let commandPaletteCanRouteUnarmedGlobalSearch = commandPaletteEffectiveInTargetWindow && commandPaletteConsumesShortcut
-        let globalSearchUnarmedChordPrefixMatches = matchesUnarmedGlobalSearchChordPrefix(event, normalizedFlags: normalizedFlags)
-        switch routeVisibleGlobalSearchShortcut(event, normalizedFlags: normalizedFlags) {
-        case .handled:
-            return true
-        case .queryOwnsEvent:
-            return false
-        case .notApplicable:
-            break
-        }
-        if matchesGlobalSearchShortcut,
-           activeConfiguredShortcutChordPrefixForCurrentEvent != nil
-            || commandPaletteCanRouteUnarmedGlobalSearch {
-            toggleGlobalSearchPalette()
-            return true
-        }
-        if globalSearchUnarmedChordPrefixMatches,
-           commandPaletteCanRouteUnarmedGlobalSearch {
-            if globalSearchShortcutWhenClauseAllows(event: event),
-               armConfiguredShortcutChordIfNeeded(event: event, actions: [], shortcuts: [globalSearchShortcut]) { return true }
-        }
-        if commandPaletteConsumesShortcut { return true }
-        if commandPaletteEffectiveInTargetWindow,
-           activeConfiguredShortcutChordPrefixForCurrentEvent == nil { return false }
-
-        if isPlainEscape {
-            let escapeWindow = resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
-            let textBoxShortcutTabManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            if let escapeWindow,
-               isMainTerminalWindow(escapeWindow) {
-                if textBoxShortcutTabManager?.consumeFocusedTerminalTextBoxHideEscapeIfArmed(in: escapeWindow) == true {
-                    return true
-                }
-            } else {
-                textBoxShortcutTabManager?.clearFocusedTerminalTextBoxHideEscapeArm()
-            }
-            if escapeWindow?.firstResponder is TextBoxInputTextView {
-                return false
-            }
-        }
-
-        // When the notifications popover is open, Escape should dismiss it immediately.
-        if flags.isEmpty, event.keyCode == 53, titlebarAccessoryController.dismissNotificationsPopoverIfShown() {
-            return true
-        }
-
-        // When the notifications popover is showing an empty state, consume plain typing
-        // so key presses do not leak through into the focused terminal.
-        if flags.isDisjoint(with: [.command, .control, .option]),
-           titlebarAccessoryController.isNotificationsPopoverShown(),
-           (notificationStore?.notifications.isEmpty ?? false) {
-            return true
-        }
-
-        let canvasSurfaceDigitShortcutIsActive =
-            shortcutEventFocusContext(event).shortcutContext.bool(ShortcutContextKnownKey.workspaceCanvasLayout.rawValue) &&
-            shortcutWhenClauseAllows(action: .selectSurfaceByNumber, event: event) &&
-            numberedConfiguredShortcutDigit(event: event, action: .selectSurfaceByNumber) != nil
-
-        if !canvasSurfaceDigitShortcutIsActive,
-           let mode = rightSidebarModeShortcut(for: event),
-           let rightSidebarWindow = mainWindowForShortcutEvent(event) ?? event.window ?? shortcutRoutingActiveWindow,
-           shouldRouteRightSidebarModeShortcut(in: rightSidebarWindow) {
-            _ = focusRightSidebarInActiveMainWindow(
-                mode: mode,
-                focusFirstItem: true,
-                preferredWindow: rightSidebarWindow
-            )
-            return true
-        }
-
-        let hasEventWindowContext = shortcutEventHasAddressableWindow(event)
-        let didSynchronizeShortcutContext = synchronizeShortcutRoutingContext(event: event)
-        let eventWindowMayRouteAuxiliaryShortcut = cmdrWindowShouldOwnCloseShortcut(
-            resolvedShortcutEventWindow(event)
-        )
-        if hasEventWindowContext && !didSynchronizeShortcutContext && !eventWindowMayRouteAuxiliaryShortcut {
-            if handleDetachedInspectorCloseShortcutOutsideMainContext(event: event) {
-                return true
-            }
-#if DEBUG
-            cmdrDebugLog("handleCustomShortcut: unresolved event window context; bypassing app shortcut handling")
-#endif
-            return false
-        }
-        if handleFocusedFileExplorerOpenSelectionShortcut(
-            event,
-            preferredWindow: mainWindowForShortcutEvent(event) ?? resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
-        ) {
-            return true
-        }
-        if cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: self) { return true }
-        if handleSimulatorShortcutRouting(event) { return true }
-        if matchConfiguredShortcut(event: event, action: .find) {
-            if performFocusedDockShortcut(
-                .startFind,
-                action: .find,
-                event: event
-            ) {
-                return true
-            }
-            let shortcutWindow = resolvedShortcutEventWindow(event)
-            cmdrRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
-        }
-
-        // Keep keyboard routing deterministic after split close/reparent transitions:
-        // before processing shortcuts, converge first responder with the focused terminal panel.
-        if isControlD {
-#if DEBUG
-            let selected = tabManager?.selectedTabId?.uuidString.prefix(5) ?? "nil"
-            let focused = tabManager?.selectedWorkspace?.focusedPanelId?.uuidString.prefix(5) ?? "nil"
-            let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmdrDebugLog("shortcut.ctrlD stage=preReconcile selected=\(selected) focused=\(focused) fr=\(frType)")
-#endif
-            tabManager?.reconcileFocusedPanelFromFirstResponderForKeyboard()
-            #if DEBUG
-            let frAfterType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmdrDebugLog("shortcut.ctrlD stage=postReconcile fr=\(frAfterType)")
-            writeChildExitKeyboardProbe([:], increments: ["probeAppShortcutCtrlDPassedCount": 1])
-            #endif
-            // Ctrl+D belongs to the focused terminal surface; never treat it as an app shortcut.
-            return false
-        }
-        // Chrome-like omnibar navigation while holding Ctrl+N / Ctrl+P.
-        if let delta = controlOmnibarSelectionDelta(
-            hasFocusedAddressBar: hasFocusedAddressBarInShortcutContext,
-            flags: flags,
-            chars: chars
-        ),
-           let focusedAddressBarPanelIdInShortcutContext {
-            dispatchBrowserOmnibarSelectionMove(panelId: focusedAddressBarPanelIdInShortcutContext, delta: delta)
-            startBrowserOmnibarSelectionRepeatIfNeeded(
-                panelId: focusedAddressBarPanelIdInShortcutContext,
-                keyCode: event.keyCode,
-                delta: delta
-            )
-            return true
-        }
-
-        if let delta = browserOmnibarSelectionDeltaForArrowNavigation(
-            hasFocusedAddressBar: hasFocusedAddressBarInShortcutContext,
-            flags: event.modifierFlags,
-            keyCode: event.keyCode
-        ),
-           let focusedAddressBarPanelIdInShortcutContext {
-            dispatchBrowserOmnibarSelectionMove(panelId: focusedAddressBarPanelIdInShortcutContext, delta: delta)
-            return true
-        }
+        let hasFocusedAddressBarInShortcutContext = false
+        let globalSearchShortcut = KeyboardShortcutSettings.shortcut(for: .globalSearch)
+        let matchesGlobalSearchShortcut = matchConfiguredShortcut(event: event, shortcut: globalSearchShortcut)
 
         // Fast path for normal typing and terminal navigation keys (for example Up-arrow
         // history): after command-palette/notification handling and browser omnibar
@@ -15437,19 +7796,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // other chrome holds focus, and to the no-active-chord case so a configured
         // chord whose second stroke is Cmd+I/C/X/A still completes (issue #6776).
         if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
-           shouldRouteBrowserDocumentEditingCommandEquivalentThroughWebContentFirst(event),
-           shortcutEventFirstResponderOwnsBrowserWebView(event) {
-            return false
-        }
-
-        if !hasFocusedAddressBarInShortcutContext,
-           shouldRouteInlineVSCodeCommandPaletteShortcutThroughWebContentFirst(
-               event,
-               pageURL: shortcutEventBrowserPanel(event)?.webView.url
-           ) {
-            return false
-        }
-        if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
            globalSearchShortcut.hasChord,
            globalSearchShortcutWhenClauseAllows(event: event),
            armConfiguredShortcutChordIfNeeded(event: event, actions: [], shortcuts: [globalSearchShortcut]) {
@@ -15480,7 +7826,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             openPreferencesWindow(debugSource: "shortcut.openSettings")
             return true
         }
-        if handleCloudTeamPickerShortcut(event) { return true }
         if matchConfiguredShortcut(event: event, action: .reloadConfiguration) {
             reloadConfiguration(source: "shortcut.reloadConfiguration")
             return true
@@ -15523,13 +7868,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if CmdrFeatureFlags.shared.isWindowHintsEnabled,
-           matchConfiguredShortcut(event: event, action: .showWindowHints),
-           let window = mainWindowForShortcutEvent(event) {
-            _ = WindowHintController.shared.toggle(in: window)
-            return true
-        }
-
         if matchConfiguredShortcut(event: event, action: .newTab) {
 #if DEBUG
             cmdrDebugLog("shortcut.action name=newWorkspace \(debugShortcutRouteSnapshot(event: event))")
@@ -15562,17 +7900,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #if DEBUG
             cmdrDebugLog("shortcut.action name=newCloudWorkspace \(debugShortcutRouteSnapshot(event: event))")
 #endif
-            return performNewCloudWorkspaceOnResolvedMachineAction(
-                preferredWindow: mainWindowForShortcutEvent(event),
-                debugSource: "shortcut.cmdY"
-            )
+            return false
         }
 
         if matchConfiguredShortcut(event: event, action: .newCloudMachine) {
 #if DEBUG
             cmdrDebugLog("shortcut.action name=newCloudMachine \(debugShortcutRouteSnapshot(event: event))")
 #endif
-            return performNewCloudMachineAction(event: event, debugSource: "shortcut.cmdShiftY")
+            return false
         }
 
         // New Window: Cmd+Shift+N
@@ -15594,7 +7929,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         // Check Show Notifications shortcut
         if matchConfiguredShortcut(event: event, action: .showNotifications) {
-            toggleNotificationsPopover(animated: false, anchorView: fullscreenControlsViewModel?.notificationsAnchorView)
+            toggleNotificationsPopover(animated: false, anchorView: nil)
             return true
         }
 
@@ -15679,16 +8014,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             markFocusedNotificationAsOldestUnreadAndJumpToNextLatestUnread(
                 preferredWindow: mainWindowForShortcutEvent(event)
             )
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .markAllNotificationsRead) {
-            notificationStore?.markAllRead()
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .clearAllNotifications) {
-            notificationStore?.clearAll()
             return true
         }
 
@@ -15942,13 +8267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        // The Close Tab shortcut must close the focused panel even if first-responder
-        // momentarily lags on a browser NSTextView during split focus transitions.
         if matchConfiguredShortcut(event: event, action: .closeTab) {
-            let panels = allLiveBrowserPanels()
-            if closeDetachedInspectorWindowForCloseShortcut(event: event, panels: panels) {
-                return true
-            }
             let routedManager = tabManagerForFocusedCloseShortcut(event: event)
             // Browser popup windows primarily intercept the configured Close Tab shortcut
             // in BrowserPopupPanel. This AppDelegate path is a fallback for cases where
@@ -16147,15 +8466,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             let moved = AppDelegate.moveMainAreaPaneFocus(.previous, tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-            if moved, let workspace = routedTabs?.selectedWorkspace {
-                GotoSplitCycleUITestSupport().recordCycleMoveIfNeeded(
-                    tabManager: routedTabs,
-                    tabId: workspace.id,
-                    forward: false
-                )
-            }
-#endif
             return true
         }
 
@@ -16170,15 +8480,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             let moved = AppDelegate.moveMainAreaPaneFocus(.next, tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-            if moved, let workspace = routedTabs?.selectedWorkspace {
-                GotoSplitCycleUITestSupport().recordCycleMoveIfNeeded(
-                    tabManager: routedTabs,
-                    tabId: workspace.id,
-                    forward: true
-                )
-            }
-#endif
             return true
         }
 
@@ -16263,18 +8564,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if handlePaneSizingShortcut(event: event, equalize: equalizeSplitsMatches && !matchingExplicitActionShouldPreemptEqualizeDefault) {
             return true
         }
-        // Canvas layout actions share one executor with the palette, View
-        // menu, and the canvas.* socket verbs.
-        for action in KeyboardShortcutSettings.Action.canvasActions {
-            if matchConfiguredShortcut(event: event, action: action),
-               let canvasAction = action.canvasAction {
-                if let workspace = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager.selectedWorkspace
-                    ?? tabManager?.selectedWorkspace {
-                    CanvasActionExecutor(workspace: workspace).perform(canvasAction)
-                }
-                return true
-            }
-        }
         // Configured split actions.
         if matchConfiguredShortcut(event: event, action: .splitRight) {
 #if DEBUG
@@ -16335,7 +8624,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             ) {
                 return true
             }
-            _ = performBrowserSplitShortcut(direction: .right)
             return true
         }
 
@@ -16351,7 +8639,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             ) {
                 return true
             }
-            _ = performBrowserSplitShortcut(direction: .down)
             return true
         }
 
@@ -16409,36 +8696,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if matchConfiguredShortcut(event: event, action: .focusBrowserAddressBar) {
-            if let dock = focusedDockStoreForShortcut(
-                action: .focusBrowserAddressBar,
-                preferredWindow: event.window
-            ),
-            let focusedPanelId = dock.focusedPanelId,
-            let focusedBrowser = dock.browserPanel(
-                for: focusedPanelId
-            ) {
-                focusBrowserAddressBar(in: focusedBrowser)
-                return true
-            }
-            let routedManager = preferredMainWindowContextForShortcutRouting(
-                event: event
-            )?.tabManager ?? tabManager
-            if let focusedPanel = routedManager?.focusedWorkspaceBrowserPanel {
-                focusBrowserAddressBar(in: focusedPanel)
-                return true
-            }
-
-            if let browserAddressBarFocusedPanelId,
-               focusBrowserAddressBar(panelId: browserAddressBarFocusedPanelId) {
-                return true
-            }
-
-            if openBrowserAndFocusAddressBar(insertAtEnd: true) != nil {
-                return true
-            }
-        }
-
         if matchConfiguredShortcut(event: event, action: .focusHistoryBack) {
             if performFocusedDockShortcut(
                 .focusHistoryBack,
@@ -16484,122 +8741,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if matchConfiguredShortcut(event: event, action: .toggleBrowserFocusMode) {
-            // Reached only when focus mode is off (the active-focus-mode bypass
-            // returns earlier), so this enters focus mode for the focused browser.
-            // Exit stays double-Escape, which is forwarded to the page first.
-            guard let focusedBrowserPanel = shortcutEventBrowserPanel(event),
-                  focusedBrowserPanel.canToggleBrowserFocusMode else {
-                return false
-            }
-            _ = focusedBrowserPanel.toggleBrowserFocusMode(reason: "configuredShortcut", focusWebView: true)
-            return true
-        }
-        if let handled = handleBrowserDesignModeShortcut(event) { return handled }
-        if matchConfiguredShortcut(event: event, action: .browserBack) {
-            guard let focusedBrowserPanel = shortcutEventBrowserPanel(event) else {
-                return false
-            }
-            focusedBrowserPanel.goBack()
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .browserForward) {
-            guard let focusedBrowserPanel = shortcutEventBrowserPanel(event) else {
-                return false
-            }
-            focusedBrowserPanel.goForward()
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .browserReload) {
-            guard let focusedBrowserPanel = shortcutEventBrowserPanel(event) else {
-                return false
-            }
-            reloadBrowserPanelForShortcut(focusedBrowserPanel)
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .browserHardReload) {
-            guard let focusedBrowserPanel = shortcutEventBrowserPanel(event) else {
-                return false
-            }
-            hardReloadBrowserPanelForShortcut(focusedBrowserPanel)
-            return true
-        }
-
-        // Safari defaults:
-        // - Option+Command+I => Show/Toggle Web Inspector
-        // - Option+Command+C => Show JavaScript Console
-        if matchConfiguredShortcut(event: event, action: .toggleBrowserDeveloperTools) {
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "toggle.pre", event: event)
-#endif
-            let didHandle = shortcutEventBrowserPanel(event)?.toggleDeveloperTools() ?? false
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "toggle.post", event: event, didHandle: didHandle)
-            DispatchQueue.main.async { [weak self] in
-                self?.logDeveloperToolsShortcutSnapshot(phase: "toggle.tick", didHandle: didHandle)
-            }
-#endif
-            if !didHandle { NSSound.beep() }
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .showBrowserJavaScriptConsole) {
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "console.pre", event: event)
-#endif
-            let didHandle = shortcutEventBrowserPanel(event)?.showDeveloperToolsConsole() ?? false
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "console.post", event: event, didHandle: didHandle)
-            DispatchQueue.main.async { [weak self] in
-                self?.logDeveloperToolsShortcutSnapshot(phase: "console.tick", didHandle: didHandle)
-            }
-#endif
-            if !didHandle { NSSound.beep() }
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .toggleReactGrab) {
-            if performFocusedDockShortcut(
-                .toggleReactGrab,
-                action: .toggleReactGrab,
-                event: event
-            ) {
-                return true
-            }
-            let didHandle = tabManager?.toggleReactGrabFromCurrentFocus() ?? false
-            if !didHandle { NSSound.beep() }
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .browserZoomIn) { return performBrowserOrTextPreviewZoomShortcut(event: event, action: .browserZoomIn) }
-
-        if matchConfiguredShortcut(event: event, action: .browserZoomOut) { return performBrowserOrTextPreviewZoomShortcut(event: event, action: .browserZoomOut) }
-
-        if matchConfiguredShortcut(event: event, action: .browserZoomReset) { return performBrowserOrTextPreviewZoomShortcut(event: event, action: .browserZoomReset) }
-        if matchConfiguredShortcut(event: event, action: .toggleFileEditorWordWrap) { return shortcutFocusedSavingTextView(in: resolvedShortcutEventWindow(event))?.toggleFilePreviewWordWrap() ?? false }
-        if matchConfiguredShortcut(event: event, action: .markdownZoomIn) {
-            return shortcutEventMarkdownPanel(event)?.zoomIn() ?? false
-        }
-
-        if matchConfiguredShortcut(event: event, action: .markdownZoomOut) {
-            return shortcutEventMarkdownPanel(event)?.zoomOut() ?? false
-        }
-
-        if matchConfiguredShortcut(event: event, action: .markdownZoomReset) {
-            return shortcutEventMarkdownPanel(event)?.resetZoom() ?? false
-        }
 
         if matchConfiguredShortcut(event: event, action: .findInDirectory) {
             return focusFileSearchInActiveMainWindow(preferredWindow: resolvedShortcutEventWindow(event))
         }
 
         if matchConfiguredShortcut(event: event, action: .findNext) {
-            guard !shouldLetFocusedBrowserOwnFindShortcut(event) else {
-                return false
-            }
             if performFocusedDockShortcut(
                 .findNext,
                 action: .findNext,
@@ -16613,9 +8760,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         if matchConfiguredShortcut(event: event, action: .findPrevious) {
-            guard !shouldLetFocusedBrowserOwnFindShortcut(event) else {
-                return false
-            }
             if performFocusedDockShortcut(
                 .findPrevious,
                 action: .findPrevious,
@@ -16629,9 +8773,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         if matchConfiguredShortcut(event: event, action: .hideFind) {
-            guard !shouldLetFocusedBrowserOwnFindShortcut(event) else {
-                return false
-            }
             if performFocusedDockShortcut(
                 .hideFind,
                 action: .hideFind,
@@ -16667,19 +8808,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if matchConfiguredShortcut(event: event, action: .reopenClosedWorkspace) {
             let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             _ = reopenMostRecentlyClosedWorkspace(preferredTabManager: routedManager)
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .reopenClosedBrowserPanel) {
-            if performFocusedDockShortcut(
-                .reopenClosedPanel,
-                action: .reopenClosedBrowserPanel,
-                event: event
-            ) {
-                return true
-            }
-            let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            _ = reopenMostRecentlyClosedItem(preferredTabManager: routedManager)
             return true
         }
 
@@ -16794,45 +8922,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func logBrowserZoomShortcutTrace(
         stage: String,
         event: NSEvent,
-        flags: NSEvent.ModifierFlags,
         chars: String,
-        action: BrowserZoomShortcutAction? = nil,
+        flags: NSEvent.ModifierFlags,
+        action: BrowserZoomShortcutAction?,
         handled: Bool? = nil
     ) {
-        guard browserZoomShortcutTraceCandidate(
-            flags: flags,
-            chars: chars,
-            keyCode: event.keyCode,
-            literalChars: event.characters
-        ) else {
-            return
-        }
-
-        let keyWindow = NSApp.keyWindow
-        let firstResponderType = keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        let panel = tabManager?.focusedBrowserPanel
-        let panelToken = panel.map { String($0.id.uuidString.prefix(8)) } ?? "nil"
-        let panelZoom = panel?.webView.pageZoom ?? -1
-        var line =
-            "zoom.shortcut stage=\(stage) event=\(NSWindow.keyDescription(event)) " +
-            "chars='\(chars)' flags=\(browserZoomShortcutTraceFlagsString(flags)) " +
-            "action=\(browserZoomShortcutTraceActionString(action)) keyWin=\(keyWindow?.windowNumber ?? -1) " +
-            "fr=\(firstResponderType) panel=\(panelToken) zoom=\(String(format: "%.3f", panelZoom)) " +
-            "addrBarId=\(browserAddressBarFocusedPanelId?.uuidString.prefix(8) ?? "nil")"
-        if let handled {
-            line += " handled=\(handled ? 1 : 0)"
-        }
-        cmdrDebugLog(line)
+        cmdrDebugLog("zoom.shortcut stage=\(stage) event=\(NSWindow.keyDescription(event))")
     }
 
-    private func browserFocusStateSnapshot() -> String {
-        let selected = tabManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let focused = tabManager?.selectedWorkspace?.focusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let addressBar = browserAddressBarFocusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let keyWindow = NSApp.keyWindow?.windowNumber ?? -1
-        let firstResponderType = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        return "selected=\(selected) focused=\(focused) addr=\(addressBar) keyWin=\(keyWindow) fr=\(firstResponderType)"
-    }
+    private func browserFocusStateSnapshot() -> String { "" }
 
     private func redactedDebugURL(_ url: URL?) -> String {
         guard let url else { return "nil" }
@@ -16849,532 +8947,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @discardableResult
     func focusBrowserAddressBar(panelId: UUID) -> Bool {
-        guard let tabManager,
-              let workspace = tabManager.selectedWorkspace,
-              let panel = workspace.browserPanel(for: panelId) else {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.route panel=\(panelId.uuidString.prefix(5)) " +
-                "result=miss \(browserFocusStateSnapshot())"
-            )
-#endif
-            return false
-        }
-#if DEBUG
-        cmdrDebugLog(
-            "browser.focus.addressBar.route panel=\(panel.id.uuidString.prefix(5)) " +
-            "workspace=\(workspace.id.uuidString.prefix(5)) result=hit \(browserFocusStateSnapshot())"
-        )
-#endif
-        workspace.focusPanel(panel.id)
-#if DEBUG
-        let focusedAfter = workspace.focusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        cmdrDebugLog(
-            "browser.focus.addressBar.route panel=\(panel.id.uuidString.prefix(5)) " +
-            "workspace=\(workspace.id.uuidString.prefix(5)) focusedAfter=\(focusedAfter)"
-        )
-#endif
-        return focusBrowserAddressBar(in: panel)
+        false
     }
 
     @discardableResult
     func openBrowserAndFocusAddressBar(url: URL? = nil, insertAtEnd: Bool = false) -> UUID? {
-        guard BrowserAvailabilitySettings.isEnabled() else {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.openAndFocus result=blocked_browser_disabled " +
-                "insertAtEnd=\(insertAtEnd ? 1 : 0) url=\(redactedDebugURL(url))"
-            )
-#endif
-            return nil
-        }
-
-        let preferredProfileID =
-            tabManager?.focusedBrowserPanel?.profileID
-            ?? tabManager?.selectedWorkspace?.preferredBrowserProfileID
-        guard let panelId = tabManager?.openBrowser(
-            url: url,
-            preferredProfileID: preferredProfileID,
-            insertAtEnd: insertAtEnd
-        ) else {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.openAndFocus result=open_failed insertAtEnd=\(insertAtEnd ? 1 : 0) " +
-                "url=\(redactedDebugURL(url)) \(browserFocusStateSnapshot())"
-            )
-#endif
-            return nil
-        }
-#if DEBUG
-        cmdrDebugLog(
-            "browser.focus.openAndFocus result=open_ok panel=\(panelId.uuidString.prefix(5)) " +
-            "insertAtEnd=\(insertAtEnd ? 1 : 0) url=\(redactedDebugURL(url))"
-        )
-#endif
-#if DEBUG
-        let didFocus = focusBrowserAddressBar(panelId: panelId)
-        cmdrDebugLog(
-            "browser.focus.openAndFocus result=focus_request panel=\(panelId.uuidString.prefix(5)) " +
-            "focused=\(didFocus ? 1 : 0) \(browserFocusStateSnapshot())"
-        )
-#else
-        _ = focusBrowserAddressBar(panelId: panelId)
-#endif
-        return panelId
+        nil
     }
 
     @discardableResult
     func openSidebarExtensionBrowser(from anchorView: NSView?, title: String) -> UUID? {
-        // Defensive gate: the extensions browser is part of the experimental
-        // Extensions feature. Its entry points are hidden while disabled, but
-        // guard here too so no other path can open it.
-        guard CmdrExtensionSidebarSelection.isEnabled else { return nil }
-        let preferredWindow = anchorView?.window ?? shortcutRoutingActiveWindow
-        let targetTabManager = synchronizeActiveMainWindowContext(preferredWindow: preferredWindow)
-        guard let workspace = targetTabManager?.selectedWorkspace,
-              let paneId = workspace.bonsplitController.focusedPaneId ?? workspace.bonsplitController.allPaneIds.first else {
-            return nil
-        }
-
-        return workspace.newSidebarExtensionBrowserSurface(
-            inPane: paneId,
-            title: title,
-            focus: true
-        )?.id
-    }
-
-    @discardableResult
-    func focusBrowserAddressBar(in panel: BrowserPanel) -> Bool {
-        guard let requestId = panel.requestAddressBarFocus(
-            selectionIntent: .selectAll
-        ) else {
-            if browserAddressBarFocusedPanelId == panel.id {
-                browserAddressBarFocusedPanelId = nil
-            }
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.request panel=\(panel.id.uuidString.prefix(5)) " +
-                "result=chromeless \(browserFocusStateSnapshot())"
-            )
-#endif
-            return false
-        }
-#if DEBUG
-        cmdrDebugLog(
-            "browser.focus.addressBar.request panel=\(panel.id.uuidString.prefix(5)) " +
-            "request=\(requestId.uuidString.prefix(8)) \(browserFocusStateSnapshot())"
-        )
-#endif
-        browserAddressBarFocusedPanelId = panel.id
-#if DEBUG
-        cmdrDebugLog(
-            "browser.focus.addressBar.sticky panel=\(panel.id.uuidString.prefix(5)) " +
-            "request=\(requestId.uuidString.prefix(8)) \(browserFocusStateSnapshot())"
-        )
-#endif
-        NotificationCenter.default.post(name: .browserFocusAddressBar, object: panel.id)
-#if DEBUG
-        cmdrDebugLog(
-            "browser.focus.addressBar.notify panel=\(panel.id.uuidString.prefix(5)) " +
-            "request=\(requestId.uuidString.prefix(8))"
-        )
-#endif
-        return true
+        nil
     }
 
     func focusedBrowserAddressBarPanelId() -> UUID? {
-        browserAddressBarFocusedPanelId
+        nil
     }
 
-    func focusedBrowserOmnibarField(for event: NSEvent, in window: NSWindow?) -> OmnibarNativeTextField? {
-        let panelId = focusedBrowserAddressBarPanelIdForShortcutEvent(event)
-        return browserOmnibarField(panelId: panelId, in: window)
-    }
-
-    func clearBrowserAddressBarFocus(panelId: UUID, reason: String) {
-        guard browserAddressBarFocusedPanelId == panelId else { return }
-        browserAddressBarFocusedPanelId = nil
-        stopBrowserOmnibarSelectionRepeat()
-#if DEBUG
-        cmdrDebugLog("addressBar CLEAR panelId=\(panelId.uuidString.prefix(8)) reason=\(reason)")
-#endif
-    }
+    func clearBrowserAddressBarFocus(panelId: UUID, reason: String) {}
 
     func focusedBrowserAddressBarPanelIdForShortcutEvent(_ event: NSEvent) -> UUID? {
-        let shortcutWindow = resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
-        let shortcutResponder = shortcutWindow?.firstResponder
-        let responderPanelId = isBrowserOmnibarResponder(shortcutResponder)
-            ? browserOmnibarPanelId(for: shortcutResponder)
-            : nil
-
-        guard let context = preferredMainWindowContextForShortcutRouting(event: event) else {
-#if DEBUG
-            let candidatePanelId = responderPanelId ?? browserAddressBarFocusedPanelId
-            guard let candidatePanelId else { return nil }
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(candidatePanelId.uuidString.prefix(5)) " +
-                "accepted=0 reason=no_context event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return nil
-        }
-
-        let intentPanelId = browserAddressBarIntentPanelId(in: context, window: shortcutWindow)
-        guard let panelId = responderPanelId ?? browserAddressBarFocusedPanelId ?? intentPanelId else { return nil }
-
-        guard let panel = browserAddressBarShortcutPanel(
-            panelId: panelId,
-            in: context
-        ) else {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
-                "accepted=0 reason=panel_not_in_active_host " +
-                "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-                "event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return nil
-        }
-
-        if let responderPanelId {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(responderPanelId.uuidString.prefix(5)) " +
-                "accepted=1 reason=omnibar_responder " +
-                "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-                "event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return responderPanelId
-        }
-
-        if intentPanelId == panelId, browserAddressBarFocusedPanelId == nil {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
-                "accepted=1 reason=addressbar_intent " +
-                "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-                "event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return panelId
-        }
-
-        let liveOmnibarFieldExists = browserOmnibarField(panelId: panelId, in: shortcutWindow) != nil
-        let trackedPanelMatchesShortcutResponder = browserPanel(panel, ownsShortcutResponder: shortcutResponder, in: shortcutWindow)
-        let trackingContext = BrowserAddressBarTrackingContext(
-            trackedPanelMatchesWebView: trackedPanelMatchesShortcutResponder,
-            omnibarResponderActive: false,
-            preferredFocusIntentIsAddressBar: panel.preferredFocusIntent == .addressBar,
-            suppressesWebViewFocus: panel.shouldSuppressWebViewFocus(),
-            pointerInitiatedWebFocus: false,
-            liveOmnibarFieldExists: liveOmnibarFieldExists
-        )
-        if shouldPreserveBrowserAddressBarTrackingDuringWebViewFocus(trackingContext) {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
-                "accepted=1 reason=tracked_omnibar_field " +
-                "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-                "event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return panelId
-        }
-
-        if shouldPreserveBrowserAddressBarTrackingDuringTransientShortcutResponder(
-            for: panel,
-            responder: shortcutResponder,
-            in: shortcutWindow,
-            liveOmnibarFieldExists: liveOmnibarFieldExists
-        ) {
-#if DEBUG
-            cmdrDebugLog(
-                "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
-                "accepted=1 reason=transient_omnibar_focus " +
-                "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-                "event=\(NSWindow.keyDescription(event))"
-            )
-#endif
-            return panelId
-        }
-
-#if DEBUG
-        let focusedPanel = browserAddressBarShortcutFocusedPanelId(in: context)
-            .map { String($0.uuidString.prefix(5)) } ?? "nil"
-        cmdrDebugLog(
-            "browser.focus.addressBar.shortcutContext panel=\(panelId.uuidString.prefix(5)) " +
-            "accepted=0 reason=responder_not_omnibar responder=\(shortcutResponder.map { String(describing: type(of: $0)) } ?? "nil") " +
-            "pending=\(panel.pendingAddressBarFocusRequestId != nil ? 1 : 0) focusedPanel=\(focusedPanel) " +
-            "host=\(browserAddressBarShortcutHostDescription(in: context)) " +
-            "event=\(NSWindow.keyDescription(event))"
-        )
-#endif
-        return nil
-    }
-
-    private func shouldPreserveBrowserAddressBarTrackingDuringTransientShortcutResponder(
-        for panel: BrowserPanel,
-        responder: NSResponder?,
-        in window: NSWindow?,
-        liveOmnibarFieldExists: Bool
-    ) -> Bool {
-        guard browserAddressBarFocusedPanelId == panel.id else { return false }
-        guard panel.preferredFocusIntent == .addressBar else { return false }
-        guard panel.shouldSuppressWebViewFocus() ||
-            liveOmnibarFieldExists ||
-            panel.pendingAddressBarFocusRequestId != nil else {
-            return false
-        }
-
-        guard let responder else { return true }
-        if let window, responder === window {
-            return true
-        }
-        if responder is NSWindow {
-            return true
-        }
-        if browserOmnibarPanelId(for: responder) == panel.id {
-            return true
-        }
-        if responder.cmdrStrictOwningGhosttyView() != nil {
-            return false
-        }
-        if responder is NSTextView || responder is NSTextField {
-            return false
-        }
-        if let window, panel.ownedFocusIntent(for: responder, in: window) != nil {
-            return false
-        }
-        return false
-    }
-
-    private func browserAddressBarIntentPanelId(
-        in context: MainWindowContext,
-        window: NSWindow?
-    ) -> UUID? {
-        guard let panel = focusedBrowserAddressBarShortcutPanel(in: context),
-              panel.preferredFocusIntent == .addressBar,
-              let field = browserOmnibarField(panelId: panel.id, in: window) else {
-            return nil
-        }
-
-        guard panel.shouldSuppressWebViewFocus() || field.currentEditor() != nil else {
-            return nil
-        }
-        return panel.id
-    }
-
-    private func browserAddressBarShortcutPanel(
-        panelId: UUID,
-        in context: MainWindowContext
-    ) -> BrowserPanel? {
-        if let mode = context.keyboardFocusCoordinator.activeRightSidebarMode {
-            guard mode == .dock else { return nil }
-            return existingWindowDock(forWindowId: context.windowId)?
-                .browserPanel(for: panelId)
-        }
-        return context.tabManager.selectedWorkspace?
-            .browserPanel(for: panelId)
-    }
-
-    private func focusedBrowserAddressBarShortcutPanel(
-        in context: MainWindowContext
-    ) -> BrowserPanel? {
-        guard let panelId = browserAddressBarShortcutFocusedPanelId(
-            in: context
-        ) else {
-            return nil
-        }
-        return browserAddressBarShortcutPanel(
-            panelId: panelId,
-            in: context
-        )
-    }
-
-    private func browserAddressBarShortcutFocusedPanelId(
-        in context: MainWindowContext
-    ) -> UUID? {
-        if let mode = context.keyboardFocusCoordinator.activeRightSidebarMode {
-            guard mode == .dock else { return nil }
-            return existingWindowDock(forWindowId: context.windowId)?
-                .focusedPanelId
-        }
-        return context.tabManager.selectedWorkspace?.focusedPanelId
-    }
-
-    private func browserAddressBarShortcutHostDescription(
-        in context: MainWindowContext
-    ) -> String {
-        if let mode = context.keyboardFocusCoordinator.activeRightSidebarMode {
-            if mode == .dock {
-                return "windowDock=\(context.windowId.uuidString.prefix(5))"
-            }
-            return "rightSidebar=\(mode.rawValue)"
-        }
-        let workspaceId = context.tabManager.selectedWorkspace?.id
-            .uuidString.prefix(5) ?? "nil"
-        return "workspace=\(workspaceId)"
-    }
-
-    private func browserPanel(
-        _ panel: BrowserPanel,
-        ownsShortcutResponder responder: NSResponder?,
-        in window: NSWindow?
-    ) -> Bool {
-        guard let responder, let window else { return false }
-        if browserOmnibarPanelId(for: responder) == panel.id {
-            return true
-        }
-        if case .browser(.webView)? = panel.ownedFocusIntent(for: responder, in: window) {
-            return true
-        }
-        return false
-    }
-
-    private func browserOmnibarOwnerView(for responder: NSResponder?) -> NSView? {
-        guard let responder else { return nil }
-
-        if let textView = responder as? NSTextView,
-           textView.isFieldEditor,
-           let delegateView = textView.delegate as? NSView,
-           delegateView.identifier == browserOmnibarTextFieldIdentifier {
-            return delegateView
-        }
-
-        let ownerView = keyRoutingOwnerView(for: responder)
-        guard ownerView?.identifier == browserOmnibarTextFieldIdentifier else { return nil }
-        return ownerView
-    }
-
-    private func isBrowserOmnibarResponder(_ responder: NSResponder?) -> Bool {
-        guard let ownerView = browserOmnibarOwnerView(for: responder) else { return false }
-
-        if let fieldEditor = responder as? NSTextView,
-           fieldEditor.isFieldEditor {
-            return (ownerView as? NSTextField)?.currentEditor() === fieldEditor
-        }
-
-        return true
-    }
-
-    private func shouldPreserveBrowserAddressBarTracking(
-        for panel: BrowserPanel,
-        trackedPanelMatchesWebView: Bool,
-        pointerInitiatedWebFocus: Bool = false,
-        in window: NSWindow? = nil
-    ) -> Bool {
-        guard browserAddressBarFocusedPanelId == panel.id else { return false }
-        let resolvedWindow = window ?? panel.webView.window
-        let trackingContext = BrowserAddressBarTrackingContext(
-            trackedPanelMatchesWebView: trackedPanelMatchesWebView,
-            omnibarResponderActive: isBrowserOmnibarResponder(resolvedWindow?.firstResponder),
-            preferredFocusIntentIsAddressBar: panel.preferredFocusIntent == .addressBar,
-            suppressesWebViewFocus: panel.shouldSuppressWebViewFocus(),
-            pointerInitiatedWebFocus: pointerInitiatedWebFocus,
-            liveOmnibarFieldExists: browserOmnibarField(panelId: panel.id, in: resolvedWindow) != nil
-        )
-        return shouldPreserveBrowserAddressBarTrackingDuringWebViewFocus(trackingContext)
+        nil
     }
 
     @discardableResult
     func requestBrowserAddressBarFocus(panelId: UUID) -> Bool {
-        focusBrowserAddressBar(panelId: panelId)
+        false
     }
-
-    private func controlOmnibarSelectionDelta(
-        hasFocusedAddressBar: Bool,
-        flags: NSEvent.ModifierFlags,
-        chars: String
-    ) -> Int? {
-        browserOmnibarSelectionDeltaForControlNavigation(
-            hasFocusedAddressBar: hasFocusedAddressBar,
-            flags: flags,
-            chars: chars
-        )
-    }
-
-    private func dispatchBrowserOmnibarSelectionMove(panelId: UUID, delta: Int) {
-        browserOmnibarSelectionRepeat.dispatchSelectionMove(panelID: panelId, delta: delta)
-    }
-
-    private func startBrowserOmnibarSelectionRepeatIfNeeded(panelId: UUID, keyCode: UInt16, delta: Int) {
-        browserOmnibarSelectionRepeat.startRepeatIfNeeded(panelID: panelId, keyCode: keyCode, delta: delta)
-    }
-
-    private func stopBrowserOmnibarSelectionRepeat() {
-        browserOmnibarSelectionRepeat.stopRepeat()
-    }
-
-    private func handleBrowserOmnibarSelectionRepeatLifecycleEvent(_ event: NSEvent) {
-        switch event.type {
-        case .keyUp:
-            browserOmnibarSelectionRepeat.noteKeyUp(keyCode: event.keyCode)
-        case .flagsChanged:
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            browserOmnibarSelectionRepeat.noteFlagsChanged(
-                shouldContinue: browserOmnibarShouldContinueControlNavigationRepeat(flags: flags),
-                flagsRawValue: flags.rawValue
-            )
-        default:
-            break
-        }
-    }
-
-#if DEBUG
-    private func developerToolsShortcutProbeKind(event: NSEvent) -> String? {
-        guard event.type == .keyDown else { return nil }
-        if matchShortcut(event: event, shortcut: KeyboardShortcutSettings.shortcut(for: .toggleBrowserDeveloperTools)) {
-            return "toggle.configured"
-        }
-        if matchShortcut(event: event, shortcut: KeyboardShortcutSettings.shortcut(for: .showBrowserJavaScriptConsole)) {
-            return "console.configured"
-        }
-
-        let chars = (event.charactersIgnoringModifiers ?? "").lowercased()
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags == [.command, .option] {
-            if chars == "i" || event.keyCode == 34 {
-                return "toggle.literal"
-            }
-            if chars == "c" || event.keyCode == 8 {
-                return "console.literal"
-            }
-        }
-        return nil
-    }
-
-    private func logDeveloperToolsShortcutSnapshot(
-        phase: String,
-        event: NSEvent? = nil,
-        didHandle: Bool? = nil
-    ) {
-        let keyWindow = NSApp.keyWindow
-        let firstResponder = keyWindow?.firstResponder
-        let firstResponderType = firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        let firstResponderPtr = firstResponder.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-        let eventDescription = event.map(NSWindow.keyDescription) ?? "none"
-        if let browser = tabManager?.focusedBrowserPanel {
-            var line =
-                "browser.devtools shortcut=\(phase) panel=\(browser.id.uuidString.prefix(5)) " +
-                "\(browser.debugDeveloperToolsStateSummary()) \(browser.debugDeveloperToolsGeometrySummary()) " +
-                "keyWin=\(keyWindow?.windowNumber ?? -1) fr=\(firstResponderType)@\(firstResponderPtr) event=\(eventDescription)"
-            if let didHandle {
-                line += " handled=\(didHandle ? 1 : 0)"
-            }
-            cmdrDebugLog(line)
-            return
-        }
-        var line =
-            "browser.devtools shortcut=\(phase) panel=nil keyWin=\(keyWindow?.windowNumber ?? -1) " +
-            "fr=\(firstResponderType)@\(firstResponderPtr) event=\(eventDescription)"
-        if let didHandle {
-            line += " handled=\(didHandle ? 1 : 0)"
-        }
-        cmdrDebugLog(line)
-    }
-#endif
 
     @discardableResult
     func performSplitShortcut(direction: SplitDirection, preferredWindow: NSWindow? = nil) -> Bool {
@@ -17405,38 +9004,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return -1
         }()
         let splitContext = "keyWin=\(keyWindow?.windowNumber ?? -1) mainWin=\(NSApp.mainWindow?.windowNumber ?? -1) fr=\(firstResponderType)@\(firstResponderPtr) frWin=\(firstResponderWindow)"
-        if let browser = tabManager?.focusedBrowserPanel {
-            let webWindow = browser.webView.window?.windowNumber ?? -1
-            let webSuperview = browser.webView.superview.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-            cmdrDebugLog("split.shortcut dir=\(directionLabel) pre panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
-        } else {
-            cmdrDebugLog("split.shortcut dir=\(directionLabel) pre panel=nil \(splitContext)")
-        }
         #endif
 
         let didCreateSplit: Bool = {
             if let terminalContext {
-                if let workspace = terminalContext.tabManager.tabs.first(where: { $0.id == terminalContext.workspaceId }),
-                   workspace.layoutMode == .canvas {
-                    return workspace.openNewCanvasPane(
-                        type: .terminal,
-                        focus: true,
-                        direction: direction.canvasDirection
-                    ) != nil
-                }
                 return terminalContext.tabManager.createSplitOutcome(
                     tabId: terminalContext.workspaceId,
                     surfaceId: terminalContext.panelId,
                     direction: direction
                 ).isAccepted
-            }
-            if let workspace = tabManager?.selectedWorkspace,
-               workspace.layoutMode == .canvas {
-                return workspace.openNewCanvasPane(
-                    type: .terminal,
-                    focus: true,
-                    direction: direction.canvasDirection
-                ) != nil
             }
             return tabManager?.createSplitOutcome(direction: direction).isAccepted ?? false
         }()
@@ -17456,13 +9032,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return -1
             }()
             let splitContext = "keyWin=\(keyWindow?.windowNumber ?? -1) mainWin=\(NSApp.mainWindow?.windowNumber ?? -1) fr=\(firstResponderType)@\(firstResponderPtr) frWin=\(firstResponderWindow)"
-            if let browser = self?.tabManager?.focusedBrowserPanel {
-                let webWindow = browser.webView.window?.windowNumber ?? -1
-                let webSuperview = browser.webView.superview.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-                cmdrDebugLog("split.shortcut dir=\(directionLabel) post panel=\(browser.id.uuidString.prefix(5)) \(browser.debugDeveloperToolsStateSummary()) webWin=\(webWindow) webSuper=\(webSuperview) \(splitContext)")
-            } else {
-                cmdrDebugLog("split.shortcut dir=\(directionLabel) post panel=nil \(splitContext)")
-            }
         }
         recordGotoSplitSplitIfNeeded(direction: direction)
 #endif
@@ -17635,7 +9204,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if event.type == .keyDown {
             return handleCustomShortcut(event: event)
         }
-        handleBrowserOmnibarSelectionRepeatLifecycleEvent(event)
         return clearEscapeSuppressionForKeyUp(event: event, consumeIfSuppressed: true)
     }
 
@@ -17770,8 +9338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// `shortcuts.when` gates opening Search; visible Search owns its toggle so
     /// the auxiliary popover's transient focus context cannot prevent dismissal.
     func globalSearchShortcutWhenClauseAllows(event: NSEvent) -> Bool {
-        GlobalSearchCoordinator.shared.isPaletteVisible()
-            || shortcutWhenClauseAllows(action: .globalSearch, event: event)
+        shortcutWhenClauseAllows(action: .globalSearch, event: event)
     }
 
     /// Whether `action`'s effective `when` clause (its `shortcuts.when` override,
@@ -17987,7 +9554,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
            tabManager.tabs.contains(where: { $0.id == anchorId }) {
             tabManager.selectedTabId = anchorId
         }
-        var asyncObserverId: UUID?
         let onExecuted: () -> Void = { [weak tabManager, groupId, beforeIds, previousSelectedId, anchorId, groupPlacement, action] in
             guard let tabManager else { return }
             let afterIds = tabManager.tabs.map(\.id)
@@ -18002,20 +9568,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 newlyCreatedId = id
                 break
             }
-            // cloudVM launches a `cmdr vm base open` process and returns before the
-            // workspace appears in tabs[]. The synchronous diff above misses
-            // it, so watch the tab list while the process is running. Process
-            // completion also reports the created workspace UUID as an exact
-            // fallback.
-            if newlyCreatedId == nil, case .builtIn(.cloudVM) = action.action {
-                asyncObserverId = ConfiguredGroupActionAsyncWorkspaceObserver.install(
-                    tabManager: tabManager,
-                    groupId: groupId,
-                    knownIds: Set(afterIds),
-                    placement: groupPlacement,
-                    referenceWorkspaceId: anchorId
-                )
-            }
             // Restore the prior selection if the action didn't create a new
             // workspace (the gesture wasn't "go work in the new one") and
             // the previous selection still exists. When a new workspace was
@@ -18028,27 +9580,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager.selectedTabId = previousSelectedId
             }
         }
-        let onCloudVMCompletion: (CloudVMActionLauncher.Completion) -> Void = { [weak tabManager] completion in
-            guard let tabManager, let asyncObserverId else { return }
-            ConfiguredGroupActionAsyncWorkspaceObserver.finishPending(
-                tabManager: tabManager,
-                observerId: asyncObserverId,
-                workspaceId: completion.succeeded ? completion.workspaceId : nil
-            )
-        }
         let didRun = executeConfiguredCmdrAction(
             action,
             context: context,
             preferredWindow: resolvedWindow(for: context),
-            onExecuted: onExecuted,
-            onCloudVMCompletion: onCloudVMCompletion,
-            destination: CloudWorkspaceGroupDestination(
-                tabManager: tabManager,
-                groupId: groupId,
-                placement: groupPlacement,
-                referenceWorkspaceId: anchorId,
-                initialWorkspaceId: nil
-            )
+            onExecuted: onExecuted
         )
         // executeConfiguredCmdrAction returns false when the action couldn't
         // start at all (unresolved action ref, missing target terminal, etc.).
@@ -18070,73 +9606,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         _ action: CmdrResolvedConfigAction,
         context: MainWindowContext,
         preferredWindow: NSWindow? = nil,
-        onExecuted: (() -> Void)? = nil,
-        onCloudVMCompletion: ((CloudVMActionLauncher.Completion) -> Void)? = nil,
-        destination: CloudWorkspaceGroupDestination? = nil
+        onExecuted: (() -> Void)? = nil
     ) -> Bool {
         switch action.action {
         case .builtIn(let builtIn):
             switch builtIn {
             case .newWorkspace:
-                if let vmID = context.tabManager.selectedWorkspace?.cloudVMID, !vmID.isEmpty {
-                    let didStart = performNewCloudWorkspaceOnCurrentMachineAction(
-                        tabManager: context.tabManager, vmID: vmID, destination: destination
-                    )
-                    if didStart { onExecuted?() }
-                    return didStart
-                }
-                // Same routing as Cmd+N: on an active mirror workspace the
-                // built-in action creates a session on that mirror's host.
-                if remoteTmuxController.handleNewWorkspaceRequested(
-                    in: context.tabManager,
-                    onCreated: onExecuted
-                ) {
-                    return true
-                }
                 guard context.tabManager.addWorkspaceIfActive() != nil else { return false }
                 onExecuted?()
                 return true
-            case .newAgentChat: return performConfiguredNewAgentChatAction(context: context, preferredWindow: preferredWindow, onExecuted: onExecuted)
-            case .cloudVM:
-                let didStart = performCloudVMAction(
-                    tabManager: context.tabManager,
-                    preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmdr.cloudvm",
-                    onCompletion: onCloudVMCompletion
-                )
-                if didStart { onExecuted?() }
-                return didStart
-            case .newCloudWorkspace:
-                let didStart = performNewCloudWorkspaceOnResolvedMachineAction(
-                    tabManager: context.tabManager, preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmdr.newCloudWorkspace",
-                    destination: destination
-                )
-                if didStart { onExecuted?() }
-                return didStart
-            case .newCloudMachine:
-                let didStart = performNewCloudMachineAction(
-                    tabManager: context.tabManager,
-                    preferredWindow: resolvedWindow(for: context) ?? preferredWindow,
-                    debugSource: "configured.cmdr.newCloudMachine",
-                    destination: destination
-                )
-                if didStart { onExecuted?() }
-                return didStart
-            case .mobileConnect:
+            case .newAgentChat:
                 return false
-            case .newSimulator: return performConfiguredNewSimulatorAction(context: context, onExecuted: onExecuted)
+            case .cloudVM, .newCloudWorkspace, .newCloudMachine, .mobileConnect, .newSimulator, .newBrowser:
+                return false
             case .newTerminal:
                 context.tabManager.newSurface()
-                onExecuted?()
-                return true
-            case .newBrowser:
-                let previousTabManager = tabManager
-                tabManager = context.tabManager
-                defer { tabManager = previousTabManager }
-                guard openBrowserAndFocusAddressBar(insertAtEnd: true) != nil else {
-                    return false
-                }
                 onExecuted?()
                 return true
             case .splitRight:
@@ -18168,18 +9652,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             case .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
                 guard let copyAction = builtIn.terminalCopyAction else { return false }
                 let workspace = context.tabManager.selectedWorkspace
-                // With a browser, editor, or other non-terminal panel focused
-                // there is no copy target. Report the action unhandled without
-                // a beep: a bound shortcut's keystroke then reaches the focused
-                // panel, and the plus and group menus beep on their own.
                 guard workspace?.copyActionTerminal(panelId: workspace?.focusedPanelId) != nil else {
                     return false
                 }
-                // With a terminal focused, the runner beeps when there is
-                // nothing to copy. Report the action handled and finish the
-                // caller's bookkeeping either way: a bound shortcut is consumed
-                // instead of also reaching the terminal after the beep, and the
-                // group menu restores its selection in `onExecuted`.
                 TerminalCopyActionRunner.run(
                     copyAction,
                     workspace: workspace,
@@ -18370,9 +9845,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         true
     }
 
-    private func configureUserNotifications() {
-        notificationDelivery.configureUserNotifications(delegate: self)
-    }
+    private func configureUserNotifications() {}
 
     private func disableNativeTabbingShortcut() {
         guard let menu = NSApp.mainMenu else { return }
@@ -18583,45 +10056,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
-        Task { @MainActor [weak self] in
-            await self?.notificationDelivery.handleNotificationResponse(response)
-            completionHandler()
-        }
-    }
-
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) {
-        Task { @MainActor [weak self] in
-            completionHandler(self?.foregroundPresentationOptions(for: notification.request.content) ?? [])
-        }
-    }
-
-    /// Foreground presentation for a delivered banner. A banner whose pane became
-    /// focused after it was scheduled presents without sound.
-    func foregroundPresentationOptions(for content: UNNotificationContent) -> UNNotificationPresentationOptions {
-        let keepsSoundQuiet = notificationStore?.keepsPresentedNotificationQuiet(
-            userInfo: content.userInfo
-        ) ?? false
-        let options = notificationDelivery.presentationOptions(
-            for: content,
-            keepsSoundQuiet: keepsSoundQuiet
-        )
-#if DEBUG
-        cmdrDebugLog(
-            "notification.present hasSound=\(content.sound != nil ? 1 : 0) keepsSoundQuiet=\(keepsSoundQuiet ? 1 : 0) sound=\(options.contains(.sound) ? 1 : 0)"
-        )
-#endif
-        return options
-    }
-
     /// Installs window focus routing and returns the registrations to its lifecycle owner.
     @discardableResult
     func installMainWindowKeyObserver() -> [NSObjectProtocol] {
@@ -18640,173 +10074,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return windowKeyObservers
     }
 
-    private func installBrowserAddressBarFocusObservers() {
-        guard browserAddressBarFocusObserver == nil,
-              browserAddressBarBlurObserver == nil,
-              browserWebViewFirstResponderObserver == nil else { return }
-
-        browserAddressBarFocusObserver = NotificationCenter.default.addObserver(
-            forName: .browserDidFocusAddressBar,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let panelId = notification.object as? UUID else { return }
-            self.browserPanel(for: panelId)?.beginSuppressWebViewFocusForAddressBar()
-            self.browserAddressBarFocusedPanelId = panelId
-            self.stopBrowserOmnibarSelectionRepeat()
-#if DEBUG
-            cmdrDebugLog("addressBar FOCUS panelId=\(panelId.uuidString.prefix(8))")
-#endif
-        }
-
-        browserAddressBarBlurObserver = NotificationCenter.default.addObserver(
-            forName: .browserDidBlurAddressBar,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let self else { return }
-            guard let panelId = notification.object as? UUID else { return }
-            self.browserPanel(for: panelId)?.endSuppressWebViewFocusForAddressBar()
-            if self.browserAddressBarFocusedPanelId == panelId {
-                self.browserAddressBarFocusedPanelId = nil
-                self.stopBrowserOmnibarSelectionRepeat()
-#if DEBUG
-                cmdrDebugLog("addressBar BLUR panelId=\(panelId.uuidString.prefix(8))")
-#endif
-            }
-        }
-
-        browserWebViewFirstResponderObserver = NotificationCenter.default.addObserver(
-            forName: .browserDidBecomeFirstResponderWebView,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            Task { @MainActor [weak self] in
-                self?.handleBrowserWebViewFirstResponderNotification(notification)
-            }
-        }
-    }
-
     @MainActor
-    private func handleBrowserWebViewFirstResponderNotification(_ notification: Notification) {
-        guard let webView = notification.object as? CmdrWebView,
-              let panel = browserPanelOwning(webView) else { return }
-        let pointerInitiatedKey = BrowserFirstResponderNotificationUserInfoKey.pointerInitiated
-        let pointerInitiated = notification.userInfo?[pointerInitiatedKey] as? Bool ?? false
+    func browserFindBarIsVisible(for webView: AnyObject) -> Bool { false }
 
-        if let trackedPanelId = browserAddressBarFocusedPanelId,
-           trackedPanelId != panel.id,
-           let trackedPanel = browserPanel(for: trackedPanelId),
-           !shouldPreserveBrowserAddressBarTracking(
-               for: trackedPanel,
-               trackedPanelMatchesWebView: false,
-               pointerInitiatedWebFocus: pointerInitiated,
-               in: trackedPanel.webView.window
-           ) {
-            trackedPanel.endSuppressWebViewFocusForAddressBar()
-            browserAddressBarFocusedPanelId = nil
-            stopBrowserOmnibarSelectionRepeat()
-#if DEBUG
-            cmdrDebugLog(
-                "addressBar CLEAR panelId=\(trackedPanelId.uuidString.prefix(8)) " +
-                "reason=stale_other_panel_webViewFirstResponder"
-            )
-#endif
-        }
+    func isBrowserFocusModeActive(for webView: AnyObject) -> Bool { false }
 
-        guard !shouldPreserveBrowserAddressBarTracking(
-            for: panel,
-            trackedPanelMatchesWebView: panel.webView === webView,
-            pointerInitiatedWebFocus: pointerInitiated,
-            in: webView.window
-        ) else {
-#if DEBUG
-            cmdrDebugLog(
-                "addressBar CLEAR panelId=\(panel.id.uuidString.prefix(8)) " +
-                "reason=skip_preserve_omnibar_handoff pointer=\(pointerInitiated ? 1 : 0)"
-            )
-#endif
-            return
-        }
-        panel.endSuppressWebViewFocusForAddressBar()
-        if browserAddressBarFocusedPanelId == panel.id {
-            browserAddressBarFocusedPanelId = nil
-            stopBrowserOmnibarSelectionRepeat()
-#if DEBUG
-            cmdrDebugLog(
-                "addressBar CLEAR panelId=\(panel.id.uuidString.prefix(8)) " +
-                "reason=webViewFirstResponder"
-            )
-#endif
-        }
-    }
+    func handleBrowserFocusModeKeyEvent(_ event: NSEvent, webView: AnyObject, window: NSWindow) -> Bool { false }
 
-    func browserFindBarIsVisible(for webView: CmdrWebView) -> Bool {
-        browserPanelOwning(webView)?.searchState != nil
-    }
-
-    func isBrowserFocusModeActive(for webView: CmdrWebView) -> Bool {
-        browserPanelOwning(webView)?.isBrowserFocusModeActive == true
-    }
-
-    private func isWebViewFocused(_ panel: BrowserPanel) -> Bool {
-        guard let window = panel.webView.window else { return false }
-        guard let fr = window.firstResponder as? NSView else { return false }
-        return fr.isDescendant(of: panel.webView)
-    }
-
-    private func browserFocusModePanelForShortcutEvent(_ event: NSEvent) -> BrowserPanel? {
-        // Resolve the panel from the web view that owns the responder chain (the
-        // same resolver every other browser shortcut uses), not the selected pane:
-        // context-menu / web-view-focus entrypoints can focus a WKWebView without
-        // updating focusedPanelId. Then confirm that web view actually holds focus,
-        // so the bypass stops once focus moves to the sidebar/terminal (where the
-        // page can't run the double-Escape exit anyway and cmdr shortcuts must work).
-        guard let panel = shortcutEventBrowserPanel(event),
-              panel.isBrowserFocusModeActive,
-              isWebViewFocused(panel) else {
-            return nil
-        }
-        return panel
-    }
-
-    func handleBrowserFocusModeKeyEvent(
-        _ event: NSEvent,
-        webView: CmdrWebView,
-        source: String
-    ) -> BrowserFocusModeKeyDecision {
-        browserPanelOwning(webView)?.handleBrowserFocusModeKeyEvent(event, reason: source) ?? .inactive
-    }
-
-    func browserFocusModeContextMenuState(for webView: CmdrWebView) -> (isActive: Bool, canToggle: Bool) {
-        guard let panel = browserPanelOwning(webView) else {
-            return (isActive: false, canToggle: false)
-        }
-        return (isActive: panel.isBrowserFocusModeActive, canToggle: panel.canToggleBrowserFocusMode)
+    func browserFocusModeContextMenuState(for webView: AnyObject) -> (isActive: Bool, canToggle: Bool) {
+        (false, false)
     }
 
     @discardableResult
-    func toggleBrowserFocusModeFromContextMenu(for webView: CmdrWebView) -> Bool {
-        guard let panel = browserPanelOwning(webView) else { return false }
-        return panel.toggleBrowserFocusMode(reason: "contextMenu", focusWebView: true)
-    }
-
-    private func shouldLetFocusedBrowserOwnFindShortcut(_ event: NSEvent) -> Bool {
-        let shortcutWindow = resolvedShortcutEventWindow(event) ?? shortcutRoutingActiveWindow
-        let shortcutResponder = shortcutWindow?.firstResponder
-        let owningWebView = tabManager?.focusedBrowserPanel?.webView as? CmdrWebView
-        guard let owningWebView else { return false }
-        return shouldRouteBrowserFindCommandEquivalentThroughWebContentFirst(
-            event,
-            responder: shortcutResponder,
-            owningWebView: owningWebView
-        )
-    }
-
-    private func browserPanelOwning(_ webView: CmdrWebView) -> BrowserPanel? {
-        browserPanel(owning: webView)
-    }
+    func toggleBrowserFocusModeFromContextMenu(for webView: AnyObject) -> Bool { false }
 
     private func activateMainWindowContext(_ context: MainWindowContext?) {
         let priorOwner = tabManager
@@ -18814,7 +10094,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager = nil
             sidebarState = nil
             sidebarSelectionState = nil
-            fileExplorerState = nil
             TerminalController.shared.setActiveTabManager(nil)
             if let priorOwner {
                 finalizeRejectedMainWindowRegistrationIfUnowned(priorOwner)
@@ -18824,7 +10103,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tabManager = context.tabManager
         sidebarState = context.sidebarState
         sidebarSelectionState = context.sidebarSelectionState
-        fileExplorerState = context.fileExplorerState
         TerminalController.shared.setActiveTabManager(context.tabManager)
         if let priorOwner, priorOwner !== context.tabManager {
             finalizeRejectedMainWindowRegistrationIfUnowned(priorOwner)
@@ -18909,9 +10187,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // A cancelled close must not leave an explicit kill-on-close marker for
         // a later window or app close. A confirmed quit keeps the marker so
         // applicationWillTerminate kills the remote session before exit.
-        if !isTerminatingApp {
-            remoteTmuxController.consumeKillSessionsOnWindowClose(windowId: windowId)
-        }
     }
 
     func unregisterMainWindow(_ window: NSWindow) {
@@ -18984,14 +10259,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let frame = window.frame
             lastCascadePoint = NSPoint(x: frame.minX, y: frame.maxY)
         }
-        let restorableAgentIndex =
-            SharedLiveAgentIndex.shared.currentIndexSchedulingRefresh() ?? .empty
         let closingWindowIsCrashDiagnostic: Bool
         if let context {
             closingWindowIsCrashDiagnostic = closeWindowSnapshotPruningCrashDiagnostics(
                 for: context,
-                includeScrollback: false,
-                restorableAgentIndex: restorableAgentIndex
+                includeScrollback: false
             ).isCrashDiagnostic
         } else if let recoverableRoute,
                   let sidebarSnapshot = sessionSidebarSnapshot(for: recoverableRoute) {
@@ -19000,8 +10272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 tabManager: closingTabManager,
                 window: window,
                 sidebarSnapshot: sidebarSnapshot,
-                includeScrollback: false,
-                restorableAgentIndex: restorableAgentIndex
+                includeScrollback: false
             ).isCrashDiagnostic
         } else {
             closingWindowIsCrashDiagnostic = false
@@ -19052,23 +10323,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         let closingWorkspaces = Array(closingTabManager.tabs)
         let closingWorkspaceIds = closingWorkspaces.map(\.id)
-        if remoteTmuxController.consumeKillSessionsOnWindowClose(windowId: windowId) {
-            for workspace in closingWorkspaces where workspace.isRemoteTmuxMirror {
-                remoteTmuxController.handleWorkspaceClosed(workspaceId: workspace.id)
-            }
-        }
-        remoteTmuxController.handleWindowWorkspacesClosed(workspaceIds: closingWorkspaceIds)
         closingTabManager.finalizeAllWorkspacesForWindowClose()
         closingTabManager.window = nil
         windowConfigFrames.removeValue(forKey: windowId)
         publishCmdrWindowLifecycle(name: "window.closed", windowId: windowId, origin: "appkit_close")
         commandPaletteWindowStore.removeWindow(windowId)
-        if let store = notificationStore {
-            store.clearNotifications(forTabId: windowId)
-            for tab in closingWorkspaces {
-                store.clearNotifications(forTabId: tab.id)
-            }
-        }
 
         let closingManagerOwnsCallerRouting =
             tabManager === closingTabManager
@@ -19099,13 +10358,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func closeWindowSnapshotPruningCrashDiagnostics(
         for route: MainWindowRouteSnapshot,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex
+        includeScrollback: Bool
     ) -> (snapshot: SessionWindowSnapshot?, isCrashDiagnostic: Bool) {
         let windowSnapshot = sessionWindowSnapshot(
             for: route,
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex
+            includeScrollback: includeScrollback
         )
         let pruned = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(
             from: AppSessionSnapshot(
@@ -19122,16 +10379,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func closeWindowSnapshotPruningCrashDiagnostics(
         for context: MainWindowContext,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex
+        includeScrollback: Bool
     ) -> (snapshot: SessionWindowSnapshot?, isCrashDiagnostic: Bool) {
         closeWindowSnapshotPruningCrashDiagnostics(
             windowId: context.windowId,
             tabManager: context.tabManager,
             window: context.window ?? windowForMainWindowId(context.windowId),
             sidebarSnapshot: sessionSidebarSnapshot(for: context),
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex
+            includeScrollback: includeScrollback
         )
     }
 
@@ -19140,16 +10395,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         tabManager: TabManager,
         window: NSWindow?,
         sidebarSnapshot: SessionSidebarSnapshot,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex
+        includeScrollback: Bool
     ) -> (snapshot: SessionWindowSnapshot?, isCrashDiagnostic: Bool) {
         let windowSnapshot = sessionWindowSnapshot(
             windowId: windowId,
             tabManager: tabManager,
             window: window,
             sidebarSnapshot: sidebarSnapshot,
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex
+            includeScrollback: includeScrollback
         )
         let pruned = SessionPersistencePolicy.pruningCmdrCrashDiagnosticWindows(
             from: AppSessionSnapshot(
@@ -19165,38 +10418,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func recordClosedWindowHistoryIfNeeded(for route: MainWindowRouteSnapshot) {
-        let shouldSuppressClosedWindowHistory = closedWindowHistorySuppressedWindowIds.remove(route.windowId) != nil
-        guard !shouldSuppressClosedWindowHistory,
-              !isTerminatingApp,
-              !isApplyingSessionRestore else {
-            return
-        }
-        let restorableAgentIndex = SharedLiveAgentIndex.shared.currentIndexSchedulingRefresh()
-            ?? RestorableAgentSessionIndex.load()
-        guard let snapshot = closeWindowSnapshotPruningCrashDiagnostics(
-            for: route,
-            includeScrollback: true,
-            restorableAgentIndex: restorableAgentIndex
-        ).snapshot else {
-            return
-        }
-        guard !snapshot.tabManager.workspaces.isEmpty else {
-            return
-        }
-        ClosedItemHistoryStore.shared.push(.window(ClosedWindowHistoryEntry(
-            windowId: route.windowId,
-            snapshot: snapshot,
-            workspaceIds: snapshot.tabManager.workspaces.compactMap(\.workspaceId)
-        )))
+        _ = closedWindowHistorySuppressedWindowIds.remove(route.windowId)
     }
 
     private func recordClosedWindowHistoryIfNeeded(for context: MainWindowContext) {
-        recordClosedWindowHistoryIfNeeded(
-            windowId: context.windowId,
-            tabManager: context.tabManager,
-            window: context.window ?? windowForMainWindowId(context.windowId),
-            sidebarSnapshot: sessionSidebarSnapshot(for: context)
-        )
+        _ = closedWindowHistorySuppressedWindowIds.remove(context.windowId)
     }
 
     private func recordClosedWindowHistoryIfNeeded(
@@ -19205,30 +10431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         window: NSWindow?,
         sidebarSnapshot: SessionSidebarSnapshot
     ) {
-        let shouldSuppressClosedWindowHistory = closedWindowHistorySuppressedWindowIds.remove(windowId) != nil
-        guard !shouldSuppressClosedWindowHistory,
-              !isTerminatingApp,
-              !isApplyingSessionRestore else {
-            return
-        }
-        let restorableAgentIndex = SharedLiveAgentIndex.shared.currentIndexSchedulingRefresh()
-            ?? RestorableAgentSessionIndex.load()
-        guard let snapshot = closeWindowSnapshotPruningCrashDiagnostics(
-            windowId: windowId,
-            tabManager: tabManager,
-            window: window,
-            sidebarSnapshot: sidebarSnapshot,
-            includeScrollback: true,
-            restorableAgentIndex: restorableAgentIndex
-        ).snapshot else {
-            return
-        }
-        guard !snapshot.tabManager.workspaces.isEmpty else { return }
-        ClosedItemHistoryStore.shared.push(.window(ClosedWindowHistoryEntry(
-            windowId: windowId,
-            snapshot: snapshot,
-            workspaceIds: snapshot.tabManager.workspaces.compactMap(\.workspaceId)
-        )))
+        _ = closedWindowHistorySuppressedWindowIds.remove(windowId)
     }
 
 #if DEBUG
@@ -19339,21 +10542,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @discardableResult
     @MainActor
-    func openTerminalNotification(_ notification: TerminalNotification) -> Bool {
-        notificationNavigation.openNotification(
-            notification.notificationNavigationSnapshot
-        )
+    func openTerminalNotification(_ notification: Any) -> Bool {
+        false
     }
-    /// Performs a notification click action. Forwards to the shared
-    /// `NotificationClickPerformer` (which owns the tilde-expansion and
-    /// file-vs-directory reveal logic); `AppDelegate` only supplies the
-    /// `NSWorkspace`/`FileManager` side effect through `FinderRevealing`. Both
-    /// the navigation coordinator and the `UNUserNotificationCenter` delegate
-    /// path reach reveal-in-Finder through this one performer.
+
     @discardableResult
     @MainActor
-    func performTerminalNotificationClickAction(_ action: TerminalNotificationClickAction) -> Bool {
-        notificationClickPerformer.perform(action.notificationNavigationAction)
+    func performTerminalNotificationClickAction(_ action: Any) -> Bool {
+        false
     }
 
 #if DEBUG
@@ -19396,25 +10592,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         surfaceId: UUID?,
         notificationId: UUID?,
         reason: String
-    ) {
-        let env = ProcessInfo.processInfo.environment
-        guard let path = env["CMDR_UI_TEST_MULTI_WINDOW_NOTIF_PATH"], !path.isEmpty else { return }
+    ) {}
 
-        let contextSummaries: [String] = mainWindowContexts.values.map { ctx in
-            let tabIds = ctx.tabManager.tabs.map { $0.id.uuidString }.joined(separator: ",")
-            let hasWindow = (ctx.window != nil) ? "1" : "0"
-            return "windowId=\(ctx.windowId.uuidString) hasWindow=\(hasWindow) tabs=[\(tabIds)]"
-        }
-
-        writeMultiWindowNotificationTestData([
-            "focusToken": UUID().uuidString,
-            "openFailureTabId": tabId.uuidString,
-            "openFailureSurfaceId": surfaceId?.uuidString ?? "",
-            "openFailureNotificationId": notificationId?.uuidString ?? "",
-            "openFailureReason": reason,
-            "openFailureContexts": contextSummaries.joined(separator: "; "),
-        ], at: path)
-    }
 #endif
 
 }
@@ -19426,15 +10605,8 @@ private var cmdrFirstResponderGuardHitViewOverride: NSView?
 private var cmdrFirstResponderGuardCurrentEventContext: NSEvent?
 private var cmdrFirstResponderGuardHitViewContext: NSView?
 private var cmdrFirstResponderGuardContextWindowNumber: Int?
-private var cmdrFieldEditorOwningWebViewAssociationKey: UInt8 = 0
 
-private final class CmdrFieldEditorOwningWebViewBox: NSObject {
-    weak var webView: CmdrWebView?
 
-    init(webView: CmdrWebView?) {
-        self.webView = webView
-    }
-}
 
 private extension NSApplication {
     @objc func cmdr_accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
@@ -19458,7 +10630,6 @@ private extension NSApplication {
         // window. For a key browser automation typed into a tab that is the
         // user's window: its terminal would get the text and its menus the
         // Command shortcuts. The page already received the key.
-        if event.isResentBrowserAutomationKeyEvent { return }
 #if DEBUG
         let typingTimingStart = event.type == .keyDown ? CmdrTypingTiming.start() : nil
         let phaseTotalStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
@@ -19528,15 +10699,7 @@ private extension NSApplication {
     }
 
     @objc func cmdr_sendAction(_ action: Selector, to target: Any?, from sender: Any?) -> Bool {
-        if AppDelegate.shared?.handleDetachedInspectorWindowCloseAction(
-            action: action,
-            target: target,
-            sender: sender
-        ) == true {
-            return true
-        }
-
-        return cmdr_sendAction(action, to: target, from: sender)
+        cmdr_sendAction(action, to: target, from: sender)
     }
 }
 
@@ -19641,36 +10804,14 @@ private extension NSWindow {
     }
 
     @objc func cmdr_makeFirstResponder(_ responder: NSResponder?) -> Bool {
-        if AppDelegate.shared?.browserFirstResponderBypass.isActive == true {
-#if DEBUG
-            cmdrDebugLog(
-                "focus.guard bypassFirstResponder responder=\(String(describing: responder.map { type(of: $0) })) " +
-                "window=\(ObjectIdentifier(self))"
-            )
-#endif
-            return false
-        }
-
         let currentEvent = Self.cmdrCurrentEvent(for: self)
-        let responderWebView = responder.flatMap {
-            Self.cmdrOwningWebView(for: $0, in: self, event: currentEvent)
-        }
-        var pointerInitiatedWebFocus = false
         var pointerInitiatedTerminalFocus = false
-
         if AppDelegate.shared?.shouldBlockFirstResponderChangeWhileCommandPaletteVisible(
             window: self,
             responder: responder
         ) == true {
-#if DEBUG
-            cmdrDebugLog(
-                "focus.guard commandPaletteBlocked responder=\(String(describing: responder.map { type(of: $0) })) " +
-                "window=\(ObjectIdentifier(self))"
-            )
-#endif
             return false
         }
-
         if let request = AppDelegate.shared?.terminalKeyboardFocusRequest(for: responder),
            Self.cmdrShouldAllowPointerInitiatedTerminalFocus(
                window: self,
@@ -19683,113 +10824,16 @@ private extension NSWindow {
                 panelId: request.panelId,
                 in: self
             )
-#if DEBUG
-            cmdrDebugLog(
-                "focus.guard allowPointerTerminalFirstResponder " +
-                "window=\(ObjectIdentifier(self)) " +
-                "workspace=\(request.workspaceId.uuidString.prefix(5)) " +
-                "panel=\(request.panelId.uuidString.prefix(5)) " +
-                "eventType=\(currentEvent.map { String(describing: $0.type) } ?? "nil")"
-            )
-#endif
         }
-
-        if let responder,
-           AppDelegate.shared?.allowsTerminalKeyboardFocus(for: responder, in: self) == false {
-#if DEBUG
-            if let request = AppDelegate.shared?.terminalKeyboardFocusRequest(for: responder) {
-                dlog(
-                    "focus.guard blockedTerminalFirstResponder responder=\(String(describing: type(of: responder))) " +
-                    "window=\(ObjectIdentifier(self)) " +
-                    "workspace=\(request.workspaceId.uuidString.prefix(5)) " +
-                    "panel=\(request.panelId.uuidString.prefix(5))"
-                )
-            } else {
-                dlog(
-                    "focus.guard blockedTerminalFirstResponder responder=\(String(describing: type(of: responder))) " +
-                    "window=\(ObjectIdentifier(self))"
-                )
-            }
-#endif
-            return false
-        }
-
-        if let responder,
-           let webView = responderWebView,
-           !webView.allowsFirstResponderAcquisitionEffective {
-            let pointerInitiatedFocus = Self.cmdrShouldAllowPointerInitiatedWebViewFocus(
-                window: self,
-                webView: webView,
-                event: currentEvent
-            )
-            if pointerInitiatedFocus {
-                pointerInitiatedWebFocus = true
-#if DEBUG
-                cmdrDebugLog(
-                    "focus.guard allowPointerFirstResponder responder=\(String(describing: type(of: responder))) " +
-                    "window=\(ObjectIdentifier(self)) " +
-                    "web=\(ObjectIdentifier(webView)) " +
-                    "policy=\(webView.allowsFirstResponderAcquisition ? 1 : 0) " +
-                    "eventType=\(currentEvent.map { String(describing: $0.type) } ?? "nil")"
-                )
-#endif
-            } else {
-#if DEBUG
-                cmdrDebugLog(
-                    "focus.guard blockedFirstResponder responder=\(String(describing: type(of: responder))) " +
-                    "window=\(ObjectIdentifier(self)) " +
-                    "web=\(ObjectIdentifier(webView)) " +
-                    "policy=\(webView.allowsFirstResponderAcquisition ? 1 : 0) " +
-                    "eventType=\(currentEvent.map { String(describing: $0.type) } ?? "nil")"
-                )
-#endif
-                return false
-            }
-        }
-#if DEBUG
-        if let responder,
-           let webView = responderWebView {
-            cmdrDebugLog(
-                "focus.guard allowFirstResponder responder=\(String(describing: type(of: responder))) " +
-                "window=\(ObjectIdentifier(self)) " +
-                "web=\(ObjectIdentifier(webView)) " +
-                "policy=\(webView.allowsFirstResponderAcquisition ? 1 : 0)"
-            )
-        }
-#endif
-        let result: Bool
-        if pointerInitiatedWebFocus, let webView = responderWebView {
-            // `NSWindow.makeFirstResponder` may run before `CmdrWebView.mouseDown(with:)`.
-            // Preserve pointer intent during this synchronous responder change.
-            result = webView.withPointerFocusAllowance {
-                cmdr_makeFirstResponder(responder)
-            }
-        } else {
-            result = cmdr_makeFirstResponder(responder)
-        }
-        if result {
-            AppDelegate.shared?.postBrowserInspectorClickIntentIfNeeded(for: responder, in: self, event: currentEvent)
-            if let fieldEditor = responder as? NSTextView, fieldEditor.isFieldEditor {
-                Self.cmdrTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
-            } else if let fieldEditor = self.firstResponder as? NSTextView, fieldEditor.isFieldEditor {
-                Self.cmdrTrackFieldEditor(fieldEditor, owningWebView: responderWebView)
-            }
-            AppDelegate.shared?.syncKeyboardFocusAfterFirstResponderChange(in: self)
-        } else if pointerInitiatedTerminalFocus {
+        let result = cmdr_makeFirstResponder(responder)
+        if result || pointerInitiatedTerminalFocus {
             AppDelegate.shared?.syncKeyboardFocusAfterFirstResponderChange(in: self)
         }
         return result
     }
 
+
     @objc func cmdr_sendEvent(_ event: NSEvent) {
-        let cloudMountKeyEventForwarded =
-            AppDelegate.shared?.forwardCloudMountKeyEvent(window: self, event: event) == true
-        if cloudMountKeyEventForwarded {
-            if event.type == .keyDown {
-                AppDelegate.shared?.recordTypingActivity()
-            }
-            return
-        }
 #if DEBUG
         let typingTimingStart = event.type == .keyDown ? CmdrTypingTiming.start() : nil
         let phaseTotalStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0
@@ -19950,99 +10994,25 @@ private extension NSWindow {
         // `keyDown` phase splits "queue wait before our code" from "our
         // key-equivalent routing was slow" (Issue #44).
         KeyLatencyProbe.record(event: event, phase: "keyEquivalent")
-#if DEBUG
-        let typingTimingStart = CmdrTypingTiming.start()
-        defer {
-            CmdrTypingTiming.logDuration(
-                path: "window.performKeyEquivalent",
-                startedAt: typingTimingStart,
-                event: event
-            )
-        }
-        let frType = self.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        cmdrDebugLog("performKeyEquiv: \(Self.keyDescription(event)) fr=\(frType)")
-#endif
-
-        // When a terminal owns first responder, bypass SwiftUI's hosting view:
-        // after browser focus churn it can claim key equivalents without firing.
-        // Non-Command keys go to Ghostty; Command keys go to the main menu.
-        let firstResponderGhosttyView = self.firstResponder
-            .cmdrTerminalKeyEquivalentOwningGhosttyView()
-        let firstResponderWebView = self.firstResponder.flatMap {
-            Self.cmdrOwningWebView(for: $0, in: self, event: event)
-        }
-        // Web Inspector and other web views' responders are not page content.
-        let firstResponderIsPageContent = firstResponderWebView.map {
-            !$0.cmdrResponderBelongsToOtherWebContent(self.firstResponder)
-        } ?? false
-        let firstResponderHasMarkedText = shortcutResponderHasMarkedText(self.firstResponder)
-        let firstResponderIsCommandPaletteFieldEditor = Self.cmdrCommandPaletteOwnsFieldEditor(
-            self.firstResponder as? NSTextView,
-            in: self
-        )
-        let firstResponderOmnibarPanelId = browserOmnibarPanelId(for: self.firstResponder)
-        let firstResponderIsTextBoxInput = self.firstResponder is TextBoxInputTextView
-        // A standalone editable document text view (e.g. the file-preview
-        // editor's SavingTextView) owns arrow navigation through its own
-        // keyDown. Field editors (omnibar / command palette / find) are
-        // excluded — they route through their dedicated paths above.
-        let firstResponderIsStandaloneEditableTextView: Bool = {
-            guard let textView = self.firstResponder as? NSTextView else { return false }
-            return textView.isEditable && !textView.isFieldEditor
-        }()
         if ShortcutRecorderEventRouter.dispatchActiveRecordingEvent(event, preferredWindow: self) {
             return true
         }
-        let browserWebKitKeyDownReentry = firstResponderWebView?.browserNativeInputDeliveryOwner.isDispatchActive ?? false
-        let shouldBypassPrintableOptionText = shortcutRoutingShouldBypassForPrintableOptionText(event: event)
-        // AppKit can send Option-only keys through a text/terminal fast path
-        // before the normal menu route. Give the shared configured-shortcut
-        // dispatcher first ownership for every Option-only event; an unmatched
-        // printable event still takes the text-input branch below.
+        let firstResponderGhosttyView = self.firstResponder
+            .cmdrTerminalKeyEquivalentOwningGhosttyView()
         if ShortcutRoutingPolicy.isOptionOnly(event),
-           !browserWebKitKeyDownReentry,
-           !firstResponderHasMarkedText,
+           !shortcutResponderHasMarkedText(self.firstResponder),
            !(firstResponderGhosttyView?.hasMarkedText() ?? false),
            AppDelegate.shared?.handleConfiguredShortcutKeyEquivalent(event) == true {
             return true
         }
-        if shouldBypassPrintableOptionText {
-            if browserWebKitKeyDownReentry { return false }
-            let textInputTarget: NSResponder? = firstResponderGhosttyView
-                ?? firstResponderWebView
-                ?? self.firstResponder
-            if let textInputTarget, textInputTarget !== self {
-                if cmdrForceDispatchKeyDownOnce(event, to: textInputTarget, reason: "unmatched Option input") {
-                    return true
-                }
-                // Same event already in flight on this stack (WebKit replay /
-                // macOS 26 NSWindow.keyDown re-entry): decline so default
-                // AppKit handling proceeds instead of looping.
-                return false
-            }
-            return false
-        }
-        if cmdrRouteUndoRedoCommandEquivalentAwayFromAppKit(event, terminalView: firstResponderGhosttyView, webView: firstResponderWebView, webKitKeyDownReentry: browserWebKitKeyDownReentry) { return true }
-        if let mode = AppDelegate.shared?.rightSidebarModeShortcut(for: event),
-           AppDelegate.shared?.shouldRouteRightSidebarModeShortcut(in: self) == true {
-            _ = AppDelegate.shared?.focusRightSidebarInActiveMainWindow(
-                mode: mode,
-                focusFirstItem: true,
-                preferredWindow: self
-            )
+        if cmdrRouteUndoRedoCommandEquivalentAwayFromAppKit(
+            event,
+            terminalView: firstResponderGhosttyView
+        ) {
             return true
         }
         if AppDelegate.shared?.shouldSuppressStaleCmdrMenuShortcut(event: event) == true {
-            if AppDelegate.shared?.handleFocusedFileExplorerOpenSelectionShortcut(event, preferredWindow: self) == true {
-#if DEBUG
-                cmdrDebugLog("  → consumed by file explorer shortcut before stale cmdr menu shortcut")
-#endif
-                return true
-            }
             if AppDelegate.shared?.handleConfiguredShortcutKeyEquivalent(event) == true {
-#if DEBUG
-                cmdrDebugLog("  → consumed by configured shortcut before stale cmdr menu shortcut")
-#endif
                 return true
             }
             if let firstResponderGhosttyView,
@@ -20051,53 +11021,30 @@ private extension NSWindow {
                    to: firstResponderGhosttyView,
                    reason: "stale cmdr menu shortcut terminal bypass"
                ) {
-#if DEBUG
-                cmdrDebugLog("  → terminal received command equivalent bypassing stale cmdr menu shortcut")
-#endif
                 return true
             }
-#if DEBUG
-            cmdrDebugLog("  → suppressed stale cmdr menu shortcut")
-#endif
             return false
         }
         if let ghosttyView = firstResponderGhosttyView {
-            // If the IME is composing and the key has no Cmd modifier, don't intercept —
-            // let it flow through normal AppKit event dispatch so the input method can
-            // process it. Cmd-based shortcuts should still work during composition since
-            // Cmd is never part of IME input sequences.
-            if ghosttyView.hasMarkedText(), !event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) {
+            if ghosttyView.hasMarkedText(),
+               !event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) {
                 return false
             }
-
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if !flags.contains(.command) {
                 if AppDelegate.shared?.handleRoutableNumberedShortcutKeyEquivalent(event) == true {
                     return true
                 }
-
                 if shouldDispatchTerminalNavigationKeyViaFirstResponderKeyDown(
                     keyCode: event.keyCode,
                     firstResponderIsTerminal: true,
                     firstResponderHasMarkedText: ghosttyView.hasMarkedText(),
                     flags: event.modifierFlags
                 ) {
-                    if cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal arrow") {
-                        return true
-                    }
-                    return false
+                    return cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal arrow")
                 }
-
-                let result = ghosttyView.performKeyEquivalent(with: event)
-#if DEBUG
-                cmdrDebugLog("  → ghostty direct: \(result)")
-#endif
-                return result
+                return ghosttyView.performKeyEquivalent(with: event)
             }
-
-            // Preserve Ghostty's terminal font-size shortcuts (Cmd +/−/0) when
-            // the terminal is focused. Otherwise our browser menu shortcuts can
-            // consume the event even when no browser panel is focused.
             if shouldRouteTerminalFontZoomShortcutToGhostty(
                 firstResponderIsGhostty: true,
                 flags: event.modifierFlags,
@@ -20105,406 +11052,22 @@ private extension NSWindow {
                 keyCode: event.keyCode,
                 literalChars: event.characters
             ) {
-                if cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal font zoom") {
-#if DEBUG
-                    cmdrDebugLog("zoom.shortcut stage=window.ghosttyKeyDownDirect event=\(Self.keyDescription(event)) handled=1")
-#endif
-                    return true
-                }
-                return false
+                return cmdrForceDispatchKeyDownOnce(event, to: ghosttyView, reason: "terminal font zoom")
             }
         }
-
-        if browserOmnibarShouldBypassShortcutRoutingForMarkedText(
-            hasFocusedAddressBar: firstResponderOmnibarPanelId != nil,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder,
-                  cmdrForceDispatchKeyDownOnce(
-                      event,
-                      to: target,
-                      reason: "browser omnibar marked-text " +
-                          "panel=\(firstResponderOmnibarPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil")"
-                  )
-            else {
-                return false
-            }
-            return true
-        }
-
-        if shouldDispatchCommandPaletteHorizontalArrowViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsCommandPaletteFieldEditor: firstResponderIsCommandPaletteFieldEditor,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder,
-                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "command palette arrow")
-            else {
-                return false
-            }
-            return true
-        }
-
-        if shouldDispatchBrowserOmnibarArrowViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsBrowserOmnibar: firstResponderOmnibarPanelId != nil,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder else { return false }
-            if cmdrForceDispatchKeyDownOnce(
-                event,
-                to: target,
-                reason: "browser omnibar arrow " +
-                    "panel=\(firstResponderOmnibarPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil")"
-            ) {
-                return true
-            }
-            // Reentry of the same in-flight event: use normal dispatch.
-            return cmdr_performKeyEquivalent(with: event)
-        }
-
-        if shouldDispatchTextBoxInputArrowViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsTextBoxInput: firstResponderIsTextBoxInput,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder,
-                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "text-box input arrow")
-            else {
-                return false
-            }
-            return true
-        }
-
-        if shouldDispatchTextBoxInputControlNavViaFirstResponderKeyDown(
-            charactersIgnoringModifiers: KeyboardLayout.normalizedCharacters(for: event),
-            firstResponderIsTextBoxInput: firstResponderIsTextBoxInput,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder,
-                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "text-box input control nav")
-            else {
-                return false
-            }
-            return true
-        }
-
-        // The file-preview editor and any other standalone editable NSTextView
-        // would otherwise lose plain/selection/word/line arrows to the original
-        // NSWindow.performKeyEquivalent. Route them to the text view's keyDown so
-        // arrow navigation works as in any text editor (manaflow-ai/cmux#5227).
-        if shouldDispatchEditableTextViewArrowViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsEditableTextView: firstResponderIsStandaloneEditableTextView,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            guard let target = self.firstResponder,
-                  cmdrForceDispatchKeyDownOnce(event, to: target, reason: "editable text view arrow")
-            else {
-                return false
-            }
-            return true
-        }
-
-        // WebKit's focused responder can be an internal view or field editor.
-        // The owning web view must receive Return so its native form handling runs.
-        if shouldDispatchBrowserReturnViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsBrowser: firstResponderIsPageContent,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            // Consume only our exact synchronous replay, preventing the alert beep
-            // without swallowing a different event or redispatching into WebKit.
-            if cmdrIsForceDispatchingKeyDown(event) { return true }
-            if browserWebKitKeyDownReentry { return false }
-            guard let target = firstResponderWebView else { return false }
-            if event.modifierFlags.contains(.command),
-               AppDelegate.shared?.isBrowserFocusModeActive(for: target) != true,
-               AppDelegate.shared?.handleBrowserSurfaceKeyEquivalent(event) == true {
-                return true
-            }
-            if cmdrForceDispatchKeyDownOnce(event, to: target, reason: "browser Return/Enter") {
-                return true
-            }
-            // Forwarding keyDown can re-enter performKeyEquivalent in WebKit/AppKit internals.
-            // On re-entry, fall back to normal dispatch to avoid an infinite loop.
-            return cmdr_performKeyEquivalent(with: event)
-        }
-
-        // Browser content can lose plain arrows when performKeyEquivalent claims them before WebKit.
-        if shouldDispatchBrowserArrowViaFirstResponderKeyDown(
-            keyCode: event.keyCode,
-            firstResponderIsBrowser: firstResponderWebView != nil,
-            firstResponderHasMarkedText: firstResponderHasMarkedText,
-            flags: event.modifierFlags
-        ) {
-            if browserWebKitKeyDownReentry { return false }
-            if let focusedOmnibarField = AppDelegate.shared?.focusedBrowserOmnibarField(for: event, in: self),
-               browserOmnibarPanelId(for: self.firstResponder) == nil,
-               focusedOmnibarField.window === self {
-                var currentEditorResponder: NSResponder? = focusedOmnibarField.currentEditor()
-                if currentEditorResponder == nil || self.firstResponder !== currentEditorResponder {
-                    guard self.makeFirstResponder(focusedOmnibarField) else {
-#if DEBUG
-                        cmdrDebugLog("  → browser arrow omnibar restore rejected")
-#endif
-                        return false
-                    }
-                    currentEditorResponder = focusedOmnibarField.currentEditor()
-                }
-
-                let omnibarResponder: NSResponder
-                if let currentEditorResponder, self.firstResponder === currentEditorResponder {
-                    omnibarResponder = currentEditorResponder
-                } else if self.firstResponder === focusedOmnibarField {
-                    omnibarResponder = focusedOmnibarField
-                } else {
-#if DEBUG
-                    cmdrDebugLog("  → browser arrow omnibar restore did not become first responder")
-#endif
-                    return false
-                }
-                if cmdrForceDispatchKeyDownOnce(
-                    event,
-                    to: omnibarResponder,
-                    reason: shortcutResponderHasMarkedText(omnibarResponder)
-                        ? "browser arrow restored focused omnibar with marked text"
-                        : "browser arrow restored focused omnibar"
-                ) {
-                    return true
-                }
-                // Reentry of the same in-flight event: use normal dispatch.
-                return cmdr_performKeyEquivalent(with: event)
-            }
-
-            // Match the Return/Enter forwarding guard: AppKit/WebKit can re-enter
-            // performKeyEquivalent while the synthesized keyDown is in flight.
-            guard let target = self.firstResponder else { return false }
-            if cmdrForceDispatchKeyDownOnce(event, to: target, reason: "browser arrow") {
-                return true
-            }
-            return cmdr_performKeyEquivalent(with: event)
-        }
-
-        if let firstResponderWebView,
-           firstResponderIsPageContent,
-           AppDelegate.shared?.isBrowserFocusModeActive(for: firstResponderWebView) == true {
-            let handled = firstResponderWebView.performKeyEquivalent(with: event)
-#if DEBUG
-            cmdrDebugLog("  → browser focus mode routed before cmdr/menu fallback handled=\(handled ? 1 : 0)")
-#endif
-            return handled
-        }
-
-        if let firstResponderWebView,
-           shouldRouteBrowserDocumentEditingCommandEquivalentThroughWebContentFirst(
-               event,
-               responder: self.firstResponder
-           ) {
-            let result = firstResponderWebView.performKeyEquivalent(with: event)
-#if DEBUG
-            cmdrDebugLog(
-                "  → browser document editing command preflight " +
-                (result ? "resolved before window menu path" : "left unclaimed; suppressing replay")
-            )
-#endif
-            // The focused web view has already received this editing shortcut once.
-            // `CmdrWebView.performKeyEquivalent` also runs the main-menu fallback
-            // before returning, so falling through here would only replay WebKit.
-            return true
-        }
-
-        if let firstResponderWebView,
-           shouldRouteBrowserFindCommandEquivalentThroughWebContentFirst(
-               event,
-               responder: self.firstResponder,
-               owningWebView: firstResponderWebView
-           ) {
-            let result = firstResponderWebView.performKeyEquivalent(with: event)
-#if DEBUG
-            if result {
-                cmdrDebugLog("  → browser find command resolved before window menu path")
-            } else {
-                cmdrDebugLog("  → browser find command preflight left unclaimed; suppressing replay")
-            }
-#endif
-            // The focused web view has already received this Find-family shortcut once.
-            // Do not fall through into the original NSWindow.performKeyEquivalent path,
-            // or WebKit can observe the same key equivalent a second time before AppKit
-            // reaches keyDown/menu fallback.
-            return true
-        }
-
-        if AppDelegate.shared?.handleBrowserSurfaceKeyEquivalent(event) == true {
-#if DEBUG
-            cmdrDebugLog("  → consumed by handleBrowserSurfaceKeyEquivalent")
-#endif
-            return true
-        }
-
-        if let firstResponderGhosttyView, shouldRouteCommandEquivalentDirectlyToMainMenu(event) {
-            if AppDelegate.shared?.shouldForwardBrowserSurfaceShortcutToTerminal(event) == true {
-                if firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event) { return true }
-                if cmdrForceDispatchKeyDownOnce(
-                    event,
-                    to: firstResponderGhosttyView,
-                    reason: "browser surface shortcut to terminal"
-                ) {
-                    return true
-                }
-                return false
-            }
-            if AppDelegate.shared?.shouldRouteGhosttyGotoSplitCycleShortcutToTerminal(event) == true,
-               firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event) {
-#if DEBUG
-                cmdrDebugLog("  → terminal goto_split cycle handled before mainMenu")
-#endif
-                return true
-            }
-            guard let mainMenu = NSApp.mainMenu else { return false }
-            let consumedByMenu = mainMenu.performKeyEquivalent(with: event)
-#if DEBUG
-            if browserZoomShortcutTraceCandidate(
-                flags: event.modifierFlags,
-                chars: event.charactersIgnoringModifiers ?? "",
+        if let textBox = self.firstResponder as? TextBoxInputTextView {
+            if shouldDispatchTextBoxInputArrowViaFirstResponderKeyDown(
                 keyCode: event.keyCode,
-                literalChars: event.characters
+                firstResponderIsTextBoxInput: true,
+                firstResponderHasMarkedText: shortcutResponderHasMarkedText(self.firstResponder),
+                flags: event.modifierFlags
             ) {
-                cmdrDebugLog(
-                    "zoom.shortcut stage=window.mainMenuBypass event=\(Self.keyDescription(event)) " +
-                    "consumed=\(consumedByMenu ? 1 : 0) fr=GhosttyNSView"
-                )
-            }
-#endif
-            if !consumedByMenu {
-                if firstResponderGhosttyView.consumeUnavailableCopyMenuAction(event) {
-#if DEBUG
-                    cmdrDebugLog("  → mainMenu miss; consumed unavailable terminal Copy")
-#endif
-                    return true
-                }
-                // After a direct-to-menu miss, let Ghostty resolve the command key
-                // through its normal binding path so user key overrides still win.
-                let consumedByGhostty = firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event)
-#if DEBUG
-                cmdrDebugLog("  → mainMenu miss; ghostty command path: \(consumedByGhostty)")
-#endif
-                if consumedByGhostty {
-                    return true
-                }
-            } else {
-#if DEBUG
-                cmdrDebugLog("  → consumed by mainMenu (bypassed SwiftUI)")
-#endif
-                return true
+                return cmdrForceDispatchKeyDownOnce(event, to: textBox, reason: "text-box input arrow")
             }
         }
-
-        let result = cmdr_performKeyEquivalent(with: event)
-#if DEBUG
-        if result { cmdrDebugLog("  → consumed by original performKeyEquivalent") }
-#endif
-        return result
+        return cmdr_performKeyEquivalent(with: event)
     }
 
-    private static func cmdrOwningWebView(for responder: NSResponder) -> CmdrWebView? {
-        if let webView = responder as? CmdrWebView {
-            return webView
-        }
-
-        if let view = responder as? NSView,
-           let webView = cmdrOwningWebView(for: view) {
-            return webView
-        }
-
-        // NSTextView.delegate is unsafe-unretained in AppKit. Reading it here while
-        // a responder chain is tearing down can trap with "unowned reference".
-        var current = responder.nextResponder
-        while let next = current {
-            if let webView = next as? CmdrWebView {
-                return webView
-            }
-            if let view = next as? NSView,
-               let webView = cmdrOwningWebView(for: view) {
-                return webView
-            }
-            current = next.nextResponder
-        }
-
-        return nil
-    }
-
-    static func cmdrOwningWebView(
-        for responder: NSResponder,
-        in window: NSWindow,
-        event: NSEvent?
-    ) -> CmdrWebView? {
-        if browserOmnibarPanelId(for: responder) != nil {
-            return nil
-        }
-
-        // Browser find runs in the portal slot alongside the hosted WKWebView.
-        // Treat its native field editor chain as browser chrome, not as web content,
-        // so Cmd+F can move first responder into the find field while web focus is suppressed.
-        if BrowserWindowPortalRegistry.searchOverlayPanelId(for: responder, in: window) != nil {
-            return nil
-        }
-
-        if let webView = cmdrOwningWebView(for: responder) {
-            return webView
-        }
-
-        guard let textView = responder as? NSTextView, textView.isFieldEditor else {
-            return nil
-        }
-
-        if let event,
-           let hitWebView = cmdrPointerHitWebView(in: window, event: event) {
-            cmdrTrackFieldEditor(textView, owningWebView: hitWebView)
-            return hitWebView
-        }
-
-        return cmdrTrackedOwningWebView(for: textView)
-    }
-
-    private static func cmdrOwningWebView(for view: NSView) -> CmdrWebView? {
-        if let webView = view as? CmdrWebView {
-            return webView
-        }
-
-        var current: NSView? = view.superview
-        while let candidate = current {
-            if let webView = candidate as? CmdrWebView {
-                return webView
-            }
-            if String(describing: type(of: candidate)).contains("WindowBrowserSlotView"),
-               let portalWebView = cmdrUniqueBrowserWebView(in: candidate) {
-                // Portal-hosted browser chrome (for example the Cmd+F overlay) is a
-                // sibling of the hosted WKWebView inside WindowBrowserSlotView, not a
-                // descendant of it. Allow native text-entry controls in that slot to
-                // acquire first responder directly, but keep generic sibling views
-                // associated with the hosted web view so blocked browser focus policy
-                // still protects inspector/overlay chrome from stray focus changes.
-                if view === portalWebView || view.isDescendant(of: portalWebView) {
-                    return portalWebView
-                }
-                if cmdrAllowsPortalSlotTextEntryFocus(view) {
-                    return nil
-                }
-                return portalWebView
-            }
-            current = candidate.superview
-        }
-
-        return nil
-    }
 
     private static func cmdrAllowsPortalSlotTextEntryFocus(_ view: NSView) -> Bool {
         var current: NSView? = view
@@ -20518,22 +11081,6 @@ private extension NSWindow {
             current = candidate.superview
         }
         return false
-    }
-
-    private static func cmdrUniqueBrowserWebView(in root: NSView) -> CmdrWebView? {
-        var stack: [NSView] = [root]
-        var found: CmdrWebView?
-        while let current = stack.popLast() {
-            if let webView = current as? CmdrWebView {
-                if found == nil {
-                    found = webView
-                } else if found !== webView {
-                    return nil
-                }
-            }
-            stack.append(contentsOf: current.subviews)
-        }
-        return found
     }
 
     private static func cmdrCurrentEvent(for window: NSWindow) -> NSEvent? {
@@ -20599,38 +11146,6 @@ private extension NSWindow {
         return cmdrTopHitViewForEvent(in: window, event: event)
     }
 
-    private static func cmdrTrackFieldEditor(_ fieldEditor: NSTextView, owningWebView webView: CmdrWebView?) {
-        if let webView {
-            objc_setAssociatedObject(
-                fieldEditor,
-                &cmdrFieldEditorOwningWebViewAssociationKey,
-                CmdrFieldEditorOwningWebViewBox(webView: webView),
-                .OBJC_ASSOCIATION_RETAIN_NONATOMIC
-            )
-        } else {
-            objc_setAssociatedObject(
-                fieldEditor,
-                &cmdrFieldEditorOwningWebViewAssociationKey,
-                nil,
-                .OBJC_ASSOCIATION_RETAIN_NONATOMIC
-            )
-        }
-    }
-
-    private static func cmdrTrackedOwningWebView(for fieldEditor: NSTextView) -> CmdrWebView? {
-        guard let box = objc_getAssociatedObject(
-            fieldEditor,
-            &cmdrFieldEditorOwningWebViewAssociationKey
-        ) as? CmdrFieldEditorOwningWebViewBox else {
-            return nil
-        }
-        guard let webView = box.webView else {
-            cmdrTrackFieldEditor(fieldEditor, owningWebView: nil)
-            return nil
-        }
-        return webView
-    }
-
     private static func cmdrEventAllowsFirstResponderHitTesting(_ event: NSEvent) -> Bool {
         WindowInputRoutingContext(event: event).allowsFirstResponderHitTesting
     }
@@ -20643,21 +11158,6 @@ private extension NSWindow {
             return false
         }
         return true
-    }
-
-    private static func cmdrPointerHitWebView(in window: NSWindow, event: NSEvent) -> CmdrWebView? {
-        guard cmdrEventAllowsFirstResponderHitTesting(event) else { return nil }
-        guard cmdrPointerEventTargetsWindow(event, window) else { return nil }
-        if let portalWebView = BrowserWindowPortalRegistry.webViewAtWindowPoint(
-            event.locationInWindow,
-            in: window
-        ) as? CmdrWebView {
-            return portalWebView
-        }
-        guard let hitView = cmdrHitViewForCurrentEvent(in: window, event: event) else {
-            return nil
-        }
-        return cmdrOwningWebView(for: hitView)
     }
 
     private static func cmdrPointerHitGhosttyView(in window: NSWindow, event: NSEvent) -> GhosttyNSView? {
@@ -20681,52 +11181,270 @@ private extension NSWindow {
         return hitGhosttyView === request.ghosttyView
     }
 
-    private static func cmdrShouldAllowPointerInitiatedWebViewFocus(
-        window: NSWindow,
-        webView: CmdrWebView,
-        event: NSEvent?
-    ) -> Bool {
-        guard let event,
-              let hitWebView = cmdrPointerHitWebView(in: window, event: event) else {
-            return false
-        }
-        return hitWebView === webView
-    }
-
 }
 
-// MARK: - CmdrUpdater seams
-
-/// Conforms the composition root to updater host actions, retry, and relaunch seams.
-/// `checkForUpdatesInCustomUI()` is satisfied by the main `AppDelegate` declaration.
-extension AppDelegate: UpdateActionDelegate, UpdateActionsHost {
-    func updaterRequestsRetryCheckForUpdates() {
-        checkForUpdates(nil)
-    }
-
-    func updaterWillRelaunchApplication() {
-        isRelaunchingForUpdate = true
-        persistSessionForUpdateRelaunch()
-        NSApp.invalidateRestorableState()
-        for window in NSApp.windows {
-            window.invalidateRestorableState()
+extension AppDelegate {
+    private func installShortcutMonitor() {
+        // Local monitor only receives events when app is active (not global)
+        shortcutMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.keyDown, .keyUp, .flagsChanged, .systemDefined]
+        ) { [weak self] event in
+            guard let self else { return event }
+            if ShortcutRecorderEventRouter.dispatchActiveRecordingEvent(
+                event,
+                preferredWindow: event.window ?? shortcutRoutingActiveWindow
+            ) {
+                return nil
+            }
+            if event.type == .systemDefined {
+                return event
+            }
+            if event.type == .keyDown {
+#if DEBUG
+                let phaseTotalStart = ProcessInfo.processInfo.systemUptime
+                let preludeStart = ProcessInfo.processInfo.systemUptime
+                var preludeMs: Double = 0
+                var shortcutMs: Double = 0
+                CmdrTypingTiming.logEventDelay(path: "appMonitor", event: event)
+                let shortcutMonitorTraceEnabled =
+                    Self.shortcutMonitorTraceEnvironmentEnabled
+                    || UserDefaults.standard.bool(forKey: "cmdrShortcutMonitorTrace")
+                if shortcutMonitorTraceEnabled {
+                    let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+                    cmdrDebugLog(
+                        "monitor.keyDown: \(NSWindow.keyDescription(event)) fr=\(frType) \(self.debugShortcutRouteSnapshot(event: event))"
+                    )
+                }
+                preludeMs = (ProcessInfo.processInfo.systemUptime - preludeStart) * 1000.0
+                let shortcutTimingStart = CmdrTypingTiming.start()
+#endif
+                let shortcutStart = ProcessInfo.processInfo.systemUptime
+                let handledByShortcut = cmdrCloseFocusedTerminalFindForEscape(event: event, appDelegate: self)
+                    || self.handleCustomShortcut(event: event)
+#if DEBUG
+                shortcutMs = (ProcessInfo.processInfo.systemUptime - shortcutStart) * 1000.0
+                CmdrTypingTiming.logDuration(
+                    path: "appMonitor.handleCustomShortcut",
+                    startedAt: shortcutTimingStart,
+                    event: event,
+                    extra: "handled=\(handledByShortcut ? 1 : 0)"
+                )
+                let shortcutElapsedMs = (ProcessInfo.processInfo.systemUptime - shortcutStart) * 1000.0
+                self.logSlowShortcutMonitorLatencyIfNeeded(
+                    event: event,
+                    handledByShortcut: handledByShortcut,
+                    elapsedMs: shortcutElapsedMs
+                )
+                let totalMs = (ProcessInfo.processInfo.systemUptime - phaseTotalStart) * 1000.0
+                CmdrTypingTiming.logBreakdown(
+                    path: "appMonitor.phase",
+                    totalMs: totalMs,
+                    event: event,
+                    thresholdMs: 0.75,
+                    parts: [
+                        ("preludeMs", preludeMs),
+                        ("shortcutMs", shortcutMs),
+                    ],
+                    extra: "handled=\(handledByShortcut ? 1 : 0)"
+                )
+#endif
+                if handledByShortcut {
+#if DEBUG
+                    cmdrDebugLog("  → consumed by handleCustomShortcut")
+#endif
+                    return nil // Consume the event
+                }
+                return event // Pass through
+            }
+            if self.clearEscapeSuppressionForKeyUp(event: event, consumeIfSuppressed: true) {
+                return nil
+            }
+            return event
         }
     }
 
-    func attemptUpdate() {
-        attemptUpdate(nil)
+    private func installShortcutDefaultsObserver() {
+        guard shortcutDefaultsObserver == nil else { return }
+        shortcutDefaultsObserver = NotificationCenter.default.addObserver(
+            forName: KeyboardShortcutSettings.didChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleShortcutDefaultsDidChange()
+            }
+        }
     }
 
-    func copyUpdateDetails(_ text: String) -> Bool {
-        GhosttyApp.terminalPasteboard.writeString(
-            text,
-            to: .general
+    private func installGlobalFontMagnificationObserver() {
+        guard globalFontMagnificationObserver == nil else { return }
+        globalFontMagnificationObserver = NotificationCenter.default.addObserver(
+            forName: GlobalFontMagnification.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            GhosttyConfig.invalidateLoadCache()
+            Task { @MainActor [weak self] in
+                self?.reloadConfiguration(
+                    source: "globalFontMagnificationDidChange",
+                    reloadSettingsFromFile: false
+                )
+            }
+        }
+    }
+
+    private func installGhosttyConfigObserver() {
+        guard ghosttyConfigObserver == nil else { return }
+        ghosttyConfigObserver = NotificationCenter.default.addObserver(
+            forName: .ghosttyConfigDidReload,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshGhosttyGotoSplitShortcuts()
+            Task { @MainActor [weak self] in
+                self?.ghosttyConfigDidReloadForLiveReload()
+            }
+        }
+    }
+
+    private func startGhosttyConfigLiveReload() {
+        ghosttyConfigLiveReloadCoordinator.start()
+        GhosttyApp.shared.configurationFilesWillLoad = { [weak self] in
+            self?.ghosttyConfigLiveReloadCoordinator.noteConfigurationFilesWillLoad()
+        }
+        updateConfigurationDiagnosticsNotice()
+    }
+
+    private func refreshGhosttyGotoSplitShortcuts() {
+        ghosttyGotoSplitLeftShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:left"
+        )
+        ghosttyGotoSplitRightShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:right"
+        )
+        ghosttyGotoSplitUpShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:up"
+        )
+        ghosttyGotoSplitDownShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:down"
+        )
+        ghosttyGotoSplitPreviousShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:previous"
+        )
+        ghosttyGotoSplitNextShortcut = GhosttyApp.shared.storedShortcut(
+            forBindingAction: "goto_split:next"
         )
     }
 
-    var updateLogPath: String {
-        updateLog.logPath()
+    private func handleQuitShortcutWarning(
+        onCancel: (() -> Void)? = nil
+    ) -> Bool {
+        if let activeQuitConfirmationAlertPresenter {
+            if let onCancel {
+                activeQuitConfirmationAlertPresenter.joinCancellationAction(onCancel)
+            }
+            return true
+        }
+        let buildFlavor = BuildFlavor.current
+        let quitConfirmationStore = QuitConfirmationStore(defaults: .standard)
+        let confirmQuitMode = quitConfirmationStore.confirmQuitMode
+        let shouldEvaluateDirtyWorkspaces = Self.shouldEvaluateQuitConfirmationDirtyWorkspaces(
+            isQuitWarningConfirmed: false,
+            buildFlavor: buildFlavor,
+            confirmQuitMode: confirmQuitMode
+        )
+        let hasDirtyWorkspaces = shouldEvaluateDirtyWorkspaces
+            ? hasQuitConfirmationDirtyWorkspaces()
+            : false
+        if !quitConfirmationStore.shouldShowConfirmation(
+            isQuitWarningConfirmed: false,
+            hasDirtyWorkspaces: hasDirtyWorkspaces,
+            isDevBuild: buildFlavor == .dev
+        ) {
+            Self.requestApplicationTermination()
+            return true
+        }
+
+        presentQuitConfirmationAlert(ownsTerminateRequest: false) { [weak self] response, suppressionState in
+            if suppressionState == .on {
+                QuitConfirmationStore(defaults: .standard).setEnabled(false)
+            }
+
+            if response == .alertFirstButtonReturn {
+                // Mark as confirmed so applicationShouldTerminate does not show a
+                // second alert when NSApp.terminate re-enters the delegate callback.
+                self?.isQuitWarningConfirmed = true
+                AppDelegate.requestApplicationTermination()
+            } else {
+                onCancel?()
+            }
+        }
+        return true
     }
+
+    func clearConfiguredShortcutChordState() {
+        pendingConfiguredShortcutChord = nil
+        activeConfiguredShortcutChordPrefixForCurrentEvent = nil
+    }
+
+    private func currentConfiguredShortcutChordActions() -> [KeyboardShortcutSettings.Action] {
+        KeyboardShortcutSettings.Action.allCases.filter { action in
+            // Carbon owns the opt-in hotkey, while Global Search has a cached
+            // foreground route before generic chord handling.
+            guard !action.isSystemWideHotkey,
+                  action != .globalSearch,
+                  action.allowsChordShortcut else {
+                return false
+            }
+            guard !action.isBrowserContentShortcut else { return false }
+            return KeyboardShortcutSettings.shortcut(for: action).hasChord
+        }
+    }
+}
+
+extension AppDelegate {
+    private func installWindowResponderSwizzles() {
+        _ = Self.didInstallApplicationAccessibilitySwizzle
+        _ = Self.didInstallApplicationSendActionSwizzle
+        _ = Self.didInstallApplicationSendEventSwizzle
+        _ = Self.didInstallWindowKeyEquivalentSwizzle
+        _ = Self.didInstallWindowFirstResponderSwizzle
+        _ = Self.didInstallWindowSendEventSwizzle
+        SwiftUIKeyViewProxyResponderGuard.install()
+    }
+
+    @MainActor
+    private func refreshCmdrConfigDiagnostics() {
+        var messagesByStore: [String: [String]] = [:]
+        for context in mainWindowContexts.values {
+            guard let store = context.cmdrConfigStore else { continue }
+            let messages = store.configurationIssues.compactMap { issue -> String? in
+                guard let path = issue.sourcePath else { return nil }
+                let location = issue.line.map { "\(path):\($0)" } ?? path
+                return "\(location): \(issue.message ?? issue.settingName)"
+            }
+            messagesByStore[String(ObjectIdentifier(store).hashValue)] = messages
+        }
+        messagesByStore[CmdrSettingsFileStore.defaultPrimaryPath] =
+            KeyboardShortcutSettings.settingsFileStore.configurationIssues
+        cmdrConfigDiagnosticMessages = messagesByStore
+        updateConfigurationDiagnosticsNotice()
+    }
+
+    @MainActor
+    private func updateConfigurationDiagnosticsNotice() {
+        var seen = Set<String>()
+        let diagnosticMessages = (
+            GhosttyApp.shared.lastLoadedConfigDiagnosticMessages
+                + cmdrConfigDiagnosticMessages.values.flatMap { $0 }
+        ).filter { seen.insert($0).inserted }
+        ghosttyConfigDiagnosticsNoticePresenter.update(
+            diagnosticMessages: diagnosticMessages
+        )
+    }
+    @discardableResult
+    func lockScreenNow() -> Bool { false }
+    func armJumpUnreadFocusRecord(tabId: UUID, surfaceId: UUID) {}
 }
 
 // MARK: - CmdrAppKitSupportUI seam conformance
@@ -20737,11 +11455,4 @@ extension AppDelegate: WindowDecorating {}
 /// stays private to AppDelegate.swift while the replay guard remains in its
 /// focused source file.
 extension NSWindow {
-    static func cmdrOwningWebViewForKeyRouting(
-        for responder: NSResponder,
-        in window: NSWindow,
-        event: NSEvent?
-    ) -> CmdrWebView? {
-        cmdrOwningWebView(for: responder, in: window, event: event)
-    }
 }

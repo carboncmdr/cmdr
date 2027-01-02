@@ -1,15 +1,42 @@
-import CMDRAgentLaunch
 import Darwin
 import Foundation
 import os
 
 nonisolated private let cliForwardingLogger = Logger(subsystem: "com.cmdrterm.app", category: "CLIForwarding")
 
+/// How a launch of the cmdr GUI binary should be routed when its argv may
+/// belong to the bundled command-line tool.
+enum CLIForwardingDecision: Equatable, Sendable {
+    case launchGUI
+    case forwardToBundledCLI
+    case failForwardingLoop
+
+    private static let guiLaunchSentinels: Set<String> = ["DEV", "STAGING", "NIGHTLY", "RC"]
+
+    init(arguments argv: [String], forwardingGuardIsSet: Bool) {
+        if !Self.shouldForwardToBundledCLI(arguments: argv) {
+            self = .launchGUI
+        } else {
+            self = forwardingGuardIsSet ? .failForwardingLoop : .forwardToBundledCLI
+        }
+    }
+
+    static func shouldForwardToBundledCLI(arguments argv: [String]) -> Bool {
+        guard argv.count > 1 else { return false }
+
+        let first = argv[1]
+        if first.isEmpty || first.hasPrefix("-") { return false }
+        if first.contains("://") { return false }
+        if guiLaunchSentinels.contains(first) { return false }
+
+        return true
+    }
+}
+
 enum CLIForwardingLaunchRouter {
     private static let guardKey = "CMDR_CLI_FORWARDED"
 
-    /// Classifies a launch of the GUI binary via the pure policy in
-    /// CMDRAgentLaunch; this router keeps only the exec/exit glue.
+    /// Classifies a launch of the GUI binary via the pure argv/guard policy.
     static func forwardingDecision(
         arguments argv: [String],
         forwardingGuardIsSet: Bool
@@ -73,7 +100,7 @@ enum CLIForwardingLaunchRouter {
         Darwin.exit(127)
     }
 
-    /// Delegates the pure argv classification to CMDRAgentLaunch.
+    /// Delegates the pure argv classification to ``CLIForwardingDecision``.
     static func shouldForwardToBundledCLI(arguments argv: [String]) -> Bool {
         CLIForwardingDecision.shouldForwardToBundledCLI(arguments: argv)
     }

@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import Bonsplit
 import Foundation
@@ -39,18 +38,6 @@ protocol PaneDropContainer: AnyObject {
         sourcePaneId: UUID,
         targetPane paneId: PaneID,
         zone: DropZone
-    ) -> Bool
-
-    /// Creates the terminal represented by a Vault entry at this destination.
-    func performPortalVaultSessionDrop(
-        entry: SessionEntry,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool
-
-    /// Projects a Cloud tree row (one resource, or a workspace's collection) at this destination.
-    func performPortalSurfaceResourceDrop(
-        group: SurfaceResourceGroup,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool
 
     /// Whether a sidebar workspace row may merge its tabs into this container.
@@ -136,20 +123,12 @@ extension PaneDropContainer {
 
         let handled: Bool
         switch source {
-        case .vaultSession(let entry):
-            handled = performPortalVaultSessionDrop(
-                entry: entry,
-                destination: request.destination
-            )
-        case .filePreview(let entry):
-            handled = handleExternalFileDrop(
-                BonsplitController.ExternalFileDropRequest(
-                    urls: [URL(fileURLWithPath: entry.filePath)],
-                    destination: request.destination
-                )
-            )
-        case .surfaceResources(let group):
-            handled = performPortalSurfaceResourceDrop(group: group, destination: request.destination)
+        case .vaultSession:
+            handled = false
+        case .filePreview:
+            handled = false
+        case .surfaceResources:
+            handled = false
         case .workspaceMerge(let workspaceId):
             handled = canPerformWorkspaceMergeDrop(workspaceId)
                 && performWorkspaceMergeDrop(workspaceId, destination: request.destination)
@@ -201,18 +180,12 @@ extension PaneDropContainer {
             zone: zone
         )
         switch source {
-        case .vaultSession(let entry):
-            return performPortalVaultSessionDrop(
-                entry: entry,
-                destination: destination
-            )
-        case .filePreview(let entry):
-            return handleExternalFileDrop(BonsplitController.ExternalFileDropRequest(
-                urls: [URL(fileURLWithPath: entry.filePath)],
-                destination: destination
-            ))
-        case .surfaceResources(let group):
-            return performPortalSurfaceResourceDrop(group: group, destination: destination)
+        case .vaultSession:
+            return false
+        case .filePreview:
+            return false
+        case .surfaceResources:
+            return false
         case .workspaceMerge(let workspaceId):
             return performWorkspaceMergeDrop(workspaceId, destination: destination)
         case .rightSidebarTool(let mode):
@@ -233,14 +206,6 @@ extension PaneDropContainer {
         panelId _: UUID
     ) -> NSDragOperation? {
         nil
-    }
-
-    /// Declines Cloud rows for containers that cannot host a projected surface (the Dock).
-    func performPortalSurfaceResourceDrop(
-        group _: SurfaceResourceGroup,
-        destination _: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        false
     }
 
     /// Declines simulator handling for containers without simulator panels.
@@ -282,11 +247,7 @@ extension PaneDropContainer {
         case .terminal:
             return .terminal
         case .filePreview:
-            guard let filePreviewPanel = selected.panel as? FilePreviewPanel,
-                  filePreviewPanel.previewMode == .text else {
-                return nil
-            }
-            return .editor
+            return nil
         case .browser, .markdown, .rightSidebarTool, .customSidebar, .simulator,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
              .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup:
@@ -326,49 +287,13 @@ extension PaneDropContainer {
                 }
             )
         }
-        if let filePreviewPanel = selected.panel as? FilePreviewPanel {
-            return performPanelTextDrop(
-                panelId: selected.panelId,
-                focusIntent: .filePreview(.textEditor),
-                window: window,
-                insert: {
-                    filePreviewPanel.handleDroppedFileURLsAsText(urls)
-                }
-            )
-        }
         return false
     }
 }
 
 extension Workspace: PaneDropContainer {
-    func canPerformRightSidebarToolDrop(_ mode: RightSidebarMode) -> Bool {
-        !isRetiredFromOwningTabManager && mode.canOpenAsPane && mode.isAvailable()
-    }
-    func performRightSidebarToolDrop(
-        _ mode: RightSidebarMode,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        handleRightSidebarToolDrop(mode: mode, destination: destination)
-    }
-
     func canPerformPortalSurfaceDrop(_ transfer: PaneDragTransfer) -> Bool {
         surfaceDropRejection(transfer, source: .surface) == nil
-    }
-
-    /// Uses the same restore-aware launch as every existing workspace Vault drop.
-    func performPortalVaultSessionDrop(
-        entry: SessionEntry,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        handleSessionDrop(entry: entry, destination: destination)
-    }
-
-    /// Projects a dragged Cloud row through the surface catalog.
-    func performPortalSurfaceResourceDrop(
-        group: SurfaceResourceGroup,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        handleSurfaceResourceDrop(group: group, destination: destination)
     }
 
     /// Another workspace's row: its tabs merge here; this workspace's own row never does.
@@ -395,26 +320,6 @@ extension Workspace: PaneDropContainer {
         return (panelId, panel)
     }
 
-    /// Delegates simulator drag validation to the workspace policy.
-    func simulatorFileDropOperation(
-        urls: [URL],
-        panelId: UUID
-    ) -> NSDragOperation? {
-        PaneDropTargetView.simulatorFileDropOperation(
-            urls: urls,
-            workspace: self,
-            panelId: panelId
-        )
-    }
-
-    /// Delegates simulator file handling to the workspace.
-    func performSimulatorFileDrop(
-        urls: [URL],
-        panelId: UUID
-    ) -> Bool? {
-        handleSimulatorExternalFileDrop(urls: urls, panelId: panelId)
-    }
-
     /// Applies workspace focus intent after inserting dropped text.
     func focusPanelAfterSuccessfulPaneDrop(
         panelId: UUID,
@@ -431,135 +336,22 @@ extension Workspace: PaneDropContainer {
     }
 }
 
-extension DockSplitStore: PaneDropContainer {
-    /// Returns the Dock panel selected in the target pane.
-    func selectedPanelForPaneDrop(
-        in paneId: PaneID
-    ) -> (panelId: UUID, panel: any Panel)? {
-        guard let tabId = bonsplitController.selectedTab(inPane: paneId)?.id,
-              let panelId = surfaceIdToPanelId[tabId],
-              let panel = panels[panelId] else {
-            return nil
-        }
-        return (panelId, panel)
-    }
-
-    /// Accepts Dock-local surfaces and valid surfaces from another container.
-    func canPerformPortalSurfaceDrop(_ transfer: PaneDragTransfer) -> Bool {
-        if containsPane(transfer.sourcePaneId) { return true }
-        return AppDelegate.shared?.canMoveSurfaceIntoDock(
-            sourceTabId: transfer.tabId,
-            destinationDock: self
-        ) == true
-    }
-
-    /// Applies the Dock focus transaction after inserting dropped text.
-    func focusPanelAfterSuccessfulPaneDrop(
-        panelId: UUID,
-        focusIntent: PanelFocusIntent,
-        window: NSWindow?
-    ) {
-        focusPanelFromDockInteraction(panelId, window: window)
-        _ = panels[panelId]?.restoreFocusIntent(focusIntent)
-    }
-}
-
 /// A remote tmux window renders its panes from its own nested Bonsplit tree,
 /// so their drop contexts carry pane ids the workspace tree has never seen.
 /// The mirror owns those panes: dropped files are delivered to the pane's
 /// terminal (which uploads them to the remote host), while pane transfers and
 /// open-as-split drops are declined because tmux owns the layout.
-extension RemoteTmuxWindowMirror: PaneDropContainer {
-    var acceptsPaneTransfers: Bool { false }
-
-    /// Whether `paneId` is this mirror's pane rendering `panelId`.
-    func ownsPaneDropTarget(panelId: UUID, paneId: PaneID) -> Bool {
-        selectedPanelForPaneDrop(in: paneId)?.panelId == panelId
-    }
-
-    /// Returns the mirrored tmux pane's panel rendered in `paneId`.
-    func selectedPanelForPaneDrop(
-        in paneId: PaneID
-    ) -> (panelId: UUID, panel: any Panel)? {
-        guard let tmuxPaneId = paneIdByBonsplitPane[paneId],
-              let panel = self.panel(forPane: tmuxPaneId) else {
-            return nil
-        }
-        return (panel.id, panel)
-    }
-
-    func canPerformPortalSurfaceDrop(_ transfer: PaneDragTransfer) -> Bool { false }
-
-    func portalPaneDropZone(
-        tabId _: UUID,
-        sourcePaneId _: UUID,
-        targetPane _: PaneID,
-        proposedZone: DropZone
-    ) -> DropZone {
-        proposedZone
-    }
-
-    func performPortalSurfaceDrop(
-        tabId _: UUID,
-        sourcePaneId _: UUID,
-        targetPane _: PaneID,
-        zone _: DropZone
-    ) -> Bool {
-        false
-    }
-
-    func performPortalVaultSessionDrop(
-        entry _: SessionEntry,
-        destination _: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        false
-    }
-
-    func handleExternalFileDrop(
-        _: BonsplitController.ExternalFileDropRequest
-    ) -> Bool {
-        false
-    }
-
-    /// Applies the same focus transaction as clicking the mirrored pane.
-    func focusPanelAfterSuccessfulPaneDrop(
-        panelId: UUID,
-        focusIntent: PanelFocusIntent,
-        window _: NSWindow?
-    ) {
-        guard let tmuxPaneId = paneIDsInOrder.first(where: { self.panel(forPane: $0)?.id == panelId }),
-              let panel = self.panel(forPane: tmuxPaneId) else {
-            return
-        }
-        if let workspace = AppDelegate.shared?.workspaceFor(tabId: panel.workspaceId),
-           let containerPane = workspace.paneId(forPanelId: self.panelId) {
-            workspace.focusRemoteTmuxContainerPaneIfNeeded(containerPane)
-        }
-        setActivePane(tmuxPaneId, fromTmux: false)
-        _ = panel.restoreFocusIntent(focusIntent)
-    }
-}
-
 extension AppDelegate {
     /// Resolves the workspace, Dock, or remote tmux window that authoritatively
     /// owns a drop target.
     func paneDropContainer(
         for context: PaneDropContext
     ) -> (any PaneDropContainer)? {
-        if let dock = DockSplitStore.liveStore(containingPanel: context.panelId),
-           let surfaceId = dock.surfaceId(forPanelId: context.panelId),
-           dock.bonsplitController.paneId(containing: surfaceId) == context.paneId {
-            return dock
-        }
-        guard let workspace = workspaceFor(tabId: context.workspaceId) else {
+        guard let workspace = workspaceFor(tabId: context.workspaceId),
+              let surfaceId = workspace.surfaceIdFromPanelId(context.panelId),
+              workspace.bonsplitController.paneId(containing: surfaceId) == context.paneId else {
             return nil
         }
-        if let surfaceId = workspace.surfaceIdFromPanelId(context.panelId),
-           workspace.bonsplitController.paneId(containing: surfaceId) == context.paneId {
-            return workspace
-        }
-        return workspace.remoteTmuxWindowMirrors.values.first {
-            $0.ownsPaneDropTarget(panelId: context.panelId, paneId: context.paneId)
-        }
+        return workspace
     }
 }

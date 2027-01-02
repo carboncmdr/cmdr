@@ -1,12 +1,9 @@
 import AppKit
 import CmdrAppKitSupportUI
-import CmdrCloud
-import CmdrProductAnalytics
 import CmdrFoundation
 import CmdrSettingsUI
 import CmdrSidebar
 import CmdrSidebarProviderKit
-import CmdrUpdater
 import CmdrWorkspaces
 import SwiftUI
 
@@ -266,60 +263,19 @@ struct SidebarAccountAvatar: View {
     }
 
     var body: some View {
-        if isSignedIn {
-            StackAccountAvatarView(
-                avatarURL: avatarURL,
-                displayName: displayName,
-                email: email,
-                size: size,
-                loadingSystemName: signedOutSystemName
-            )
-        } else {
-            SidebarFooterCircularIcon(
-                systemName: signedOutSystemName,
-                style: SidebarFooterCircularIconStyle.standard.resized(to: size)
-            )
-            .frame(width: size, height: size, alignment: .center)
-        }
+        SidebarFooterCircularIcon(
+            systemName: signedOutSystemName,
+            style: SidebarFooterCircularIconStyle.standard.resized(to: size)
+        )
+        .frame(width: size, height: size, alignment: .center)
     }
 
 }
 
-/// Opens Cloud Machines in the right sidebar, introducing Cloud first while
-/// it is off. Follows the "Show Cloud and Device Icons in Sidebar" setting and
-/// stays hidden when managed policy disables Cloud.
+/// Cloud Machines was removed from the slim build; the footer keeps the
+/// mount point so older sidebar layouts still resolve.
 struct SidebarCloudButton: View {
-    @LiveSetting(\.sidebar.showCloudDeviceIcons) private var showsCloudDeviceIcons
-    @State private var anchorView: NSView?
-    private let title = String(localized: "sidebar.cloud.button", defaultValue: "Cloud")
-
-    var body: some View {
-        if showsCloudDeviceIcons, CloudMachinesFeature.isAvailable {
-            Button {
-                AppDelegate.shared?.performSidebarCloudButtonAction(preferredWindow: anchorView?.window)
-            } label: {
-                SidebarFooterCircularIcon(
-                    systemName: "cloud",
-                    style: SidebarFooterCircularIconStyle.standard.resized(to: SidebarFooterButtonMetrics.cloudIconSize)
-                )
-                .frame(
-                    width: SidebarFooterButtonMetrics.buttonSize,
-                    height: SidebarFooterButtonMetrics.buttonSize
-                )
-            }
-            .buttonStyle(SidebarFooterIconButtonStyle())
-            .frame(
-                width: SidebarFooterButtonMetrics.buttonSize,
-                height: SidebarFooterButtonMetrics.buttonSize
-            )
-            .background(TitlebarControlAnchorView { anchorView = $0 })
-            .safeHelp(title)
-            .hintableAccessibilityLabel(title)
-            .accessibilityIdentifier("SidebarCloudButton")
-            .padding(.leading, SidebarFooterButtonMetrics.cloudLeadingInset)
-            .onAppear { ProductAnalytics.app.track(.cloudButtonShown) }
-        }
-    }
+    var body: some View { EmptyView() }
 }
 
 private struct SidebarFooterIconButtonStyleBody: View {
@@ -360,31 +316,6 @@ private struct SidebarFooterIconButtonStyleBody: View {
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
-
-#if DEBUG
-struct SidebarDevFooter: View {
-    var updateViewModel: UpdateStateModel
-    @ObservedObject var fileExplorerState: FileExplorerState
-    let modifierKeyMonitor: WindowScopedShortcutHintModifierMonitor
-    let onSendFeedback: () -> Void
-    @AppStorage(DevBuildBannerDebugSettings.sidebarBannerVisibleKey)
-    private var showSidebarDevBuildBanner = DevBuildBannerDebugSettings.defaultShowSidebarBanner
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SidebarFooterButtons(updateViewModel: updateViewModel, fileExplorerState: fileExplorerState, modifierKeyMonitor: modifierKeyMonitor, onSendFeedback: onSendFeedback)
-            if showSidebarDevBuildBanner {
-                Text(String(localized: "debug.devBuildBanner.title", defaultValue: "THIS IS A DEV BUILD"))
-                    .cmdrFont(size: 11, weight: .semibold)
-                    .foregroundColor(.red)
-            }
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 10)
-        .padding(.bottom, 6)
-    }
-}
-#endif
 
 struct SidebarEmptyArea: View {
     @Environment(\.cmdrAccentColor) private var cmdrAccent

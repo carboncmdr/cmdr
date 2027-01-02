@@ -1,38 +1,37 @@
-import CMDRAgentLaunch
+import Foundation
 
 extension CMDRCLI {
-    func controlAgentLaunchCommandPayload(
-        _ command: AgentLaunchCommand
-    ) -> [String: Any] {
-        var payload: [String: Any] = ["arguments": command.arguments]
-        if let launcher = command.launcher {
-            payload["launcher"] = launcher
+    /// Serializes a captured launch command for the socket payload without
+    /// depending on the deleted CMDRAgentLaunch module.
+    func controlAgentLaunchCommandPayload(_ command: Any) -> [String: Any] {
+        if let payload = command as? [String: Any] {
+            return payload
         }
-        if let externalLauncher = command.externalLauncher {
-            payload["external_launcher"] = externalLauncher
-        }
-        if let executablePath = command.executablePath {
-            payload["executable_path"] = executablePath
-        }
-        if let workingDirectory = command.workingDirectory {
-            payload["working_directory"] = workingDirectory
-        }
-        if let environment = command.environment {
-            payload["environment"] = environment
-        }
-        if let verificationHome = command.verificationHome {
-            payload["verification_home"] = verificationHome
-        }
-        if let capturedAt = command.capturedAt {
-            payload["captured_at"] = capturedAt
-        }
-        if let source = command.source {
-            payload["source"] = source
-        }
-        if let launcherPrefix = command.launcherPrefix {
-            payload["launcher_prefix"] = launcherPrefix
+        let mirror = Mirror(reflecting: command)
+        var payload: [String: Any] = [:]
+        for child in mirror.children {
+            guard let label = child.label else { continue }
+            let value = unwrapOptional(child.value)
+            guard let value, !(value is NSNull) else { continue }
+            let key: String
+            switch label {
+            case "externalLauncher": key = "external_launcher"
+            case "executablePath": key = "executable_path"
+            case "workingDirectory": key = "working_directory"
+            case "verificationHome": key = "verification_home"
+            case "capturedAt": key = "captured_at"
+            case "launcherPrefix": key = "launcher_prefix"
+            default: key = label
+            }
+            payload[key] = value
         }
         return payload
     }
 
+    private func unwrapOptional(_ value: Any) -> Any? {
+        let mirror = Mirror(reflecting: value)
+        guard mirror.displayStyle == .optional else { return value }
+        guard let first = mirror.children.first else { return nil }
+        return unwrapOptional(first.value)
+    }
 }

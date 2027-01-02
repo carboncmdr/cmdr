@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 import Foundation
 
@@ -29,14 +28,9 @@ extension RightSidebarMode {
     static func availableModes(defaults: UserDefaults = .standard) -> [RightSidebarMode] {
         var modes = availableModes(
             feedEnabled: RightSidebarBetaFeatureSettings.isFeedEnabled(defaults: defaults),
-            machinesEnabled: CloudMachinesFeature.offMainIsAvailable(),
+            machinesEnabled: false,
             devicesEnabled: false
         )
-        if CmdrExtensionSidebarSelection.customSidebarsEnabled(defaults: defaults),
-           FileExplorerState.persistedCustomSidebarName(defaults: defaults) != nil {
-            modes.append(.customSidebar)
-        }
-        return modes
     }
 
     static func availableModes(
@@ -55,12 +49,11 @@ extension RightSidebarMode {
 
     func isAvailable(defaults: UserDefaults = .standard) -> Bool {
         if self == .customSidebar {
-            return CmdrExtensionSidebarSelection.customSidebarsEnabled(defaults: defaults)
-                && FileExplorerState.persistedCustomSidebarName(defaults: defaults) != nil
+            return false
         }
         return isAvailable(
             feedEnabled: RightSidebarBetaFeatureSettings.isFeedEnabled(defaults: defaults),
-            machinesEnabled: CloudMachinesFeature.offMainIsAvailable(),
+            machinesEnabled: false,
             devicesEnabled: false
         )
     }
@@ -106,11 +99,7 @@ extension RightSidebarMode {
         case .machines:
             return machinesEnabled
         case .customSidebar:
-            // Available once the custom-sidebars beta is on AND a right-side
-            // sidebar has been picked (right_sidebar set custom <name>); the
-            // mode bar then grows a Custom button.
-            return CmdrExtensionSidebarSelection.customSidebarsEnabled
-                && FileExplorerState.persistedCustomSidebarName() != nil
+            return false
         }
     }
 }
