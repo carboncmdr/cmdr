@@ -1,8 +1,30 @@
-import CmdrBrowser
 import CmdrSettings
 import CmdrSidebar
-import CmdrSidebarGit
 import Foundation
+
+/// The work level allowed for sidebar git metadata.
+///
+/// Visibility controls active filesystem/API polling independently from the
+/// master git-watch preference. This keeps passive reports available while
+/// their rows are hidden without spending background work.
+enum SidebarGitMetadataActivity: Equatable, Sendable {
+    /// Reject passive reports, stop polling, and discard projected metadata.
+    case disabled
+    /// Accept passive reports and retain projections, but perform no polling.
+    case passiveReportsOnly
+    /// Accept passive reports and run active local metadata polling.
+    case activePolling
+
+    /// Whether shell/control-socket metadata reports should be accepted.
+    var acceptsPassiveReports: Bool {
+        self != .disabled
+    }
+
+    /// Whether local filesystem metadata probes should run.
+    var performsActivePolling: Bool {
+        self == .activePolling
+    }
+}
 
 // Keep the portable settings skill's source fallback aware of catalog-owned
 // viewer paths when the generated all-keys reference is unavailable.
@@ -260,14 +282,7 @@ enum NotificationSettingsFileMapping {
     private static let notifications = NotificationsCatalogSection()
 
     static let booleanSettings: [SettingsFileBooleanMapping] = [
-        .init(jsonKey: "dockBadge", defaultsKey: NotificationBadgeSettings.dockBadgeEnabledKey),
-        .init(jsonKey: "titlebarBadge", defaultsKey: NotificationBadgeSettings.titlebarBadgeEnabledKey),
         .init(jsonKey: "showInMenuBar", defaultsKey: MenuBarExtraSettings.showInMenuBarKey),
-        .init(jsonKey: "unreadPaneRing", defaultsKey: NotificationPaneRingSettings.enabledKey),
-        .init(jsonKey: "paneFlash", defaultsKey: NotificationPaneFlashSettings.enabledKey),
-        .init(jsonKey: "paneFlashDoubleBlink", defaultsKey: NotificationPaneFlashSettings.doubleBlinkKey),
-        .init(jsonKey: "paneFlashOnTyping", defaultsKey: NotificationPaneFlashSettings.onTypingKey),
-        .init(jsonKey: "paneFlashThemeColor", defaultsKey: NotificationPaneFlashSettings.themeColorKey),
         .init(
             jsonKey: "soundWhenFocused",
             defaultsKey: notifications.soundWhenFocused.userDefaultsKey
@@ -291,10 +306,6 @@ enum NotificationSettingsFileMapping {
     ]
 
     static let stringSettings: [SettingsFileStringMapping] = [
-        .init(jsonKey: "customSoundFilePath", defaultsKey: NotificationSoundSettings.customFilePathKey),
-        .init(jsonKey: "command", defaultsKey: NotificationSoundSettings.customCommandKey),
-        // agentTurnComplete is enum-valued and validated explicitly in
-        // parseNotificationsSection, like notifications.sound.
     ]
 }
 
@@ -423,14 +434,6 @@ enum SidebarSettingsFileMapping {
             jsonKey: "makePullRequestsClickable",
             defaultsKey: sidebar.makePullRequestsClickable.userDefaultsKey
         ),
-        .init(
-            jsonKey: "openPullRequestLinksInCmdrBrowser",
-            defaultsKey: BrowserLinkOpenSettings.openSidebarPullRequestLinksInCmdrBrowserKey
-        ),
-        .init(
-            jsonKey: "openPortLinksInCmdrBrowser",
-            defaultsKey: BrowserLinkOpenSettings.openSidebarPortLinksInCmdrBrowserKey
-        ),
         .init(jsonKey: "showSSH", defaultsKey: SidebarWorkspaceDetailDefaults.showSSHKey),
         .init(jsonKey: "showPorts", defaultsKey: SidebarWorkspaceDetailDefaults.showPortsKey),
         .init(jsonKey: "showLog", defaultsKey: SidebarWorkspaceDetailDefaults.showLogKey),
@@ -501,7 +504,6 @@ enum AutomationSettingsFileMapping {
 enum BrowserSettingsFileMapping {
     static let booleanSettings: [SettingsFileBooleanMapping] = [
         .init(jsonKey: "showSearchSuggestions", defaultsKey: BrowserSearchSettingsStore.searchSuggestionsEnabledKey),
-        .init(jsonKey: "discardHiddenWebViews", defaultsKey: BrowserHiddenWebViewDiscardPolicy.enabledKey), .init(jsonKey: "autoRestoreUnloadedPages", defaultsKey: BrowserHiddenWebViewDiscardPolicy.autoRestoreKey),
         .init(
             jsonKey: "askWhereToSaveDownloads",
             defaultsKey: SettingCatalog().browser.askWhereToSaveDownloads.userDefaultsKey
@@ -510,36 +512,15 @@ enum BrowserSettingsFileMapping {
             jsonKey: "showLinkHoverURL",
             defaultsKey: SettingCatalog().browser.showLinkHoverURL.userDefaultsKey
         ),
-        .init(
-            jsonKey: "openTerminalLinksInCmdrBrowser",
-            defaultsKey: BrowserLinkOpenSettings.openTerminalLinksInCmdrBrowserKey
-        ),
-        .init(
-            jsonKey: "interceptTerminalOpenCommandInCmdrBrowser",
-            defaultsKey: BrowserLinkOpenSettings.interceptTerminalOpenCommandInCmdrBrowserKey
-        ),
-        .init(jsonKey: "showImportHintOnBlankTabs", defaultsKey: BrowserImportHintSettings.showOnBlankTabsKey),
     ]
 
-    static let stringSettings: [SettingsFileStringMapping] = [
-        .init(jsonKey: "reactGrabVersion", defaultsKey: ReactGrabSettings.versionKey),
-    ]
+    static let stringSettings: [SettingsFileStringMapping] = []
 
     static let stringArraySettings: [SettingsFileStringArrayMapping] = [
-        .init(
-            jsonKey: "hostsToOpenInEmbeddedBrowser",
-            defaultsKey: BrowserLinkOpenSettings.browserHostWhitelistKey,
-            invalidPath: "browser.hostsToOpenInEmbeddedBrowser"
-        ),
         .init(
             jsonKey: "urlsToAlwaysOpenExternally",
             defaultsKey: BrowserExternalURLPolicy.userDefaultsKey,
             invalidPath: "browser.urlsToAlwaysOpenExternally"
-        ),
-        .init(
-            jsonKey: "insecureHttpHostsAllowedInEmbeddedBrowser",
-            defaultsKey: BrowserInsecureHTTPSettings.allowlistKey,
-            invalidPath: "browser.insecureHttpHostsAllowedInEmbeddedBrowser"
         ),
         .init(
             jsonKey: "urlAllowlist",

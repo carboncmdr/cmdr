@@ -1,4 +1,3 @@
-import CmdrCommandPalette
 import CmdrSettings
 
 extension KeyboardShortcutSettings.Action {
@@ -108,29 +107,14 @@ extension KeyboardShortcutSettings.Action {
         /// Projects the event’s responder snapshot into this shortcut scope.
         func isAvailable(_ context: ShortcutEventFocusContext) -> Bool {
             return isAvailable(
-                focusedBrowserPanel: context.browserPanel != nil,
-                focusedMarkdownPanel: context.markdownPanel != nil,
-                focusedSimulatorPanel: context.shortcutContext.bool(ShortcutContextKnownKey.simulatorFocus.rawValue),
+                focusedBrowserPanel: false,
+                focusedMarkdownPanel: false,
+                focusedSimulatorPanel: context.simulatorFocused,
                 focusedFilePreviewTextEditor: self == .filePreviewTextEditor
                     ? context.fileEditorFocused
                     : context.filePreviewTextEditorFocused,
                 rightSidebarFocused: context.rightSidebarFocused,
                 workspaceCanvasLayout: context.shortcutContext.bool(ShortcutContextKnownKey.workspaceCanvasLayout.rawValue)
-            )
-        }
-
-        /// Evaluates command availability against the palette’s captured panel context.
-        func isAvailable(commandPaletteContext context: CommandPaletteContextSnapshot) -> Bool {
-            if self == .commandPaletteVisible {
-                return true
-            }
-            return isAvailable(
-                focusedBrowserPanel: context.bool(CommandPaletteContextKeys.panelIsBrowser),
-                focusedMarkdownPanel: context.bool(CommandPaletteContextKeys.panelIsMarkdown),
-                focusedSimulatorPanel: context.bool(CommandPaletteContextKeys.panelIsSimulator),
-                focusedFilePreviewTextEditor: context.bool(CommandPaletteContextKeys.panelIsFilePreviewTextEditor),
-                rightSidebarFocused: false,
-                workspaceCanvasLayout: context.bool(CommandPaletteContextKeys.workspaceCanvasLayout)
             )
         }
 

@@ -1,8 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import CmdrBrowser
 import Bonsplit
-import CmdrCommandPalette
 import Foundation
 import CmdrTerminal
 
@@ -939,8 +937,7 @@ func shouldRouteBrowserDocumentEditingCommandEquivalentThroughWebContentFirst(
 /// find from the current focus owner.
 func shouldRouteBrowserFindCommandEquivalentThroughWebContentFirst(
     _ event: NSEvent,
-    responder: NSResponder? = nil,
-    owningWebView: CmdrWebView? = nil
+    responder: NSResponder? = nil
 ) -> Bool {
     guard let shortcut = browserFindCommandEquivalent(for: event) else {
         return false
@@ -956,16 +953,6 @@ func shouldRouteBrowserFindCommandEquivalentThroughWebContentFirst(
 
     if cmdrIsLikelyWebInspectorResponder(responder) {
         return false
-    }
-
-    if shortcut.keepsCmdrBrowserFindBarOwnershipWhenVisible,
-       let owningWebView {
-        let browserFindBarIsVisible = MainActor.assumeIsolated {
-            AppDelegate.shared?.browserFindBarIsVisible(for: owningWebView) == true
-        }
-        if browserFindBarIsVisible {
-            return false
-        }
     }
 
     return true

@@ -1,7 +1,6 @@
 import CmdrFoundation
 import CmdrCore
 import AppKit
-import CmdrCommandPalette
 import Darwin
 import Foundation
 
@@ -849,12 +848,35 @@ final class VSCodeServeWebController {
             return false
         }
         guard lhs.port == rhs.port, lhs.port != nil else { return false }
-        guard let lhsHost = BrowserInsecureHTTPSettings.normalizeHost(lhs.host ?? ""),
-              let rhsHost = BrowserInsecureHTTPSettings.normalizeHost(rhs.host ?? "") else {
+        guard let lhsHost = Self.normalizedLoopbackHost(lhs.host),
+              let rhsHost = Self.normalizedLoopbackHost(rhs.host) else {
             return false
         }
-        return RemoteLoopbackProxyAlias.isLoopbackHost(lhsHost)
-            && RemoteLoopbackProxyAlias.isLoopbackHost(rhsHost)
+        return Self.isLoopbackHost(lhsHost) && Self.isLoopbackHost(rhsHost)
+    }
+
+    private static func normalizedLoopbackHost(_ rawHost: String?) -> String? {
+        guard let rawHost = rawHost?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !rawHost.isEmpty else {
+            return nil
+        }
+        var host = rawHost
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            host.removeFirst()
+            host.removeLast()
+        }
+        while host.hasSuffix(".") {
+            host.removeLast()
+        }
+        return host.isEmpty ? nil : host
+    }
+
+    private static func isLoopbackHost(_ host: String) -> Bool {
+        if host == "localhost" || host.hasSuffix(".localhost") { return true }
+        if host == "::1" || host == "0:0:0:0:0:0:0:1" { return true }
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard octets.count == 4, octets.first == "127" else { return false }
+        return octets.allSatisfy { Int($0).map { (0...255).contains($0) } ?? false }
     }
 }
 
@@ -938,14 +960,5 @@ enum WorkspaceShortcutMapper {
             }
         }
         return nil
-    }
-}
-
-extension CommandPaletteContextKeys {
-    /// Typed app-side overload over the package's raw-value key builder, so
-    /// palette context keys keep the exact `terminal.openTarget.<raw>.available`
-    /// format without the package importing the terminal domain.
-    static func terminalOpenTargetAvailable(_ target: TerminalDirectoryOpenTarget) -> CommandPaletteContextKeys {
-        terminalOpenTargetAvailable(rawValue: target.rawValue)
     }
 }

@@ -1,5 +1,4 @@
 import CmdrControlSocket
-import CmdrBrowser
 import Foundation
 
 /// Async socket-dispatch helpers kept separate from the legacy synchronous
@@ -89,138 +88,29 @@ extension TerminalController {
         }
     }
 
-    /// A `feed.push` whose event carries a request id and a wait timeout holds
-    /// its connection until the user decides (up to 120 s), so it parks
-    /// outside the running slots.
-    private nonisolated static func feedPushWaitsForDecision(_ request: ControlRequest) -> Bool {
-        guard request.method == "feed.push",
-              case .object(let event)? = request.params["event"],
-              case .string? = event["_opencode_request_id"] else {
-            return false
-        }
-        let params = request.params.mapValues(\.foundationObject)
-        return (feedPushWaitTimeoutSeconds(params: params) ?? 0) > 0
-    }
-
     private nonisolated func processV2CommandUsingSocketExecutionPolicyAsync(
         _ request: ControlRequest
     ) async throws -> String? {
-        let relayAuthorization = try await authorizeRemoteRelayRequestAsync(request)
-        if let errorResponse = relayAuthorization.errorResponse {
-            return errorResponse
-        }
-        let authorizedRequest = relayAuthorization.request
-        let automationOrigin = CmdrAutomationInvocationContext.eventOrigin
-        if let focusError = Self.focusSuppressionResponse(
-            method: authorizedRequest.method,
-            id: authorizedRequest.id.map(\.foundationObject),
-            params: authorizedRequest.params.mapValues(\.foundationObject)
-        ) {
-            return focusError
-        }
         if let workspaceParamError = v2UnsupportedWorkspaceAliasError(
-            method: authorizedRequest.method,
-            params: authorizedRequest.params.mapValues(\.foundationObject)
+            method: request.method,
+            params: request.params.mapValues(\.foundationObject)
         ) {
             return v2Result(
-                id: authorizedRequest.id?.foundationObject,
+                id: request.id?.foundationObject,
                 workspaceParamError
             )
         }
 
-        if Self.feedPushWaitsForDecision(authorizedRequest),
-           await socketClientWorkerPool.parkCurrentJob() == .parkedJobsFull {
-            return v2Error(
-                id: authorizedRequest.id?.foundationObject,
-                code: ControlOverloadResponder.errorCode,
-                message: String(
-                    localized: "socket.overloaded.message",
-                    defaultValue: "cmdr is handling too many control-socket requests right now, so this one was not run. Retry in a moment."
-                )
-            )
-        }
-
-        let policy = Self.executionPolicy(forV2Method: authorizedRequest.method)
-        return try await CmdrAutomationInvocationContext.$eventOrigin.withValue(automationOrigin) {
-            try await withSocketCommandPolicyAsync(
-                commandKey: authorizedRequest.method,
-                isV2: true,
-                params: authorizedRequest.params
-            ) {
-                // Native browser keys stay on the asynchronous MainActor
-                // path: WebKit/AppKit require main-actor delivery, while
-                // the socket worker remains suspendable during readiness.
-                // Opaque keys intentionally continue through the legacy
-                // compatibility worker handler.
-                if let action = self.browserKeyboardAction(for: authorizedRequest.method),
-                   let rawKey = authorizedRequest.params["key"]?.foundationObject as? String,
-                   let event = BrowserKeyboardEvent(rawKey: rawKey),
-                   event.nativeKey != nil {
-                    return await self.v2BrowserKeyboardNativeResponse(
-                        request: authorizedRequest,
-                        event: event,
-                        action: action
-                    )
-                }
-                // REPL evaluations run for up to two minutes; they await
-                // the REPL thread and main-actor driver without holding a
-                // socket worker thread.
-                if Self.isBrowserReplMethod(authorizedRequest.method) {
-                    return await self.v2BrowserReplResponse(request: authorizedRequest)
-                }
-                // Agent hook completions arrive in bursts. Process identity
-                // and argv/environment probes are synchronous kernel work, so
-                // collect them on the socket task before the narrow live
-                // ownership check hops to MainActor. Keeping this method on
-                // its existing main-actor policy also preserves the
-                // synchronous in-process command contract.
-                if authorizedRequest.method == "agent.resolve_delivery_target" {
-                    return try await self.socketAgentResolveDeliveryTargetResponseAsync(
-                        authorizedRequest
-                    )
-                }
-                if authorizedRequest.method == "surface.sync_codex_native_title" {
-                    return try await self.v2MainAsync {
-                        self.v2Result(
-                            id: authorizedRequest.id?.foundationObject,
-                            self.v2SurfaceSyncCodexNativeTitle(
-                                params: authorizedRequest.params.mapValues(\.foundationObject)
-                            )
-                        )
-                    }
-                }
-#if DEBUG
-                if authorizedRequest.method == "debug.global_search.query" {
-                    let query = authorizedRequest.params["query"]?.foundationObject as? String ?? ""
-                    let result = await GlobalSearchCoordinator.shared.debugQuery(query)
-                    return self.v2Ok(
-                        id: authorizedRequest.id?.foundationObject,
-                        result: GlobalSearchCoordinator.debugQueryPayload(result)
-                    )
-                }
-#endif
-                if policy.runsOnSocketWorker {
-                    // Terminal rename performs an awaited cloud-link mutation. Keep the
-                    // actual socket connection task asynchronous instead of parking a
-                    // worker thread behind the legacy semaphore bridge.
-                    if authorizedRequest.method == "vm.terminal_rename" {
-                        return await self.socketCloudRenameResponseWithDeadline(
-                            id: authorizedRequest.id
-                        ) {
-                            await self.socketWorkerVMTerminalRenameResponseAsync(authorizedRequest)
-                        }
-                    }
-                    if authorizedRequest.method == "vm.tab_rename" {
-                        return await self.socketCloudRenameResponseWithDeadline(
-                            id: authorizedRequest.id
-                        ) {
-                            await self.socketWorkerVMTabRenameResponseAsync(authorizedRequest)
-                        }
-                    }
-                    return try await self.socketWorkerV2ResponseAsync(authorizedRequest)
-                }
-                return try await self.processParsedV2CommandAsync(authorizedRequest)
+        let policy = Self.executionPolicy(forV2Method: request.method)
+        return try await withSocketCommandPolicyAsync(
+            commandKey: request.method,
+            isV2: true,
+            params: request.params
+        ) {
+            if policy.runsOnSocketWorker {
+                return try await self.socketWorkerV2ResponseAsync(request)
             }
+            return try await self.processParsedV2CommandAsync(request)
         }
     }
 
@@ -238,9 +128,7 @@ extension TerminalController {
         return try await withSocketCommandPolicyAsync(
             commandKey: commandName,
             isV2: false,
-            params: commandName == "right_sidebar"
-                ? ["args": .string(args)]
-                : [:]
+            params: [:]
         ) {
             if policy.runsOnSocketWorker {
                 // The existing worker implementation is synchronous and may
@@ -260,6 +148,7 @@ extension TerminalController {
             }
         }
     }
+
     /// Handles a v2 worker request. Snapshot hits are entirely off-main;
     /// topology misses use the coordinator's typed result seam once and cache
     /// that result for subsequent polls. Legacy worker methods remain on their
@@ -267,38 +156,10 @@ extension TerminalController {
     private nonisolated func socketWorkerV2ResponseAsync(
         _ request: ControlRequest
     ) async throws -> String? {
-        if Self.authTeamSocketMethods.contains(request.method) {
-            return try await v2AuthTeamResponseAsync(request)
-        }
         if request.method == "surface.read_selection" {
             return await socketSurfaceSelectionResponseAsync(request)
         }
-        if request.method == "agent.restore.admit" {
-            return try await agentRestoreAdmissionResponse(request)
-        }
-        if request.method == "agent.restore.release" {
-            return try await agentRestoreAdmissionReleaseResponse(request)
-        }
-        if request.method == "agent.hibernate" {
-            return try await agentHibernateResponse(request)
-        }
-        if request.method == "agent.wake" {
-            return try await agentWakeResponse(request)
-        }
-        if request.method.hasPrefix("agent.message.") {
-            if request.params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] != nil,
-               let dispatchError = try await v2MainAsync({
-                   self.controlRemoteRelayDispatchError(method: request.method, params: request.params)
-               }) {
-                return Self.v2Encoder.response(id: request.id, dispatchError)
-            }
-            // Relay requests are revalidated at worker dispatch and the
-            // handler rechecks resolved message targets against the live
-            // remote surface snapshot.
-            return await agentMessageResponse(request)
-        }
-        if request.params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] == nil,
-           ControlCommandExecutionPolicy.servesFromPublishedReadSnapshot(method: request.method),
+        if ControlCommandExecutionPolicy.servesFromPublishedReadSnapshot(method: request.method),
            let snapshotResult = socketReadSnapshotStore.response(
                 method: request.method,
                 params: request.params,
@@ -334,25 +195,16 @@ extension TerminalController {
         }
 
         if request.method == "system.top" {
-            let response = try await v2SystemTopAsync(request)
-            if let result = Self.controlCallResult(fromEncodedResponse: response) {
-                socketReadSnapshotStore.publishResponse(
-                    method: request.method,
-                    params: request.params,
-                    result: result
-                )
+            let foundationParams = request.params.mapValues(\.foundationObject)
+            let result = await v2MainAsync {
+                self.v2SystemTopBasePayload(params: foundationParams)
             }
-            return response
-        }
-        if request.method == "system.memory" {
-            let result = try await v2SystemMemory(params: request.params.mapValues(\.foundationObject))
-            let typedResult = Self.controlCallResult(fromLegacy: result)
             socketReadSnapshotStore.publishResponse(
                 method: request.method,
                 params: request.params,
-                result: typedResult
+                result: result
             )
-            return Self.v2Encoder.response(id: request.id, typedResult)
+            return Self.v2Encoder.response(id: request.id, result)
         }
 
         if request.method == "surface.input_state" {
@@ -460,78 +312,9 @@ extension TerminalController {
         )
     }
 
-    /// Applies one deadline to the complete cloud rename transaction. The
-    /// provider can perform several refreshes, compare-and-set writes, retries,
-    /// and compensation writes, so a per-command timeout alone does not bound
-    /// the socket request. The operation task is cancelled when the deadline
-    /// wins; the provider's next cancellation check or command boundary then
-    /// stops further writes, while the canonical graph remains the authority
-    /// for any command that was already in flight.
-    private nonisolated func socketCloudRenameResponseWithDeadline(
-        id: JSONValue?,
-        operation: @escaping @Sendable () async -> String
-    ) async -> String {
-        let (responses, continuation) = AsyncStream<String>.makeStream(
-            bufferingPolicy: .bufferingOldest(1)
-        )
-        let operationTask = Task {
-            let response = await operation()
-            continuation.yield(response)
-            continuation.finish()
-        }
-        let timeoutTask = Task {
-            do {
-                try await ContinuousClock().sleep(for: .seconds(120))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled else { return }
-            continuation.yield(Self.v2Encoder.error(
-                id: id,
-                code: "timeout",
-                message: String(
-                    localized: "socket.vm.renameTimedOut",
-                    defaultValue: "The remote rename timed out after 120 seconds. Refresh and try again."
-                )
-            ))
-            continuation.finish()
-        }
-        continuation.onTermination = { @Sendable _ in
-            operationTask.cancel()
-            timeoutTask.cancel()
-        }
-
-        let response = await withTaskCancellationHandler(
-            operation: {
-                var iterator = responses.makeAsyncIterator()
-                return await iterator.next()
-            },
-            onCancel: {
-                operationTask.cancel()
-                timeoutTask.cancel()
-                continuation.finish()
-            }
-        )
-        operationTask.cancel()
-        timeoutTask.cancel()
-        continuation.finish()
-        return response ?? Self.v2Encoder.error(
-            id: id,
-            code: "request_error",
-            message: "Request failed before returning a result"
-        )
-    }
-
     private nonisolated func processParsedV2CommandAsync(
         _ request: ControlRequest
     ) async throws -> String {
-        if let focusError = Self.focusSuppressionResponse(
-            method: request.method,
-            id: request.id.map(\.foundationObject),
-            params: request.params.mapValues(\.foundationObject)
-        ) {
-            return focusError
-        }
         let bridgedParams = request.params.mapValues(\.foundationObject)
         let method = request.method
         let id = request.id?.foundationObject
@@ -542,9 +325,6 @@ extension TerminalController {
             return v2Result(id: id, workspaceParamError)
         }
 
-        let diffViewerRegistration: DiffViewerSessionPreparation = method == "browser.open_split"
-            ? v2PrepareDiffViewerRegistration(params: bridgedParams)
-            : .notNeeded
         let outcome = try await v2MainAsync {
             let mainParams = request.params.mapValues(\.foundationObject)
             let mainID = request.id?.foundationObject
@@ -552,8 +332,7 @@ extension TerminalController {
                 request: request,
                 id: mainID,
                 method: method,
-                params: mainParams,
-                diffViewerRegistration: diffViewerRegistration
+                params: mainParams
             )
         }
         Task { @MainActor [weak self] in
@@ -588,8 +367,6 @@ extension TerminalController {
             return 100_000_000
         case "system.top":
             return 500_000_000
-        case "system.memory":
-            return 2_000_000_000
         default:
             return nil
         }

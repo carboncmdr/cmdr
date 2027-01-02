@@ -1,5 +1,4 @@
 import AppKit
-import CmdrGit
 import CmdrTerminal
 
 /// What a cmdr copy action puts on the clipboard. Shared by the configurable
@@ -26,6 +25,47 @@ extension CmdrSurfaceTabBarBuiltInAction {
         case .newWorkspace, .newAgentChat, .cloudVM, .newCloudWorkspace, .newCloudMachine,
              .mobileConnect, .newTerminal, .newBrowser, .newSimulator, .splitRight, .splitDown:
             return nil
+        }
+    }
+}
+
+/// Resolution of the git work tree containing a directory.
+enum ProjectRootResolution {
+    /// The repository's work tree root.
+    case root(String)
+    /// The directory is outside any repository.
+    case notInRepository
+    /// The walk failed (for example, git is unavailable).
+    case unavailable
+}
+
+/// Walks up to the work tree root with the system `git`.
+enum ProjectRootResolver {
+    static func workTreeRoot(forDirectory path: String) async -> ProjectRootResolution {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+                process.arguments = ["-C", path, "rev-parse", "--show-toplevel"]
+                let output = Pipe()
+                process.standardOutput = output
+                process.standardError = Pipe()
+                do {
+                    try process.run()
+                } catch {
+                    continuation.resume(returning: .unavailable)
+                    return
+                }
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else {
+                    continuation.resume(returning: .notInRepository)
+                    return
+                }
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                let root = String(decoding: data, as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                continuation.resume(returning: root.isEmpty ? .notInRepository : .root(root))
+            }
         }
     }
 }
@@ -115,7 +155,7 @@ enum TerminalCopyActionRunner {
             let startedAt = pasteboard.standardClipboardChangeCount
             Task { @MainActor in
                 let text: String
-                switch await GitMetadataService().workTreeRoot(forDirectory: target.path) {
+                switch await ProjectRootResolver.workTreeRoot(forDirectory: target.path) {
                 case .root(let root):
                     text = root
                 case .notInRepository:

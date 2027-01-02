@@ -1,4 +1,3 @@
-import CmdrCloud
 import AppKit
 
 extension GhosttyNSView {

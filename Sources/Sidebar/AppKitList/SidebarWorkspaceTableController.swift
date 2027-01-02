@@ -2,7 +2,6 @@ import AppKit
 import Bonsplit
 import CmdrAppKitSupportUI
 import CmdrFoundation
-import CmdrNotifications
 import SwiftUI
 
 /// Main-actor owner of the default sidebar table lifecycle and its AppKit interactions.
@@ -107,12 +106,8 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
             || workspaceDragWriterOwnership.hasPendingTokens
             || pendingWorkspaceDragWriter != nil
     }
-    private weak var unreadSource: SidebarUnreadModel?
-    private var unreadSnapshot = SidebarUnreadSnapshot()
-    private var appliedUnreadSnapshot = SidebarUnreadSnapshot()
     private var hasPendingContentRefresh = false
     private var pendingForcedReloadViewportOrigin: CGPoint?
-    private var unreadObservation: SidebarUnreadObservation?
     private var clipBoundsObserver: NSObjectProtocol?
     private var resizeDidEndObserver: NSObjectProtocol?
 
@@ -361,11 +356,6 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
             }
             actions = nil
         }
-        unreadObservation?.cancel()
-        unreadObservation = nil
-        unreadSource = nil
-        unreadSnapshot = SidebarUnreadSnapshot()
-        appliedUnreadSnapshot = SidebarUnreadSnapshot()
         hasPendingContentRefresh = false
         pumpHeightOverrides.removeAll(keepingCapacity: false)
         servedRowHeights.removeAll(keepingCapacity: false)
@@ -390,95 +380,11 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
         mutationScheduler.stagePostUpdateActions(postUpdateActions)
     }
 
-    /// Installs one unread subscription for the native table. Snapshot changes
-    /// are projected directly into affected visible cells, bypassing SwiftUI's
-    /// `VerticalTabsSidebar.body` and its O(workspaces) row construction.
-    func setUnreadSource(_ source: SidebarUnreadModel) {
-        guard unreadSource !== source else { return }
-        unreadObservation?.cancel()
-        unreadSource = source
-        applyUnreadSnapshot(source.snapshot)
-        unreadObservation = source.observeSummaryChanges(owner: self) { controller, snapshot in
-            controller.applyUnreadSnapshot(snapshot)
-        }
-    }
-
-    private func applyUnreadSnapshot(_ nextSnapshot: SidebarUnreadSnapshot) {
-        unreadSnapshot = nextSnapshot
-        guard isPresentationActive else { return }
-        hasPendingContentRefresh = true
-        mutationScheduler.stageContentRefresh()
-    }
-
-    /// Applies unread content only after any staged table snapshot has committed.
+    /// Unread notification summaries were removed from the slim build; content
+    /// refreshes driven by them are now no-ops.
     private func flushContentRefresh() {
-        guard hasPendingContentRefresh,
-              isPresentationActive,
-              let containerView,
-              !TerminalWindowPortalRegistry.isInteractiveGeometryResizeActive(in: containerView.window)
-        else { return }
-
-        let width = currentColumnWidth()
-        guard width > 0 else {
-            mutationScheduler.stageViewportChange()
-            return
-        }
-        if lastMeasuredWidth > 0, width != lastMeasuredWidth {
-            mutationScheduler.stageViewportChange()
-            return
-        }
-
+        guard hasPendingContentRefresh else { return }
         hasPendingContentRefresh = false
-        let previousSnapshot = appliedUnreadSnapshot
-        let nextSnapshot = unreadSnapshot
-        appliedUnreadSnapshot = nextSnapshot
-
-        let candidateIds = Set(previousSnapshot.summaryByWorkspaceId.keys)
-            .union(nextSnapshot.summaryByWorkspaceId.keys)
-        let changedWorkspaceIds = Set(candidateIds.filter {
-            previousSnapshot.summary(forWorkspaceId: $0)
-                != nextSnapshot.summary(forWorkspaceId: $0)
-        })
-        guard !changedWorkspaceIds.isEmpty else { return }
-
-        var changedRows = IndexSet()
-        for row in rows.indices {
-            let configuration = rows[row]
-            guard !configuration.appKitUnreadDependencyWorkspaceIds.isDisjoint(
-                with: changedWorkspaceIds
-            ) else {
-                continue
-            }
-            let updated = configuration.applyingUnreadSnapshot(nextSnapshot)
-            guard !configuration.hasEquivalentContent(to: updated) else { continue }
-            rows[row] = updated
-            changedRows.insert(row)
-        }
-        guard !changedRows.isEmpty else { return }
-
-        // A pump can have installed a height override for the old model. It
-        // must not win over the fresh cache entry while this content change is
-        // committed.
-        for index in changedRows where rows.indices.contains(index) {
-            pumpHeightOverrides.removeValue(forKey: rows[index].id)
-        }
-        let heightChanges = rowHeightCache.prepareRows(
-            at: changedRows,
-            in: rows,
-            columnWidth: width
-        )
-        if lastMeasuredWidth == 0 {
-            lastMeasuredWidth = width
-        }
-        // Re-note every changed row, not only rows whose cache height differs:
-        // AppKit may have queried the old delegate answer before this pass.
-        var rowsToNote = changedRows
-        rowsToNote.formUnion(heightChanges)
-        reconfigureAndNoteRowsWithoutAnimation(
-            changedRows,
-            rowsToNote,
-            in: containerView.tableView
-        )
     }
 
     func setPresentationActive(
@@ -505,10 +411,6 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
         }
         isPresentationActive = isActive
         if isActive {
-            if unreadSnapshot != appliedUnreadSnapshot {
-                hasPendingContentRefresh = true
-                mutationScheduler.stageContentRefresh()
-            }
             mutationScheduler.stageViewportChange()
             return
         }
@@ -662,8 +564,7 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
             return
         }
         deferredInteractiveResizeApply = nil
-        let nextRows = input.rows.map { $0.applyingUnreadSnapshot(unreadSnapshot) }
-        appliedUnreadSnapshot = unreadSnapshot
+        let nextRows = input.rows
         let actions = input.actions
         let nextWorkspaceIds = input.workspaceIds
         let selectedWorkspaceId = input.selectedWorkspaceId
@@ -3068,7 +2969,7 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
                   !rows[targetRow].isGroupHeader else {
                 return 0
             }
-            return SidebarWorkspaceGroupingMetrics.memberIndent
+            return 18
         }()
         container.emptyDropIndicatorView.frame = NSRect(
             x: 8 + leadingIndent,
