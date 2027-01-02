@@ -1,4 +1,3 @@
-import CMDRAgentLaunch
 import CmdrControlSocket
 import Foundation
 
@@ -59,23 +58,6 @@ struct SessionSnapshotImportTrustReport: Equatable, Sendable {
 /// Snapshots read from another install's own session file (a channel import)
 /// keep full trust and do not go through this.
 enum SessionSnapshotImportTrust {
-    /// Built-in Vault registrations, keyed by id. File content is never used
-    /// for these; the app's own definition replaces it.
-    static var builtInRegistrationsByID: [String: CmdrVaultAgentRegistration] {
-        let builtIns: [CmdrVaultAgentRegistration] = [
-            .builtInPi,
-            .builtInOmp,
-            .builtInCampfire,
-            .builtInAmp,
-            .builtInAntigravity,
-            .builtInGrok,
-            .builtInKimi,
-            .builtInMuse,
-            .builtInHermes,
-        ]
-        return Dictionary(builtIns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    }
-
     /// The snapshot to restore for an import from `source`: unchanged for
     /// another install's own session file, sanitized for an arbitrary file.
     static func snapshotForRestore(
@@ -91,13 +73,11 @@ enum SessionSnapshotImportTrust {
         _ snapshot: AppSessionSnapshot,
         isExistingDirectory: (String) -> Bool = Self.isExistingLocalDirectory
     ) -> (snapshot: AppSessionSnapshot, report: SessionSnapshotImportTrustReport) {
+        _ = isExistingDirectory
         var report = SessionSnapshotImportTrustReport()
         var sanitized = snapshot
-        let builtIns = builtInRegistrationsByID
         func sanitize(_ panels: [SessionPanelSnapshot]) -> [SessionPanelSnapshot] {
-            panels.map {
-                sanitizedPanel($0, builtIns: builtIns, isExistingDirectory: isExistingDirectory, report: &report)
-            }
+            panels.map { sanitizedPanel($0, report: &report) }
         }
         for windowIndex in sanitized.windows.indices {
             var window = sanitized.windows[windowIndex]
@@ -138,56 +118,14 @@ enum SessionSnapshotImportTrust {
 
     private static func sanitizedPanel(
         _ panel: SessionPanelSnapshot,
-        builtIns: [String: CmdrVaultAgentRegistration],
-        isExistingDirectory: (String) -> Bool,
         report: inout SessionSnapshotImportTrustReport
     ) -> SessionPanelSnapshot {
         var panel = panel
-        if let browser = panel.browser {
-            let (sanitizedBrowser, changed) = sanitizedBrowserPanel(browser)
-            panel.browser = sanitizedBrowser
-            if changed { report.sanitizedBrowserPanelCount += 1 }
-        }
         guard var terminal = panel.terminal else { return panel }
         var heldBack = false
 
-        var rebuiltAgent: SessionRestorableAgentSnapshot?
-        if let agent = terminal.agent {
-            if let rebuilt = rebuiltBuiltInAgent(agent, builtIns: builtIns) {
-                rebuiltAgent = rebuilt
-                terminal.agent = rebuilt
-                // Only launch the agent automatically in a directory the user
-                // already has locally and that no remote-trust rule flags.
-                let cwd = rebuilt.workingDirectory ?? terminal.workingDirectory
-                let cwdIsSafe = cwd.map(isExistingDirectory) == true
-                    && panel.directoryRequiresRemoteTrust != true
-                    && terminal.isRemoteTerminal != true
-                if !cwdIsSafe {
-                    heldBack = heldBack || terminal.wasAgentRunning != false
-                    terminal.wasAgentRunning = false
-                }
-            } else {
-                // Custom registration or an unsafe session id: keep it for
-                // manual restore, never auto-resume it.
-                heldBack = heldBack || terminal.wasAgentRunning != false
-                terminal.wasAgentRunning = false
-            }
-        }
-
-        let (binding, bindingHeldBack) = sanitizedBinding(terminal.resumeBinding, coveredBy: rebuiltAgent)
-        terminal.resumeBinding = binding
-        let (managed, managedHeldBack) = sanitizedBinding(terminal.managedAgentResumeBinding, coveredBy: rebuiltAgent)
-        terminal.managedAgentResumeBinding = managed
-        heldBack = heldBack || bindingHeldBack || managedHeldBack
-
         if terminal.tmuxStartCommand != nil {
             terminal.tmuxStartCommand = nil
-            heldBack = true
-        }
-        // A recorded `claude attach` viewer carries a launch prefix and config
-        // directory that restore would type; a file must not supply them.
-        if terminal.claudeBackgroundViewer != nil {
-            terminal.claudeBackgroundViewer = nil
             heldBack = true
         }
         if heldBack {
@@ -224,92 +162,7 @@ enum SessionSnapshotImportTrust {
         sessionId.range(
             of: "^[A-Za-z0-9_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$",
             options: .regularExpression
-        ) != nil && AgentRestoreCLIArgument(rawValue: sessionId) != nil
-    }
-
-    /// Rebuilds a built-in agent from its kind, session id, and working
-    /// directory only, or returns nil when the agent is not built-in or its
-    /// session id is not a plain token.
-    static func rebuiltBuiltInAgent(
-        _ agent: SessionRestorableAgentSnapshot,
-        builtIns: [String: CmdrVaultAgentRegistration] = builtInRegistrationsByID
-    ) -> SessionRestorableAgentSnapshot? {
-        guard isSafeSessionID(agent.sessionId) else { return nil }
-        let registration: CmdrVaultAgentRegistration?
-        if let fileRegistration = agent.registration {
-            guard let builtIn = builtIns[fileRegistration.id],
-                  agent.kind.rawValue == builtIn.id else {
-                return nil
-            }
-            registration = builtIn
-        } else {
-            if case .custom(let id) = agent.kind {
-                guard let builtIn = builtIns[id] else { return nil }
-                registration = builtIn
-            } else {
-                registration = nil
-            }
-        }
-        return SessionRestorableAgentSnapshot(
-            kind: agent.kind,
-            sessionId: agent.sessionId,
-            workingDirectory: agent.workingDirectory,
-            launchCommand: nil,
-            registration: registration
-        )
-    }
-
-    /// Marks a file-provided binding as an untrusted session import. Returns
-    /// the binding to keep (nil when a rebuilt built-in agent already covers
-    /// it) and whether it could otherwise have run automatically.
-    private static func sanitizedBinding(
-        _ binding: SurfaceResumeBindingSnapshot?,
-        coveredBy rebuiltAgent: SessionRestorableAgentSnapshot?
-    ) -> (SurfaceResumeBindingSnapshot?, Bool) {
-        guard let binding else { return (nil, false) }
-        if binding.isAgentHookBinding,
-           let rebuiltAgent,
-           binding.checkpointId == rebuiltAgent.sessionId,
-           binding.kind == nil || binding.kind == rebuiltAgent.kind.rawValue {
-            return (nil, false)
-        }
-        // Any binding could match an existing approved prefix, so every one
-        // counts as held back.
-        return (binding.markingUntrustedSessionImport(), true)
-    }
-
-    /// Removes the browser state an imported file must not control.
-    static func sanitizedBrowserPanel(
-        _ browser: SessionBrowserPanelSnapshot
-    ) -> (SessionBrowserPanelSnapshot, changed: Bool) {
-        var sanitized = browser
-        sanitized.urlString = browser.urlString.flatMap { isAllowedImportedURL($0) ? $0 : nil }
-        sanitized.backHistoryURLStrings = browser.backHistoryURLStrings?.filter(isAllowedImportedURL)
-        sanitized.forwardHistoryURLStrings = browser.forwardHistoryURLStrings?.filter(isAllowedImportedURL)
-        sanitized.profileID = nil
-        sanitized.cloudResource = nil
-        sanitized.cloudTeamID = nil
-        sanitized.diffViewerToken = nil
-        sanitized.diffViewerRequestPath = nil
-        // WebKit's interaction state holds its own back/forward list, which
-        // would bypass the history filter above.
-        sanitized.interactionState = nil
-        sanitized.keepsPageActive = nil
-        sanitized.transparentBackground = nil
-        sanitized.developerToolsVisible = false
-        let changed = sanitized.urlString != browser.urlString
-            || sanitized.backHistoryURLStrings != browser.backHistoryURLStrings
-            || sanitized.forwardHistoryURLStrings != browser.forwardHistoryURLStrings
-            || browser.profileID != nil
-            || browser.cloudResource != nil
-            || browser.cloudTeamID != nil
-            || browser.diffViewerToken != nil
-            || browser.diffViewerRequestPath != nil
-            || browser.interactionState != nil
-            || browser.keepsPageActive != nil
-            || browser.transparentBackground != nil
-            || browser.developerToolsVisible
-        return (sanitized, changed)
+        ) != nil
     }
 
     static func isAllowedImportedURL(_ string: String) -> Bool {
