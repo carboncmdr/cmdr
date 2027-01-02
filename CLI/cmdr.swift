@@ -1,12 +1,7 @@
-import CmdrSurfaceCatalogModel
 import Foundation
-import CMDRAgentLaunch
-import CmdrAgentJournal
 import CmdrControlSocket
 import CmdrFoundation
 import CmdrSettings
-import CmdrSimulator
-import CmdrSudoBroker
 import CoreFoundation
 import CryptoKit
 import Darwin
@@ -4785,7 +4780,6 @@ struct CoderouterArmServerPeerVerifier {
 struct CMDRCLI {
     let args: [String]
     let initialSIGPIPEInspectionPayload: [String: Any]?
-    let simulatorOwnedCommandRunner: any SimulatorOwnedCommandRunning
     let coderouterArmServerPeerVerifier: CoderouterArmServerPeerVerifier
 
     /// Bounded socket wait around the cmdr worker's hosted arm deadline.
@@ -5152,13 +5146,10 @@ struct CMDRCLI {
     init(
         args: [String],
         initialSIGPIPEInspectionPayload: [String: Any]? = nil,
-        simulatorOwnedCommandRunner: any SimulatorOwnedCommandRunning =
-            SimulatorOwnedCommandRunner(),
         coderouterArmServerPeerVerifier: CoderouterArmServerPeerVerifier = .production
     ) {
         self.args = args
         self.initialSIGPIPEInspectionPayload = initialSIGPIPEInspectionPayload
-        self.simulatorOwnedCommandRunner = simulatorOwnedCommandRunner
         self.coderouterArmServerPeerVerifier = coderouterArmServerPeerVerifier
     }
 
@@ -6401,17 +6392,6 @@ struct CMDRCLI {
                 environment: processEnv,
                 bundleIdentifier: cliBundleIdentifier
             )
-            return
-        }
-        if command == SudoPrivilegedExecutor.hiddenCommand {
-            Darwin.exit(runHiddenSudoPrivilegedExecutor(commandArgs: rawCommandArgs))
-        }
-        if command == SudoExecutionRunner.hiddenCommand {
-            Darwin.exit(runHiddenSudoRunner(commandArgs: rawCommandArgs))
-        }; if command == "__restore-lease-watch" { runRestoreLeaseWatcher(commandArgs: rawCommandArgs) }
-        if command == "sudo" {
-            let exitCode = try runSudoCommand(commandArgs: rawCommandArgs)
-            if exitCode != 0 { Darwin.exit(exitCode) }
             return
         }
         let passesThroughProviderArguments = managedProviderArgumentsPassThrough(command: command)
@@ -8487,7 +8467,7 @@ struct CMDRCLI {
             )
 
         case "simulator":
-            try runSimulatorNamespace(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat, windowOverride: windowId)
+            throw CLIError(message: "simulator is not available in this build.")
         case "ios":
             try runIOSNamespace(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat, windowOverride: windowId)
         case "workspace":
@@ -8857,12 +8837,7 @@ struct CMDRCLI {
             )
 
         case "restore", "fork":
-            try await runContinuationCommand(
-                command: command,
-                commandArgs: commandArgs,
-                client: client,
-                processEnvironment: processEnv
-            )
+            throw CLIError(message: "restore and fork are not available in this build.")
 
         case "surface-resume":
             try runSurfaceResumeCommand(
@@ -10164,7 +10139,7 @@ struct CMDRCLI {
         case "omx":
             return omxIsNonLaunchInvocation(commandArgs: commandArgs)
         case "omc":
-            return AgentLaunchInvocationClassifier().omcLaunchIsNonLaunch(args: commandArgs)
+            return commandArgs.isEmpty || ["--help", "-h", "--version", "-v"].contains(commandArgs[0])
         default:
             return false
         }
@@ -11525,14 +11500,7 @@ struct CMDRCLI {
                 windowOverride: windowOverride
             )
         case "ls", "list", "tree", "catalog", "open", "project", "new-terminal", "new":
-            // The surface catalog: terminals, screens and browsers on This Mac and every
-            // cloud machine, and one open path for all of them (`surface.project`).
-            try runSurfaceCatalogCommand(
-                subcommand: subcommand,
-                rest: Array(commandArgs.dropFirst()),
-                client: client,
-                jsonOutput: jsonOutput
-            )
+            throw CLIError(message: "surface \(subcommand) is not available in this build.")
         default:
             throw CLIError(message: "Unsupported surface subcommand: \(subcommand)\n\n\(Self.surfaceUsage)")
         }
@@ -11586,14 +11554,12 @@ struct CMDRCLI {
                     throw CLIError(message: "surface resume set requires --shell <command> or -- <argv...>")
                 }
                 commandText = argv.map(cliShellQuote).joined(separator: " ")
-                params["launch_command"] = controlAgentLaunchCommandPayload(
-                    AgentLaunchCommand(
-                        executablePath: argv[0],
-                        arguments: argv,
-                        workingDirectory: params["cwd"] as? String,
-                        source: "cli"
-                    )
-                )
+                params["launch_command"] = controlAgentLaunchCommandPayload([
+                    "executable_path": argv[0],
+                    "arguments": argv,
+                    "working_directory": params["cwd"] as? String ?? "",
+                    "source": "cli"
+                ])
             }
             guard !commandText.isEmpty else {
                 throw CLIError(message: "surface resume set requires a non-empty command")
@@ -29615,7 +29581,7 @@ struct CMDRCLI {
             processEnvironment: launcherEnvironment,
             explicitPassword: explicitPassword
         )
-        if !AgentLaunchInvocationClassifier().omcLaunchIsNonLaunch(args: commandArgs),
+        if !(commandArgs.isEmpty || ["--help", "-h", "--version", "-v"].contains(commandArgs[0])),
            normalizedTmuxTarget(launchContext?.surfaceId) == nil {
             throw CLIError(message: managedTerminalRequiredMessage(displayName: "cmdr omc"))
         }
@@ -35539,13 +35505,6 @@ struct CMDRCLI {
             ?? normalizedHookValue(cwd)
             ?? normalizedHookValue(env["PWD"])
         var environment = selectedAgentLaunchEnvironment(from: env, kind: launcher)
-        let subrouterRouting = SubrouterCodexResumeRouting()
-        if fallbackKind == "codex" {
-            var launchBoundEnvironment = env
-            launchBoundEnvironment[SubrouterCodexResumeRouting.environmentKey] =
-                env[SubrouterCodexResumeRouting.launchBoundEnvironmentKey]
-            environment.merge(subrouterRouting.capturedEnvironment(in: launchBoundEnvironment)) { _, captured in captured }
-        }
         // The outer launcher (e.g. `sr claude proxy --account x`) so crash
         // recovery resumes through the same account routing.
         // `processArguments` is already the agent's own argv (kind-checked,
